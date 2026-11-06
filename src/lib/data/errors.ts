@@ -1,0 +1,48 @@
+export type DataErrorCode =
+  | "USERNAME_TAKEN"
+  | "INVALID_USERNAME"
+  | "INVALID_DISPLAY_NAME"
+  | "INVALID_PASSWORD"
+  | "INVALID_CREDENTIALS"
+  | "THROTTLED"
+  | "INVALID_MOMENT"
+  | "MOMENT_EXISTS"
+  | "INVALID_KEEPSAKE"
+  | "MISSING_OBJECT"
+  | "INVALID_CURSOR"
+  | "NOT_A_FRIEND"
+  | "ALREADY_FRIENDS"
+  | "NO_SUCH_REQUEST"
+  | "INVALID_ECHO"
+  | "INVALID_MENTION"
+  | "NOT_COMPANION"
+  | "WRONG_PASSWORD"
+  | "INVALID_EMAIL"
+  | "EMAIL_TAKEN"
+  | "TOKEN_INVALID"
+  | "TOKEN_EXPIRED"
+  | "INVITE_INVALID"
+  | "INVITE_USED"
+  | "INVITE_CANCELLED"
+  | "INVITE_EXPIRED"
+  | "TOO_MANY_SIGNUPS"
+  | "CANNOT_HELP"
+  | "NOT_FOUND";
+
+/**
+ * The one error shape the domain functions throw. Server Actions catch it and map
+ * `code` to a message next to the right field; they never show `message` raw.
+ */
+export class DataError extends Error {
+  readonly code: DataErrorCode;
+
+  constructor(code: DataErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = "DataError";
+    this.code = code;
+  }
+}
+
+export function isDataError(error: unknown, code?: DataErrorCode): error is DataError {
+  return error instanceof DataError && (code === undefined || error.code === code);
+}
