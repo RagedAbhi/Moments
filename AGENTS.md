@@ -7,3 +7,55 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Moments
+
+A private place where family and close friends keep the moments that matter. Product words (Moment, Keepsake, Companion, Echo, Circle) are defined in `docs/scope/scope.md`.
+
+## Stack
+
+- **Language / Runtime**: TypeScript (strict), Node
+- **Framework**: Next.js 16 App Router, React 19, one app (no separate API service)
+- **Data**: MongoDB Atlas through Mongoose, Zod for input checks
+- **Other services**: Cloudflare R2 for photos (AWS S3 client), Resend and React Email for mail, iron-session for the sign in cookie
+- **Styling**: Tailwind CSS 4
+- **Package manager**: pnpm
+- **Hosting**: Vercel
+
+The architecture spec is `docs/specs/0001-stack-architecture/index.md`. Its Circle Key sign in is replaced by accounts in specs 0002 and 0003.
+
+## Build approach
+
+Skateboard: ship the thinnest usable whole first, then grow it one useful release at a time.
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev            # dev server
+pnpm build
+pnpm test           # vitest run (uses an in memory MongoDB)
+pnpm typecheck
+pnpm lint
+pnpm format         # prettier on src
+pnpm db:indexes     # build Mongo indexes (reads .env.local)
+```
+
+Copy `.env.example` to `.env.local` and fill it in. Never commit real values.
+
+## Specs
+
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature plan is `docs/scope/scope.md`.
+
+## Rules
+
+- Mutations are Server Actions in `src/app/actions`. They check input, call `src/lib/data`, and never log passwords or tokens.
+- App rules and database access live in `src/lib/data`; models in `src/models` stay thin.
+- Server only modules start with `import "server-only"`.
+- Route protection is `src/proxy.ts` (Next 16 name for middleware). It is an optimistic cookie check; pages and actions must still call `verifySession`.
+- Photos stay private: signed R2 URLs only, uploaded straight from the browser.
+- Formatting is Prettier: semicolons, double quotes.
+
+## Context files
+
+- [src/lib/data/AGENTS.md](src/lib/data/AGENTS.md) (data layer: rules, errors, tests against in memory MongoDB)

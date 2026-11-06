@@ -24,6 +24,8 @@ const keepsakeSchema = new Schema(
 keepsakeSchema.index({ momentId: 1, _id: 1 });
 // Refuse a key saved twice (AC-17).
 keepsakeSchema.index({ key: 1 }, { unique: true });
+// "Find all to delete" when an Echo is deleted (AC-10, AC-16).
+keepsakeSchema.index({ echoId: 1 });
 
 export type KeepsakeDoc = InferSchemaType<typeof keepsakeSchema>;
 export const Keepsake: Model<KeepsakeDoc> =

@@ -1,7 +1,7 @@
 # 0002. Model people, friendships, Moments, Echoes and Keepsakes as linked MongoDB collections
 
 **Date**: 2026-11-06
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

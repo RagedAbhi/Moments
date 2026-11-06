@@ -33,7 +33,7 @@ Tagline: Every moment has a story. Every story has people.
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
 | 1 | Stack & architecture | Foundation | done |
-| 2 | Data model | Foundation | in-progress |
+| 2 | Data model | Foundation | done |
 | 3 | Look & feel | Foundation | planned |
 | 4 | Accounts: sign up, sign in, recovery | Release 1 | done |
 | 10 | Friends & invites | Release 1 | planned |
@@ -55,17 +55,17 @@ spec [0001](../specs/0001-stack-architecture/index.md) · code in ../../src
 - [x] Decide the stack (spec): `/architect stack & architecture`
 - [x] Scaffold from the decision: `/develop stack & architecture`
 
-### 2. Data model · in-progress
+### 2. Data model · done
 The few things everything else rests on: people with accounts, their Circle of friends, Moments, Keepsakes, Companions, Echoes, invites, and notifications. Where uploaded photos live is decided here too.
 **Done when:** the model supports Pin a Moment, Echoes, and Lifeline without a rebuild, and uploaded Keepsakes have a home.
 spec [0002](../specs/0002-data-model/index.md) (accounts replace the shared Circle Key) · code in ../../src/lib/data, ../../src/models
 - [x] Design it (spec): `/architect data model`
-- [ ] Build it: `/develop data model`
+- [x] Build it: `/develop data model`
   - [x] Foundations: database connection, shared rules, accounts, sign in throttle (AC-1, AC-3, AC-13, AC-14, AC-16)
   - [x] Moments and Keepsakes: pin, read, Hearth, Lifeline for yourself, delete (AC-2, AC-3, AC-7 to AC-10, AC-17)
   - [x] Friends and Echoes: friendships, Companions, Echoes with mentions (AC-4 to AC-7, AC-9, AC-10, AC-17)
   - [x] Notifications, invites and email jobs (AC-11, AC-12, AC-14, AC-15). Email service is Resend (spec 0003); the data layer makes and redeems the tokens, sending the mail is sign in task 8
-  - [ ] Tests for the rules and the index check (AC-4 to AC-7, AC-10, AC-16, AC-17)
+  - [x] Tests for the rules and the index check (AC-4 to AC-7, AC-10, AC-16, AC-17)
 
 ### 3. Look & feel · needs a decision
 A warm, simple visual style that feels like a family album, not a social feed. Works well on a phone and a wide desktop screen.
