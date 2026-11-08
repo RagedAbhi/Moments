@@ -34,9 +34,9 @@ Tagline: Every moment has a story. Every story has people.
 |---|---------|-------|--------|
 | 1 | Stack & architecture | Foundation | done |
 | 2 | Data model | Foundation | done |
-| 3 | Look & feel | Foundation | planned |
+| 3 | Look & feel | Foundation | done |
 | 4 | Accounts: sign up, sign in, recovery | Release 1 | done |
-| 10 | Friends & invites | Release 1 | planned |
+| 10 | Friends & invites | Release 1 | in-progress |
 | 5 | Pin a Moment | Release 1 | planned |
 | 6 | The Hearth | Release 1 | planned |
 | 7 | Install on your phone | Release 1 | planned |
@@ -67,10 +67,17 @@ spec [0002](../specs/0002-data-model/index.md) (accounts replace the shared Circ
   - [x] Notifications, invites and email jobs (AC-11, AC-12, AC-14, AC-15). Email service is Resend (spec 0003); the data layer makes and redeems the tokens, sending the mail is sign in task 8
   - [x] Tests for the rules and the index check (AC-4 to AC-7, AC-10, AC-16, AC-17)
 
-### 3. Look & feel · needs a decision
+### 3. Look & feel · done
 A warm, simple visual style that feels like a family album, not a social feed. Works well on a phone and a wide desktop screen.
 **Done when:** colors, type, spacing, and the base buttons and cards are defined, and read well on both screen sizes.
-- [ ] Design it (spec): `/architect look & feel`
+spec [0004](../specs/0004-look-and-feel/index.md) · code in ../../src/app/globals.css, ../../src/components
+- [x] Design it (spec): `/architect look & feel`
+- [x] Build it: `/develop look & feel`
+  - [x] Tokens, theme toggle and contrast test (AC-1 to AC-5, AC-14)
+  - [x] Core kit and app shell, then move every current screen onto them (AC-6 to AC-8, AC-15)
+  - [x] People, photos and Moment card (AC-9 to AC-11)
+  - [x] Feedback parts, dialog, toast (AC-12, AC-13)
+  - [x] Styleguide page and checks at 360, 768 and 1280 wide (AC-16, AC-17)
 
 ## Release 1: The smallest usable Moments
 
@@ -88,10 +95,16 @@ spec [0003](../specs/0003-sign-in/index.md) · code in ../../src/app, ../../src/
   - [x] Email and recovery: Resend, verify email, forgot password, reset page (AC-8, AC-9, AC-12, AC-15)
   - [x] Friend reset, notice banner, invite sign up, tests (AC-10, AC-11, AC-13). Needs Friends and invites data from the data model
 
-### 10. Friends & invites · needs a decision
+### 10. Friends & invites · in-progress
 Send, accept, or decline friend requests, unfriend, and invite someone not yet in the app with a one time link that makes you friends on sign up. Your accepted friends are your Circle.
 **Done when:** two people become friends only when one accepts, an invite link works once for 7 days and can be cancelled, and a used, cancelled, or expired link gives a clear reason.
-- [ ] Design it (spec): `/architect friends & invites`
+spec [0005](../specs/0005-friends-invites/index.md) · code in ../../src/app/(app)/circle, ../../src/app/actions/circle.ts, ../../src/lib/data
+- [x] Design it (spec): `/architect friends & invites`
+- [ ] Build it: `/develop friends & invites`
+  - [ ] Data additions, Circle nav item and request badge (AC-1, AC-4, AC-6, AC-7, AC-9, AC-10)
+  - [ ] Circle page: your Circle, requests, add a friend, unfriend (AC-1 to AC-3, AC-5)
+  - [ ] Invites: create and share, open list, cancel, signed in landing (AC-6 to AC-8)
+  - [ ] Help them back in on friend rows, messages, checks at 360, 768 and 1280 wide (AC-9 to AC-11)
 
 ### 5. Pin a Moment · needs a decision
 Create a Moment with a title, a story, a date, a place, photos as Keepsakes (no video), and choose which friends were Companions. A Moment is private to its Companions, even with no friends yet.

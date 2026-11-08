@@ -1,48 +1,320 @@
 @import "tailwindcss";
 
-/* Placeholder tokens for sign in. The Look & feel feature (scope 3) will own the real design system. */
-:root {
+/*
+  Moments design system (spec 0004). Every color, radius, shadow, motion timing and type size lives
+  here, once. Components use token classes only and never a hex value. Dark is the default theme;
+  light is chosen by the `moments-theme` cookie, which an inline script turns into `data-theme="light"`
+  on <html> before first paint. There is no prefers-color-scheme query on purpose.
+*/
+
+/* `dark:` follows the toggle, not the operating system. Dark is the default, so it matches unless light is set. */
+@custom-variant dark (&:not(:where([data-theme="light"], [data-theme="light"] *)));
+
+/* Dark tokens. A [data-theme="dark"] subtree can force dark inside a light page (the styleguide does). */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #1a1410;
+  --card: #251d17;
+  --raised: #2e251d;
+  --foreground: #f3ebe1;
+  --muted: #b3a595;
+  --border: #3d3228;
+  --border-strong: #7d6e5f;
+  --accent: #e08a5f;
+  --accent-foreground: #1a1410;
+  --accent-hover: #f0a07a;
+  --danger: #ff8c80;
+  --danger-foreground: #1a1410;
+  --success: #7fcf8d;
+  --scrim: rgb(0 0 0 / 0.6);
+  --on-scrim: #ffffff;
+  --glow: rgb(224 138 95 / 0.28);
+  --avatar-1: #8a4b2f;
+  --avatar-2: #5d6b3a;
+  --avatar-3: #3f6670;
+  --avatar-4: #6b4a73;
+  --avatar-5: #7a5f2a;
+  --avatar-6: #4d5d7d;
+  --avatar-text: #f3ebe1;
+}
+
+/* Light tokens. Same warm family, brighter. */
+:root[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
   --background: #faf6f0;
+  --card: #ffffff;
+  --raised: #ffffff;
   --foreground: #2b2118;
   --muted: #6f6256;
-  --card: #ffffff;
   --border: #e4d9cc;
+  --border-strong: #8a7a6a;
   --accent: #b4532a;
   --accent-foreground: #ffffff;
+  --accent-hover: #9a4322;
   --danger: #a3261b;
+  --danger-foreground: #ffffff;
   --success: #2f6b3a;
+  --scrim: rgb(0 0 0 / 0.6);
+  --on-scrim: #ffffff;
+  --glow: rgb(180 83 42 / 0.22);
+  --avatar-1: #f0c9b3;
+  --avatar-2: #d3dcb0;
+  --avatar-3: #bcd8dd;
+  --avatar-4: #dcc7e0;
+  --avatar-5: #ecdba6;
+  --avatar-6: #c6d0e6;
+  --avatar-text: #2b2118;
+}
+
+/* Motion and layout values that do not change with the theme. */
+:root {
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --tabbar-height: 3.5rem;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --color-card: var(--card);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-hover: var(--accent-hover);
   --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
+  --color-scrim: var(--scrim);
+  --color-on-scrim: var(--on-scrim);
+  --color-glow: var(--glow);
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-5: var(--avatar-5);
+  --color-avatar-6: var(--avatar-6);
+  --color-avatar-text: var(--avatar-text);
+
   --font-sans: var(--font-geist-sans);
+  --font-serif: var(--font-fraunces);
   --font-mono: var(--font-geist-mono);
+
+  --shadow-glow: 0 0 0 1px var(--glow), 0 8px 28px var(--glow);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #1a1410;
-    --foreground: #f3ebe1;
-    --muted: #b3a595;
-    --card: #251d17;
-    --border: #3d3228;
-    --accent: #e08a5f;
-    --accent-foreground: #1a1410;
-    --danger: #ff8c80;
-    --success: #7fcf8d;
+@theme {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --container-narrow: 28rem;
+  --container-feed: 42rem;
+  --container-wide: 64rem;
+
+  /* Type scale. Sizes match Tailwind's defaults (caption is text-xs, small is text-sm, body is text-base). */
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.15;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 1.2;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.25;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.35;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-size: var(--text-h1);
+    line-height: var(--text-h1--line-height);
+  }
+  h2 {
+    font-size: var(--text-h2);
+    line-height: var(--text-h2--line-height);
+  }
+  h3 {
+    font-size: var(--text-h3);
+    line-height: var(--text-h3--line-height);
+    font-weight: 600;
+  }
+
+  /* One focus ring everywhere: 2px accent with a 2px gap. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Text inputs are never below 16px, so iPhone does not zoom on focus. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+/* Reduced motion: no movement, no animation (this includes the skeleton shimmer and the spinner). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  /* While a dialog is open, the page behind it does not scroll (iOS included). */
+  :root:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  .moments-dialog {
+    margin: auto;
+    padding: 0;
+    width: min(28rem, calc(100% - 2rem));
+    max-width: none;
+    max-height: 90dvh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--raised);
+    color: var(--foreground);
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity var(--duration-base) var(--ease-soft),
+      transform var(--duration-base) var(--ease-soft),
+      overlay var(--duration-base) allow-discrete,
+      display var(--duration-base) allow-discrete;
+  }
+  .moments-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .moments-dialog[open] {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  .moments-dialog::backdrop {
+    background: var(--scrim);
+  }
+
+  /* On phones the same dialog is a bottom sheet. */
+  @media (max-width: 767.98px) {
+    .moments-dialog {
+      margin: auto 0 0 0;
+      width: 100%;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      border-bottom-width: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      transform: translateY(100%);
+    }
+    @starting-style {
+      .moments-dialog[open] {
+        transform: translateY(100%);
+      }
+    }
+  }
+
+  /* Toasts sit bottom right on desktop, above the tab bar on phones. */
+  .toast-region {
+    position: fixed;
+    z-index: 60;
+    right: max(0.5rem, env(safe-area-inset-right));
+    left: max(0.5rem, env(safe-area-inset-left));
+    bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+  :root:has([data-tab-bar]) .toast-region {
+    bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 0.5rem);
+  }
+  @media (min-width: 768px) {
+    .toast-region,
+    :root:has([data-tab-bar]) .toast-region {
+      left: auto;
+      width: 24rem;
+      bottom: 1.5rem;
+      right: 1.5rem;
+    }
+  }
+  .toast-item {
+    pointer-events: auto;
+    animation: toast-in var(--duration-base) var(--ease-soft);
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--border) 25%,
+      var(--raised) 50%,
+      var(--border) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  .spinner {
+    animation: spin 0.8s linear infinite;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

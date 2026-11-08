@@ -14,7 +14,11 @@ import {
 } from "@/app/actions/auth";
 import { initialFormState } from "@/lib/form-state";
 import { LINK_REASONS } from "@/lib/messages";
-import { Field, FormMessage, SubmitButton } from "./ui";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { TextLink } from "@/components/ui/text-link";
 
 export function SignUpForm({ invite }: { invite?: string }) {
   const [state, action] = useActionState(signUp, initialFormState);
@@ -33,7 +37,15 @@ export function SignUpForm({ invite }: { invite?: string }) {
         hint="3 to 24 letters, numbers or underscores. Friends find you by this."
         required
       />
-      <Field label="Your name" name="displayName" autoComplete="name" defaultValue={state.values?.displayName} error={state.errors?.displayName} hint="What your friends see." required />
+      <Field
+        label="Your name"
+        name="displayName"
+        autoComplete="name"
+        defaultValue={state.values?.displayName}
+        error={state.errors?.displayName}
+        hint="What your friends see."
+        required
+      />
       <Field
         label="Password"
         name="password"
@@ -43,8 +55,10 @@ export function SignUpForm({ invite }: { invite?: string }) {
         hint="8 to 128 characters."
         required
       />
-      <FormMessage message={state.message} />
-      <SubmitButton busyLabel="Creating your account…">Create account</SubmitButton>
+      <Banner tone="danger">{state.message}</Banner>
+      <SubmitButton busyLabel="Creating your account…">
+        Create account
+      </SubmitButton>
     </form>
   );
 }
@@ -64,8 +78,14 @@ export function SignInForm({ next }: { next?: string }) {
         defaultValue={state.values?.username}
         required
       />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-      <FormMessage message={state.message} />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
+      <Banner tone="danger">{state.message}</Banner>
       <SubmitButton busyLabel="Signing in…">Sign in</SubmitButton>
     </form>
   );
@@ -84,7 +104,7 @@ export function ForgotPasswordForm() {
         spellCheck={false}
         required
       />
-      <FormMessage message={state.message} ok={state.ok} />
+      <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
       <SubmitButton busyLabel="Sending…">Send reset link</SubmitButton>
     </form>
   );
@@ -96,8 +116,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="token" value={token} />
-      <Field label="New password" name="password" type="password" autoComplete="new-password" error={state.errors?.password} hint="8 to 128 characters." required />
-      <FormMessage message={state.message} />
+      <Field
+        label="New password"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        error={state.errors?.password}
+        hint="8 to 128 characters."
+        required
+      />
+      <Banner tone="danger">{state.message}</Banner>
       <SubmitButton busyLabel="Saving…">Set new password</SubmitButton>
     </form>
   );
@@ -110,17 +138,17 @@ export function ConfirmEmailForm({ token }: { token: string }) {
   if (state.ok) {
     return (
       <div className="flex flex-col gap-4">
-        <FormMessage ok message="Your email is confirmed." />
-        <a href="/settings" className="font-medium text-accent underline underline-offset-4">
+        <Banner tone="success">Your email is confirmed.</Banner>
+        <TextLink href="/settings" standalone>
           Back to settings
-        </a>
+        </TextLink>
       </div>
     );
   }
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
-      <FormMessage message={state.message} />
+      <Banner tone="danger">{state.message}</Banner>
       <SubmitButton busyLabel="Confirming…">Confirm</SubmitButton>
     </form>
   );
@@ -130,11 +158,11 @@ export function LinkProblem({ reason }: { reason: keyof typeof LINK_REASONS }) {
   const { title, body } = LINK_REASONS[reason];
   return (
     <div role="alert" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-h3 font-sans">{title}</h2>
       <p className="text-muted">{body}</p>
-      <a href="/forgot-password" className="font-medium text-accent underline underline-offset-4">
+      <TextLink href="/forgot-password" standalone>
         Request a new link
-      </a>
+      </TextLink>
     </div>
   );
 }
@@ -142,12 +170,30 @@ export function LinkProblem({ reason }: { reason: keyof typeof LINK_REASONS }) {
 // ---- Settings ----------------------------------------------------------------------------------
 
 export function ChangePasswordForm() {
-  const [state, action] = useActionState(changePasswordAction, initialFormState);
+  const [state, action] = useActionState(
+    changePasswordAction,
+    initialFormState,
+  );
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
-      <Field label="Current password" name="current" type="password" autoComplete="current-password" error={state.errors?.current} required />
-      <Field label="New password" name="next" type="password" autoComplete="new-password" error={state.errors?.next} hint="8 to 128 characters." required />
-      <FormMessage message={state.message} ok={state.ok} />
+      <Field
+        label="Current password"
+        name="current"
+        type="password"
+        autoComplete="current-password"
+        error={state.errors?.current}
+        required
+      />
+      <Field
+        label="New password"
+        name="next"
+        type="password"
+        autoComplete="new-password"
+        error={state.errors?.next}
+        hint="8 to 128 characters."
+        required
+      />
+      <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
       <SubmitButton busyLabel="Saving…">Change password</SubmitButton>
     </form>
   );
@@ -157,7 +203,7 @@ export function SignOutOthersForm() {
   const [state, action] = useActionState(signOutOthers, initialFormState);
   return (
     <form action={action} className="flex flex-col gap-4">
-      <FormMessage message={state.message} ok={state.ok} />
+      <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
       <SubmitButton variant="quiet" busyLabel="Signing out…">
         Sign out other devices
       </SubmitButton>
@@ -180,16 +226,32 @@ export function EmailForm() {
         error={state.errors?.address}
         required
       />
-      <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" error={state.errors?.currentPassword} required />
-      <FormMessage message={state.message} ok={state.ok} />
+      <Field
+        label="Current password"
+        name="currentPassword"
+        type="password"
+        autoComplete="current-password"
+        error={state.errors?.currentPassword}
+        required
+      />
+      <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
       <SubmitButton busyLabel="Sending…">Send confirmation link</SubmitButton>
     </form>
   );
 }
 
 /** For a friend's row (the Friends feature drops this in). Shows the link once, with a copy button. */
-export function HelpThemBackIn({ friendId, friendName }: { friendId: string; friendName: string }) {
-  const [state, action] = useActionState(createFriendResetAction, initialFormState);
+export function HelpThemBackIn({
+  friendId,
+  friendName,
+}: {
+  friendId: string;
+  friendName: string;
+}) {
+  const [state, action] = useActionState(
+    createFriendResetAction,
+    initialFormState,
+  );
   const [copied, setCopied] = useState(false);
 
   if (state.link) {
@@ -197,12 +259,18 @@ export function HelpThemBackIn({ friendId, friendName }: { friendId: string; fri
     return (
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
         <p className="text-sm">
-          Send this link to {friendName}. It works once and for 1 hour. Do not open it yourself, or you will use it up.
+          Send this link to {friendName}. It works once and for 1 hour. Do not
+          open it yourself, or you will use it up.
         </p>
-        <input readOnly value={link} aria-label={`Reset link for ${friendName}`} className="h-11 rounded-lg border border-border bg-background px-3 text-sm" onFocus={(e) => e.currentTarget.select()} />
-        <button
-          type="button"
-          className="h-11 rounded-lg border border-border px-4 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        <Field
+          label={`Reset link for ${friendName}`}
+          name={`reset-link-${friendId}`}
+          readOnly
+          value={link}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <Button
+          variant="quiet"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(link);
@@ -213,7 +281,7 @@ export function HelpThemBackIn({ friendId, friendName }: { friendId: string; fri
           }}
         >
           {copied ? "Copied" : "Copy link"}
-        </button>
+        </Button>
         <p className="text-sm text-muted">This link is shown only once.</p>
       </div>
     );
@@ -222,7 +290,7 @@ export function HelpThemBackIn({ friendId, friendName }: { friendId: string; fri
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="friendId" value={friendId} />
-      <FormMessage message={state.message} />
+      <Banner tone="danger">{state.message}</Banner>
       <SubmitButton variant="quiet" busyLabel="Making a link…">
         Help them back in
       </SubmitButton>

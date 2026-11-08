@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthShell } from "@/components/auth/shell";
+import { AuthShell } from "@/components/shell/auth-shell";
 import { LinkProblem, ResetPasswordForm } from "@/components/auth/forms";
 import { checkResetLink } from "@/lib/data/account";
 import { isDataError } from "@/lib/data/errors";
 
-export const metadata: Metadata = { title: "Choose a new password", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Choose a new password",
+  robots: { index: false },
+};
 
 export default function ResetPage(props: PageProps<"/reset/[token]">) {
   return (
@@ -15,7 +18,11 @@ export default function ResetPage(props: PageProps<"/reset/[token]">) {
   );
 }
 
-async function ResetContent({ params }: { params: PageProps<"/reset/[token]">["params"] }) {
+async function ResetContent({
+  params,
+}: {
+  params: PageProps<"/reset/[token]">["params"];
+}) {
   const { token } = await params;
   // Opening the page never uses the link up. Only submitting the form does.
   let reason: "expired" | "invalid" | null = null;
@@ -30,9 +37,17 @@ async function ResetContent({ params }: { params: PageProps<"/reset/[token]">["p
   return (
     <AuthShell
       title="Choose a new password"
-      intro={reason ? undefined : "You will be signed out everywhere and asked to sign in again."}
+      intro={
+        reason
+          ? undefined
+          : "You will be signed out everywhere and asked to sign in again."
+      }
     >
-      {reason ? <LinkProblem reason={reason} /> : <ResetPasswordForm token={token} />}
+      {reason ? (
+        <LinkProblem reason={reason} />
+      ) : (
+        <ResetPasswordForm token={token} />
+      )}
     </AuthShell>
   );
 }

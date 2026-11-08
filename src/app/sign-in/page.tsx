@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthShell, TextLink } from "@/components/auth/shell";
+import { AuthShell } from "@/components/shell/auth-shell";
+import { TextLink } from "@/components/ui/text-link";
 import { SignInForm } from "@/components/auth/forms";
 import { MESSAGES } from "@/lib/messages";
 import { safeNextPath } from "@/lib/next-path";
@@ -15,11 +16,20 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
   );
 }
 
-async function SignInContent({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
+async function SignInContent({
+  searchParams,
+}: {
+  searchParams: PageProps<"/sign-in">["searchParams"];
+}) {
   const params = await searchParams;
-  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const first = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
   const next = safeNextPath(first(params.next));
-  const notice = first(params.reset) ? MESSAGES.passwordChanged : first(params.expired) ? MESSAGES.sessionExpired : null;
+  const notice = first(params.reset)
+    ? MESSAGES.passwordChanged
+    : first(params.expired)
+      ? MESSAGES.sessionExpired
+      : null;
 
   return (
     <AuthShell
@@ -36,10 +46,15 @@ async function SignInContent({ searchParams }: { searchParams: PageProps<"/sign-
       footer={
         <>
           <p>
-            New here? <TextLink href="/sign-up">Create an account</TextLink>
+            New here?{" "}
+            <TextLink href="/sign-up" standalone>
+              Create an account
+            </TextLink>
           </p>
           <p>
-            <TextLink href="/forgot-password">Forgot your password?</TextLink>
+            <TextLink href="/forgot-password" standalone>
+              Forgot your password?
+            </TextLink>
           </p>
         </>
       }

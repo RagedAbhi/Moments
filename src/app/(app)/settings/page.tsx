@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
-import { ChangePasswordForm, EmailForm, SignOutOthersForm } from "@/components/auth/forms";
-import { SubmitButton } from "@/components/auth/ui";
+import {
+  ChangePasswordForm,
+  EmailForm,
+  SignOutOthersForm,
+} from "@/components/auth/forms";
+import { PageContainer } from "@/components/shell/page-container";
+import { Banner } from "@/components/ui/banner";
+import { Card } from "@/components/ui/card";
+import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { getEmailStatus } from "@/lib/data/auth-flows";
 import { verifySession } from "@/lib/session";
 
@@ -11,7 +19,16 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="h-9 w-1/3" />
+            <SkeletonBlock className="h-48 w-full" />
+          </Skeleton>
+        </PageContainer>
+      }
+    >
       <Settings />
     </Suspense>
   );
@@ -19,10 +36,10 @@ export default function SettingsPage() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <Card className="flex flex-col gap-4">
+      <h2 className="text-h3 font-sans">{title}</h2>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -31,14 +48,19 @@ async function Settings() {
   const email = await getEmailStatus(viewer.id);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-10">
-      <header className="flex items-center justify-between gap-4">
-        <Link href="/" className="text-sm font-medium text-accent underline underline-offset-4">
-          Back to the Hearth
-        </Link>
+    <PageContainer width="feed" className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-h1">Settings</h1>
         <p className="text-sm text-muted">Signed in as {viewer.username}</p>
       </header>
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+
+      <Section title="Appearance">
+        <p className="text-muted">
+          Dark is easy on the eyes in the evening. Light is brighter. Your
+          choice is remembered on this device.
+        </p>
+        <ThemeToggle className="self-start" />
+      </Section>
 
       <Section title="Email">
         <p className="text-muted">
@@ -47,9 +69,9 @@ async function Settings() {
             : "You have no verified email. Add one so you can reset a lost password yourself."}
         </p>
         {email.pendingAddress ? (
-          <p role="status" className="text-sm">
+          <Banner tone="info">
             Waiting for you to open the link we sent to {email.pendingAddress}.
-          </p>
+          </Banner>
         ) : null}
         <EmailForm />
       </Section>
@@ -59,7 +81,10 @@ async function Settings() {
       </Section>
 
       <Section title="Devices">
-        <p className="text-muted">Signed in somewhere you no longer use? This signs out every other device and keeps this one.</p>
+        <p className="text-muted">
+          Signed in somewhere you no longer use? This signs out every other
+          device and keeps this one.
+        </p>
         <SignOutOthersForm />
       </Section>
 
@@ -68,6 +93,6 @@ async function Settings() {
           Sign out
         </SubmitButton>
       </form>
-    </main>
+    </PageContainer>
   );
 }

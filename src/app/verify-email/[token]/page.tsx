@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthShell } from "@/components/auth/shell";
+import { AuthShell } from "@/components/shell/auth-shell";
 import { ConfirmEmailForm, LinkProblem } from "@/components/auth/forms";
 import { assertTokenUsable } from "@/lib/data/account";
 import { isDataError } from "@/lib/data/errors";
 
-export const metadata: Metadata = { title: "Confirm your email", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Confirm your email",
+  robots: { index: false },
+};
 
-export default function VerifyEmailPage(props: PageProps<"/verify-email/[token]">) {
+export default function VerifyEmailPage(
+  props: PageProps<"/verify-email/[token]">,
+) {
   return (
     <Suspense fallback={null}>
       <VerifyContent params={props.params} />
@@ -15,7 +20,11 @@ export default function VerifyEmailPage(props: PageProps<"/verify-email/[token]"
   );
 }
 
-async function VerifyContent({ params }: { params: PageProps<"/verify-email/[token]">["params"] }) {
+async function VerifyContent({
+  params,
+}: {
+  params: PageProps<"/verify-email/[token]">["params"];
+}) {
   const { token } = await params;
   // Mail scanners open links, so opening the page does nothing. The Confirm button does the work.
   let reason: "expired" | "invalid" | null = null;
@@ -30,9 +39,17 @@ async function VerifyContent({ params }: { params: PageProps<"/verify-email/[tok
   return (
     <AuthShell
       title="Confirm your email"
-      intro={reason ? undefined : "Press Confirm to add this address to your account."}
+      intro={
+        reason
+          ? undefined
+          : "Press Confirm to add this address to your account."
+      }
     >
-      {reason ? <LinkProblem reason={reason} /> : <ConfirmEmailForm token={token} />}
+      {reason ? (
+        <LinkProblem reason={reason} />
+      ) : (
+        <ConfirmEmailForm token={token} />
+      )}
     </AuthShell>
   );
 }

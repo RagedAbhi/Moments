@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { AuthShell, TextLink } from "@/components/auth/shell";
+import { AuthShell } from "@/components/shell/auth-shell";
+import { TextLink } from "@/components/ui/text-link";
 import { ForgotPasswordForm } from "@/components/auth/forms";
 
 export const metadata: Metadata = { title: "Forgot password" };
@@ -12,11 +13,13 @@ export default function ForgotPasswordPage() {
       footer={
         <>
           <p>
-            No email on your account? Ask a friend to make a reset link for you. They can do it from your name in
-            their friends list.
+            No email on your account? Ask a friend to make a reset link for you.
+            They can do it from your name in their friends list.
           </p>
           <p>
-            <TextLink href="/sign-in">Back to sign in</TextLink>
+            <TextLink href="/sign-in" standalone>
+              Back to sign in
+            </TextLink>
           </p>
         </>
       }
