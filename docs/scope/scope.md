@@ -36,7 +36,7 @@ Tagline: Every moment has a story. Every story has people.
 | 2 | Data model | Foundation | done |
 | 3 | Look & feel | Foundation | done |
 | 4 | Accounts: sign up, sign in, recovery | Release 1 | done |
-| 10 | Friends & invites | Release 1 | in-progress |
+| 10 | Friends & invites | Release 1 | done |
 | 5 | Pin a Moment | Release 1 | planned |
 | 6 | The Hearth | Release 1 | planned |
 | 7 | Install on your phone | Release 1 | planned |
@@ -95,16 +95,16 @@ spec [0003](../specs/0003-sign-in/index.md) · code in ../../src/app, ../../src/
   - [x] Email and recovery: Resend, verify email, forgot password, reset page (AC-8, AC-9, AC-12, AC-15)
   - [x] Friend reset, notice banner, invite sign up, tests (AC-10, AC-11, AC-13). Needs Friends and invites data from the data model
 
-### 10. Friends & invites · in-progress
+### 10. Friends & invites · done
 Send, accept, or decline friend requests, unfriend, and invite someone not yet in the app with a one time link that makes you friends on sign up. Your accepted friends are your Circle.
 **Done when:** two people become friends only when one accepts, an invite link works once for 7 days and can be cancelled, and a used, cancelled, or expired link gives a clear reason.
 spec [0005](../specs/0005-friends-invites/index.md) · code in ../../src/app/(app)/circle, ../../src/app/actions/circle.ts, ../../src/lib/data
 - [x] Design it (spec): `/architect friends & invites`
-- [ ] Build it: `/develop friends & invites`
-  - [ ] Data additions, Circle nav item and request badge (AC-1, AC-4, AC-6, AC-7, AC-9, AC-10)
-  - [ ] Circle page: your Circle, requests, add a friend, unfriend (AC-1 to AC-3, AC-5)
-  - [ ] Invites: create and share, open list, cancel, signed in landing (AC-6 to AC-8)
-  - [ ] Help them back in on friend rows, messages, checks at 360, 768 and 1280 wide (AC-9 to AC-11)
+- [x] Build it: `/develop friends & invites`
+  - [x] Data additions, Circle nav item and request badge (AC-1, AC-4, AC-6, AC-7, AC-9, AC-10)
+  - [x] Circle page: your Circle, requests, add a friend, unfriend (AC-1 to AC-3, AC-5)
+  - [x] Invites: create and share, open list, cancel, signed in landing (AC-6 to AC-8)
+  - [x] Help them back in on friend rows, messages, checks at 360, 768 and 1280 wide (AC-9 to AC-11)
 
 ### 5. Pin a Moment · needs a decision
 Create a Moment with a title, a story, a date, a place, photos as Keepsakes (no video), and choose which friends were Companions. A Moment is private to its Companions, even with no friends yet.

@@ -15,8 +15,9 @@ let friends: typeof import("./friends");
 let moments: typeof import("./moments");
 let echoes: typeof import("./echoes");
 let inbox: typeof import("./notifications");
+let invites: typeof import("./invites");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper spanning several models
-let M: Record<"Moment" | "Keepsake" | "User" | "Friendship" | "Echo" | "Notification", mongoose.Model<any>>;
+let M: Record<"Moment" | "Keepsake" | "User" | "Friendship" | "Echo" | "Notification" | "Invite", mongoose.Model<any>>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the recorder only needs the generic query shape
 type AnyQuery = Query<any, any> & { op?: string };
@@ -31,6 +32,7 @@ beforeAll(async () => {
   moments = await import("./moments");
   echoes = await import("./echoes");
   inbox = await import("./notifications");
+  invites = await import("./invites");
   M = {
     Moment: (await import("@/models/moment")).Moment,
     Keepsake: (await import("@/models/keepsake")).Keepsake,
@@ -38,6 +40,7 @@ beforeAll(async () => {
     Friendship: (await import("@/models/friendship")).Friendship,
     Echo: (await import("@/models/echo")).Echo,
     Notification: (await import("@/models/notification")).Notification,
+    Invite: (await import("@/models/invite")).Invite,
   };
   await (await import("@/lib/db")).connectDb();
   await Promise.all(Object.values(M).map((m) => m.syncIndexes()));
@@ -129,6 +132,13 @@ describe("list queries use an index (AC-16)", () => {
   it("uses an index for the friend list and the pending requests", async () => {
     expectIndexed(await plansFor(() => friends.listFriends(me)), ["Friendship"]);
     expectIndexed(await plansFor(() => friends.listRequests(me)), ["Friendship"]);
+  });
+
+  // Counts are not recorded by the plan recorder; they read the same indexes as these finds.
+  it("uses an index for the status check and open invites (spec 0005)", async () => {
+    expectIndexed(await plansFor(() => friends.friendStatusWith(me, pal)), ["Friendship"]);
+    await invites.createInvite(me);
+    expectIndexed(await plansFor(() => invites.listOpenInvites(me)), ["Invite"]);
   });
 
   it("uses an index for the notification inbox", async () => {

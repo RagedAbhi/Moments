@@ -29,7 +29,7 @@ export const NAV: NavItem[] = [
     enabled: false,
     primary: true,
   },
-  { label: "Circle", href: "/circle", icon: UsersIcon, enabled: false },
+  { label: "Circle", href: "/circle", icon: UsersIcon, enabled: true },
   {
     label: "Notifications",
     href: "/notifications",
@@ -38,3 +38,18 @@ export const NAV: NavItem[] = [
   },
   { label: "Settings", href: "/settings", icon: SettingsIcon, enabled: true },
 ];
+
+/** Counts shown on nav items, by href. A missing href means no count. */
+export type NavBadges = Record<string, number>;
+
+/** AC-4 (spec 0005). Hidden at 0, `9+` above 9. */
+export function badgeText(count: number): string | null {
+  if (count <= 0) return null;
+  return count > 9 ? "9+" : String(count);
+}
+
+/** The link's accessible name with its count, for example "Circle, 3 requests waiting". */
+export function navLabel(label: string, count: number): string {
+  if (count <= 0) return label;
+  return `${label}, ${count} ${count === 1 ? "request" : "requests"} waiting`;
+}

@@ -37,9 +37,16 @@ export const THROTTLE = {
   /** Sign ups per IP address per hour (spec 0003 AC-2). */
   signupsMax: 5,
   signupWindowMs: 60 * 60 * 1000,
+  /** Username lookups per person per window (spec 0005 AC-2). */
+  lookupsMax: 30,
+  /** New friend requests per person per window (spec 0005 AC-3). */
+  friendRequestsMax: 10,
 } as const;
 
 /** How long each kind of link lives (spec 0003, AC-8, AC-9) and how long short lived rows are kept. */
+/** Open invite links one person may hold at once (spec 0005 AC-6). */
+export const INVITE_OPEN_MAX = 5;
+
 export const LIFETIME = {
   verifyTokenMs: 24 * 60 * 60 * 1000,
   resetTokenMs: 60 * 60 * 1000,

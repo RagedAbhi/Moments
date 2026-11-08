@@ -1,7 +1,7 @@
 # 0005. Friends and invites screens
 
 **Date**: 2026-11-09
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

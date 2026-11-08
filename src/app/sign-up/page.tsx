@@ -4,8 +4,12 @@ import { AuthShell } from "@/components/shell/auth-shell";
 import { TextLink } from "@/components/ui/text-link";
 import { SignUpForm } from "@/components/auth/forms";
 import { isDataError } from "@/lib/data/errors";
+import { InviteLanding } from "@/components/circle/invite-landing";
 import { checkInvite } from "@/lib/data/invites";
+import { friendStatusWith } from "@/lib/data/friends";
+import { getCurrentUser } from "@/lib/session";
 import { Banner } from "@/components/ui/banner";
+import type { PersonStatus } from "@/lib/form-state";
 import { MESSAGES } from "@/lib/messages";
 
 export const metadata: Metadata = { title: "Create account" };
@@ -35,18 +39,54 @@ async function SignUpContent({
     ? params.invite[0]
     : params.invite;
 
+  // A signed in person (the proxy lets them through only with an invite) gets the landing panel, not the form.
+  // A stale cookie reads as nobody here, so it falls through to the normal sign up form.
+  const viewer = rawInvite ? await getCurrentUser() : null;
+
   let invite: string | undefined;
   let intro = "Add your own account in under a minute.";
   let problem: string | null = null;
+  let landing: { inviter: { id: string; displayName: string }; status: PersonStatus } | null = null;
   if (rawInvite) {
     try {
       const { inviter } = await checkInvite(rawInvite);
+      if (viewer) {
+        landing = {
+          inviter,
+          status: viewer.id === inviter.id ? "self" : await friendStatusWith(viewer.id, inviter.id),
+        };
+      }
       invite = rawInvite;
       intro = `${inviter.displayName} invited you. You will be friends as soon as you sign up.`;
     } catch (error) {
       if (!isDataError(error) || !(error.code in INVITE_REASONS)) throw error;
       problem = INVITE_REASONS[error.code];
     }
+  }
+
+  if (landing) {
+    return (
+      <AuthShell
+        title={`${landing.inviter.displayName} invited you`}
+        intro="You already have an account, so you do not need to sign up."
+      >
+        <InviteLanding inviter={landing.inviter} initial={landing.status} />
+      </AuthShell>
+    );
+  }
+
+  if (viewer && problem) {
+    // A bad link opened while signed in: say why, with no buttons and no sign up form.
+    return (
+      <AuthShell title="This invite does not work">
+        <div className="flex flex-col gap-3">
+          <Banner tone="info">{problem}</Banner>
+          <TextLink href="/circle" standalone>
+            Go to your Circle
+          </TextLink>
+        </div>
+      </AuthShell>
+    );
   }
 
   return (

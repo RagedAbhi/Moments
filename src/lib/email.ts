@@ -24,6 +24,8 @@ function appUrl(): string {
 
 /** The link base always comes from `APP_URL`, never from the request. */
 export const verifyLink = (token: string) => `${appUrl()}/verify-email/${token}`;
+/** The one time Circle link. Built from `APP_URL` like the others (spec 0005). */
+export const inviteLink = (token: string) => `${appUrl()}/sign-up?invite=${token}`;
 export const resetLink = (token: string) => `${appUrl()}/reset/${token}`;
 
 let client: Resend | undefined;

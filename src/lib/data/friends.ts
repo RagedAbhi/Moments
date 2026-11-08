@@ -13,6 +13,9 @@ import { friendshipPair, isValidUsername, normalizeUsername } from "./rules";
 // A request tells the other person; an accept tells the original requester (AC-12).
 
 export type PersonView = { id: string; displayName: string };
+/** A friend in the Circle. `canHelp` is a yes or no only; the email state itself is never returned (spec 0003 AC-10). */
+export type FriendView = PersonView & { canHelp: boolean };
+export type FriendStatusWith = "none" | "sent" | "received" | "accepted";
 export type FriendStatus = "pending" | "accepted";
 
 /** Exact username only. There is no browsable list of everyone in the app. */
@@ -115,16 +118,16 @@ export async function unfriend(viewerId: string, otherId: string): Promise<void>
 }
 
 /** The viewer's Circle, by name. */
-export async function listFriends(viewerId: string): Promise<PersonView[]> {
+export async function listFriends(viewerId: string): Promise<FriendView[]> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
 
   await connectDb();
   const rows = await Friendship.find({ userIds: viewer, status: "accepted" }, { userIds: 1 }).lean();
   const friendIds = rows.flatMap((r) => r.userIds.filter((id) => !id.equals(viewer)));
-  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1 }).lean();
+  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, emailVerifiedAt: 1 }).lean();
   return users
-    .map((u) => ({ id: u._id.toString(), displayName: u.displayName }))
+    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, canHelp: !u.emailVerifiedAt }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
@@ -149,6 +152,29 @@ export async function listRequests(viewerId: string): Promise<FriendRequests> {
     incoming: rows.filter((r) => !r.requesterId.equals(viewer)).map(view),
     outgoing: rows.filter((r) => r.requesterId.equals(viewer)).map(view),
   };
+}
+
+/** AC-4 (spec 0005). Pending requests other people sent to the viewer. */
+export async function countIncomingRequests(viewerId: string): Promise<number> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) return 0;
+
+  await connectDb();
+  return Friendship.countDocuments({ userIds: viewer, status: "pending", requesterId: { $ne: viewer } });
+}
+
+/** Where the viewer and another person stand: drives the lookup result and the invite landing panel. */
+export async function friendStatusWith(viewerId: string, otherId: string): Promise<FriendStatusWith> {
+  const viewer = parseObjectId(viewerId);
+  const other = parseObjectId(otherId);
+  if (!viewer || !other || viewer.equals(other)) throw new DataError("NOT_FOUND");
+
+  await connectDb();
+  const { pairKey } = friendshipPair(viewer.toString(), other.toString());
+  const row = await Friendship.findOne({ pairKey }, { status: 1, requesterId: 1 }).lean();
+  if (!row) return "none";
+  if (row.status === "accepted") return "accepted";
+  return row.requesterId.equals(viewer) ? "sent" : "received";
 }
 
 /** Which of these people are accepted friends of `personId`? Used to check tags and mentions. */

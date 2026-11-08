@@ -6,7 +6,7 @@ import { User } from "@/models/user";
 import { DataError } from "./errors";
 import type { PersonView } from "./friends";
 import { parseObjectId } from "./ids";
-import { LIFETIME } from "./rules";
+import { INVITE_OPEN_MAX, LIFETIME } from "./rules";
 import { generateToken, hashToken, looksLikeToken } from "./tokens";
 
 // AC-11. An invite is for someone not yet in the app. It works once, for 7 days, and its inviter
@@ -19,11 +19,23 @@ export type CreatedInvite = {
   expiresAt: Date;
 };
 
+/** One definition of "open", shared by the cap and the list so they cannot drift (spec 0005). */
+function openInviteFilter(inviterId: Types.ObjectId, now: Date) {
+  return { inviterId, usedAt: null, cancelledAt: null, expiresAt: { $gt: now } };
+}
+
+/**
+ * AC-6 (spec 0005). A person holds at most 5 open links. The count and the write are two steps, so
+ * two creates at the same moment may reach 6; that is accepted for a family app.
+ */
 export async function createInvite(viewerId: string): Promise<CreatedInvite> {
   const inviterId = parseObjectId(viewerId);
   if (!inviterId) throw new DataError("NOT_FOUND");
 
   await connectDb();
+  const open = await Invite.countDocuments(openInviteFilter(inviterId, new Date()));
+  if (open >= INVITE_OPEN_MAX) throw new DataError("INVITE_LIMIT");
+
   const token = generateToken();
   const now = Date.now();
   const invite = await Invite.create({
@@ -33,6 +45,20 @@ export async function createInvite(viewerId: string): Promise<CreatedInvite> {
     expiresAt: new Date(now + LIFETIME.inviteMs),
   });
   return { id: invite._id.toString(), token, expiresAt: invite.expiresAt };
+}
+
+export type OpenInvite = { id: string; createdAt: Date; expiresAt: Date };
+
+/** AC-7 (spec 0005). Never returns a token or a hash: the raw token is not stored at all. */
+export async function listOpenInvites(viewerId: string): Promise<OpenInvite[]> {
+  const inviterId = parseObjectId(viewerId);
+  if (!inviterId) throw new DataError("NOT_FOUND");
+
+  await connectDb();
+  const rows = await Invite.find(openInviteFilter(inviterId, new Date()), { createdAt: 1, expiresAt: 1 })
+    .sort({ createdAt: -1 })
+    .lean();
+  return rows.map((r) => ({ id: r._id.toString(), createdAt: r.createdAt, expiresAt: r.expiresAt }));
 }
 
 /** Only the inviter, and only while the link is still unused. Anything else is NOT_FOUND. */

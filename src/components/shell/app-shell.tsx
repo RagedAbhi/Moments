@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui/wordmark";
+import type { NavBadges } from "./nav";
 import { NavLinks } from "./nav-links";
 import { PageContainer } from "./page-container";
 
@@ -13,9 +14,12 @@ import { PageContainer } from "./page-container";
 export function AppShell({
   children,
   previewNav = false,
+  badges,
 }: {
   children: ReactNode;
   previewNav?: boolean;
+  /** Counts for nav items, as a promise so the page is not held up waiting for them. */
+  badges?: Promise<NavBadges>;
 }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
@@ -28,7 +32,7 @@ export function AppShell({
             <Wordmark />
           </Link>
           <nav aria-label="Main">
-            <NavLinks variant="top" preview={previewNav} />
+            <NavLinks variant="top" preview={previewNav} badges={badges} />
           </nav>
         </PageContainer>
       </header>
@@ -40,7 +44,7 @@ export function AppShell({
         data-tab-bar
         className="sticky bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
       >
-        <NavLinks variant="tab" preview={previewNav} />
+        <NavLinks variant="tab" preview={previewNav} badges={badges} />
       </nav>
     </div>
   );

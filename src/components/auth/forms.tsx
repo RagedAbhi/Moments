@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import {
   changePasswordAction,
   createFriendResetAction,
@@ -15,8 +15,8 @@ import {
 import { initialFormState } from "@/lib/form-state";
 import { LINK_REASONS } from "@/lib/messages";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { OneTimeLink } from "@/components/ui/one-time-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextLink } from "@/components/ui/text-link";
 
@@ -240,7 +240,7 @@ export function EmailForm() {
   );
 }
 
-/** For a friend's row (the Friends feature drops this in). Shows the link once, with a copy button. */
+/** For a friend row. Shows the link once, with a copy button. */
 export function HelpThemBackIn({
   friendId,
   friendName,
@@ -252,38 +252,15 @@ export function HelpThemBackIn({
     createFriendResetAction,
     initialFormState,
   );
-  const [copied, setCopied] = useState(false);
 
   if (state.link) {
-    const link = state.link;
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <p className="text-sm">
-          Send this link to {friendName}. It works once and for 1 hour. Do not
-          open it yourself, or you will use it up.
-        </p>
-        <Field
-          label={`Reset link for ${friendName}`}
-          name={`reset-link-${friendId}`}
-          readOnly
-          value={link}
-          onFocus={(e) => e.currentTarget.select()}
-        />
-        <Button
-          variant="quiet"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(link);
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? "Copied" : "Copy link"}
-        </Button>
-        <p className="text-sm text-muted">This link is shown only once.</p>
-      </div>
+      <OneTimeLink
+        name={`reset-link-${friendId}`}
+        label={`Reset link for ${friendName}`}
+        link={state.link}
+        intro={`Send this link to ${friendName}. It works once and for 1 hour. Do not open it yourself, or you will use it up.`}
+      />
     );
   }
 

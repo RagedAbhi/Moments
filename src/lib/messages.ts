@@ -25,6 +25,21 @@ export const MESSAGES = {
   inviteCancelled: "This invite was cancelled.",
   inviteExpired: "This invite has expired.",
   inviteInvalid: "This invite link is not valid.",
+  // Circle (spec 0005)
+  lookupNotFound: "No one has that username.",
+  lookupThrottled: "Too many lookups. Please try again later.",
+  requestThrottled: "You have sent a lot of requests. Please try again later.",
+  requestSent: "Request sent.",
+  nowFriends: "You are now friends.",
+  requestAccepted: "Request accepted.",
+  requestDeclined: "Request declined.",
+  requestCancelled: "Request cancelled.",
+  alreadyFriends: "Already in your Circle.",
+  unfriended: "Removed from your Circle.",
+  stale: "That has already changed. Refreshing.",
+  inviteLimit: "You already have 5 open invite links. Cancel one first.",
+  inviteCreated: "Invite link made. Copy it now, it is shown only once.",
+  inviteCancelledByYou: "Invite cancelled.",
   sessionExpired: "You were signed out. Please sign in again.",
 } as const;
 

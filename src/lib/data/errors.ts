@@ -26,6 +26,7 @@ export type DataErrorCode =
   | "INVITE_CANCELLED"
   | "INVITE_EXPIRED"
   | "TOO_MANY_SIGNUPS"
+  | "INVITE_LIMIT"
   | "CANNOT_HELP"
   | "NOT_FOUND";
 

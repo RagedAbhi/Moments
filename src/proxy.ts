@@ -1,12 +1,12 @@
 import { getIronSession, nextProxyCookies } from "iron-session";
 import { NextResponse, type NextRequest } from "next/server";
+import { bouncesSignedIn } from "@/lib/proxy-rules";
 import { RENEW_AFTER_MS, isFreshSession, sessionOptions, type SessionData } from "@/lib/session-config";
 
 // An optimistic check only: a cookie exists and unseals. The real check (the version against
 // the database) is `verifySession`, which every protected page and action calls (spec 0003).
 
 const PUBLIC_PREFIXES = ["/sign-in", "/sign-up", "/forgot-password", "/reset", "/verify-email"];
-const GUEST_ONLY = ["/sign-in", "/sign-up"];
 
 const isUnder = (path: string, prefixes: string[]) =>
   prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
@@ -18,8 +18,8 @@ export async function proxy(request: NextRequest) {
   const signedIn = isFreshSession(session);
 
   if (signedIn) {
-    // A stale cookie sent here by `verifySession` must be allowed to reach the form to be replaced.
-    if (isUnder(pathname, GUEST_ONLY) && !searchParams.has("expired")) {
+    // Sign in and sign up are for guests. The exceptions (a stale cookie, an invite link) are in proxy-rules.
+    if (bouncesSignedIn(pathname, searchParams)) {
       return NextResponse.redirect(new URL("/", request.url));
     }
     if (Date.now() - session.iat > RENEW_AFTER_MS) {
