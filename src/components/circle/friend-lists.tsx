@@ -29,12 +29,16 @@ function Name({ person, note }: { person: Person; note?: string }) {
 
 // ---- Friend requests ---------------------------------------------------------------------------
 
+/** Spec 0006 AC-12: only a count, never a title or any content. */
+const taggedNote = (count: number) =>
+  count <= 0 ? undefined : count === 1 ? "also tagged you in a Moment" : `also tagged you in ${count} Moments`;
+
 /** A request someone sent you: Accept or Decline. Declining tells nobody. */
-export function IncomingRequestRow({ person }: { person: Person }) {
+export function IncomingRequestRow({ person, taggedCount = 0 }: { person: Person; taggedCount?: number }) {
   const [, action, pending] = useCircleAction(respondRequestAction);
   return (
     <li className={ROW}>
-      <Name person={person} />
+      <Name person={person} note={taggedNote(taggedCount)} />
       <form action={action} className="flex gap-2">
         <input type="hidden" name="personId" value={person.id} />
         <Button type="submit" name="accept" value="true" disabled={pending} aria-label={`Accept ${person.displayName}`}>
@@ -110,6 +114,8 @@ export function FriendList({ friends }: { friends: Friend[] }) {
 
 function FriendRow({ friend }: { friend: Friend }) {
   const [open, setOpen] = useState(false);
+  // "Help them back in" stays out of sight until someone asks for it with More.
+  const [more, setMore] = useState(false);
   const [state, action, pending] = useCircleAction(
     async (prev, formData) => {
       const result = await unfriendAction(prev, formData);
@@ -127,9 +133,20 @@ function FriendRow({ friend }: { friend: Friend }) {
         <Button variant="ghost" onClick={() => setOpen(true)} aria-label={`Remove ${friend.displayName} from your Circle`}>
           Remove
         </Button>
+        {friend.canHelp ? (
+          <Button
+            variant="ghost"
+            aria-expanded={more}
+            aria-controls={`more-${friend.id}`}
+            aria-label={`More options for ${friend.displayName}`}
+            onClick={() => setMore((m) => !m)}
+          >
+            More
+          </Button>
+        ) : null}
       </div>
-      {friend.canHelp ? (
-        <div className="mt-2 pl-12">
+      {friend.canHelp && more ? (
+        <div id={`more-${friend.id}`} className="mt-2 pl-12">
           <HelpThemBackIn friendId={friend.id} friendName={friend.displayName} />
         </div>
       ) : null}

@@ -8,7 +8,7 @@ const keepsakeSchema = new Schema(
     // Null for the Moment's own photos, set for an Echo's.
     echoId: { type: Schema.Types.ObjectId, ref: "Echo", default: null },
     uploaderId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    // R2 object keys. The key must sit under the Moment's (or Echo's) id and can be saved once (AC-17).
+    // Storage object keys. The key must sit under the Moment's (or Echo's) id and can be saved once (AC-17).
     key: { type: String, required: true },
     thumbKey: { type: String, required: true },
     width: { type: Number, required: true },

@@ -18,11 +18,14 @@ export function Dialog({
   onClose,
   title,
   children,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Tablets and desktops get a wider dialog (the photo viewer). Phones are always a full width sheet. */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
@@ -53,6 +56,7 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       className="moments-dialog"
+      data-wide={wide || undefined}
       onClose={() => {
         if (openDialog === ref.current) openDialog = null;
         if (opener.current instanceof HTMLElement) opener.current.focus();

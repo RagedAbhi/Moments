@@ -14,7 +14,7 @@ export type NavItem = {
   icon: IconComponent;
   /** Only destinations that exist are shown. Turning a feature on is a one line change here. */
   enabled: boolean;
-  /** Drawn as an accent filled circle in the middle of the tab bar (Pin a Moment). */
+  /** Drawn as an accent filled circle in the middle of the tab bar (New Moment). */
   primary?: boolean;
 };
 
@@ -23,10 +23,10 @@ export const NAV: NavItem[] = [
   { label: "Hearth", href: "/", icon: HomeIcon, enabled: true },
   { label: "Lifeline", href: "/lifeline", icon: ClockIcon, enabled: false },
   {
-    label: "Pin a Moment",
-    href: "/pin",
+    label: "New Moment",
+    href: "/new",
     icon: PlusIcon,
-    enabled: false,
+    enabled: true,
     primary: true,
   },
   { label: "Circle", href: "/circle", icon: UsersIcon, enabled: true },
@@ -34,7 +34,7 @@ export const NAV: NavItem[] = [
     label: "Notifications",
     href: "/notifications",
     icon: BellIcon,
-    enabled: false,
+    enabled: true,
   },
   { label: "Settings", href: "/settings", icon: SettingsIcon, enabled: true },
 ];
@@ -48,8 +48,15 @@ export function badgeText(count: number): string | null {
   return count > 9 ? "9+" : String(count);
 }
 
-/** The link's accessible name with its count, for example "Circle, 3 requests waiting". */
+/** The destinations that carry a count. Each one's wording is in `navLabel`. */
+export const BADGED_HREFS: readonly string[] = ["/circle", "/notifications"];
+
+/**
+ * The link's accessible name with its real count (even past 9), for example "Circle, 3 requests waiting"
+ * or "Notifications, 3 unread". A label that is not Notifications reads as a request count.
+ */
 export function navLabel(label: string, count: number): string {
   if (count <= 0) return label;
+  if (label === "Notifications") return `${label}, ${count} unread`;
   return `${label}, ${count} ${count === 1 ? "request" : "requests"} waiting`;
 }

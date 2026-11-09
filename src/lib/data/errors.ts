@@ -16,6 +16,10 @@ export type DataErrorCode =
   | "INVALID_ECHO"
   | "INVALID_MENTION"
   | "NOT_COMPANION"
+  | "CANNOT_ADD_ECHO"
+  | "CANNOT_LIKE"
+  | "ECHO_LIMIT"
+  | "ECHO_EXISTS"
   | "WRONG_PASSWORD"
   | "INVALID_EMAIL"
   | "EMAIL_TAKEN"
@@ -28,6 +32,9 @@ export type DataErrorCode =
   | "TOO_MANY_SIGNUPS"
   | "INVITE_LIMIT"
   | "CANNOT_HELP"
+  | "BAD_RESERVATION"
+  | "RESERVATION_USER_MISMATCH"
+  | "PHOTO_MISSING"
   | "NOT_FOUND";
 
 /**

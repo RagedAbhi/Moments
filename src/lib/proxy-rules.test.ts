@@ -30,3 +30,19 @@ describe("bouncesSignedIn (spec 0005 AC-8)", () => {
     expect(bounces("/sign-upside")).toBe(false);
   });
 });
+
+import { handlesOwnSession } from "./proxy-rules";
+
+describe("handlesOwnSession (spec 0006 AC-12)", () => {
+  it("lets upload routes through for any method", () => {
+    expect(handlesOwnSession("/api/uploads/sign", "POST", false)).toBe(true);
+  });
+
+  it("lets only Server Action POSTs to /new through", () => {
+    expect(handlesOwnSession("/new", "POST", true)).toBe(true);
+    expect(handlesOwnSession("/new", "GET", false)).toBe(false);
+    expect(handlesOwnSession("/new", "POST", false)).toBe(false);
+    expect(handlesOwnSession("/circle", "POST", true)).toBe(false);
+    expect(handlesOwnSession("/api/other", "POST", false)).toBe(false);
+  });
+});

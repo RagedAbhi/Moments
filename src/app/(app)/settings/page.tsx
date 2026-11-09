@@ -6,6 +6,7 @@ import {
   EmailForm,
   SignOutOthersForm,
 } from "@/components/auth/forms";
+import { InstallCard } from "@/components/install/install-card";
 import { PageContainer } from "@/components/shell/page-container";
 import { Banner } from "@/components/ui/banner";
 import { Card } from "@/components/ui/card";
@@ -61,6 +62,8 @@ async function Settings() {
         </p>
         <ThemeToggle className="self-start" />
       </Section>
+
+      <InstallCard />
 
       <Section title="Email">
         <p className="text-muted">

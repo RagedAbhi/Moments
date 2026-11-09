@@ -73,7 +73,30 @@
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --tabbar-height: 3.5rem;
+  /* Critically damped feel: fast out, a long quiet settle, no overshoot. */
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The floating tab bar: its height plus the gap under it. Toasts sit above this. */
+  --tabbar-height: 5.5rem;
+}
+
+/* The floating layer (tab bar): a translucent material over the page, never stacked on another. */
+:root,
+[data-theme="dark"] {
+  --material: rgb(37 29 23 / 0.72);
+}
+:root[data-theme="light"],
+[data-theme="light"] {
+  --material: rgb(255 255 255 / 0.78);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="dark"] {
+    --material: #251d17;
+  }
+  :root[data-theme="light"],
+  [data-theme="light"] {
+    --material: #ffffff;
+  }
 }
 
 @theme inline {
@@ -105,6 +128,8 @@
   --font-serif: var(--font-fraunces);
   --font-mono: var(--font-geist-mono);
 
+  --color-material: var(--material);
+
   --shadow-glow: 0 0 0 1px var(--glow), 0 8px 28px var(--glow);
 }
 
@@ -117,6 +142,7 @@
   --container-narrow: 28rem;
   --container-feed: 42rem;
   --container-wide: 64rem;
+  --container-gallery: 76rem;
 
   /* Type scale. Sizes match Tailwind's defaults (caption is text-xs, small is text-sm, body is text-base). */
   --text-display: 2.25rem;
@@ -231,6 +257,13 @@
     background: var(--scrim);
   }
 
+  /* The photo viewer: wider on tablets and desktops (spec 0006). */
+  @media (min-width: 768px) {
+    .moments-dialog[data-wide] {
+      width: min(56rem, calc(100% - 2rem));
+    }
+  }
+
   /* On phones the same dialog is a bottom sheet. */
   @media (max-width: 767.98px) {
     .moments-dialog {
@@ -277,6 +310,14 @@
     animation: toast-in var(--duration-base) var(--ease-soft);
   }
 
+  /* Press feedback lands on pointer down and releases with a settle, so taps feel physical. */
+  .press {
+    transition: transform var(--duration-fast) var(--ease-settle);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+
   .skeleton {
     background: linear-gradient(
       90deg,
@@ -313,8 +354,56 @@
   }
 }
 
+/* The heart that pops over a photo on a double tap (spec 0010 AC-7). About 0.8 seconds. */
+.like-burst {
+  animation: like-burst 800ms var(--ease-settle) both;
+}
+@keyframes like-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
+
+/*
+  The installed app (spec 0008). On iPhone the status bar is drawn over the page in white, so a dark
+  strip as tall as the top safe area sits behind the clock in both themes. It is always dark, whatever
+  the page theme, which is why it uses a fixed color and not a theme token. Normal browser tabs are untouched.
+*/
+@media (display-mode: standalone) {
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 100;
+    height: env(safe-area-inset-top);
+    background: #1a1410;
+    pointer-events: none;
+  }
+
+  /* A dialog is drawn above the strip, so it must never grow up under the clock. */
+  .moments-dialog {
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 1rem));
+  }
+}
+

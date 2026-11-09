@@ -5,6 +5,8 @@
 
 > Note: the auth rows (Circle Key entry, `keyVersion` check, Circle Key rate limit, `CIRCLE_KEY` settings) are replaced by accounts in [0002](../0002-data-model/index.md) and [0003](../0003-sign-in/index.md). The rest of this spec stands.
 
+> Note: photo storage (Cloudflare R2, its CORS rule and signing notes, and the `R2_*` settings) is amended by [0007](../0007-free-s3-photo-storage.md), which moves photos to a free S3 compatible bucket (Backblaze B2) with `S3_*` settings. The upload and read rules in this spec still hold.
+
 ## Summary
 
 Moments is one Next.js app (one codebase that holds both the screens and the server code), written in TypeScript and hosted free on Vercel. Moment data lives in MongoDB Atlas, and photos live in Cloudflare R2 (a file storage service), uploaded straight from the phone. Entry uses a name plus the shared Circle Key, remembered with a signed cookie, so there are no accounts or passwords. The installable app comes from a web manifest, with no native wrapper. This keeps the whole thing small enough to finish in a day and costs roughly nothing at family scale.

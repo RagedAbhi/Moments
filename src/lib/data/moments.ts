@@ -1,7 +1,7 @@
 import "server-only";
 import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
-import { deleteObjects } from "@/lib/r2";
+import { deleteObjects } from "@/lib/storage";
 import { Echo, type EchoDoc } from "@/models/echo";
 import { Keepsake } from "@/models/keepsake";
 import { Moment, type MomentDoc } from "@/models/moment";
@@ -9,7 +9,7 @@ import { Notification } from "@/models/notification";
 import { User } from "@/models/user";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { DataError } from "./errors";
-import { acceptedFriendsAmong, type PersonView } from "./friends";
+import type { PersonView } from "./friends";
 import { parseObjectId } from "./ids";
 import {
   assertObjectsMatch,
@@ -22,6 +22,7 @@ import {
 } from "./keepsakes";
 import { notify } from "./notify";
 import { LIMITS, isMomentKeepsakeKey, parseEventDate } from "./rules";
+import { classifyTaggable } from "./tags";
 
 export type { KeepsakeInput, KeepsakeView } from "./keepsakes";
 export type { PersonView } from "./friends";
@@ -37,6 +38,8 @@ export type MomentView = {
   place?: string;
   authorId: string;
   companions: PersonView[];
+  /** People who liked it, newest like first (spec 0010). */
+  likedBy: PersonView[];
   createdAt: Date;
   /** The Moment's own photos in the order they were saved. An Echo's photos come with the Echo. */
   keepsakes: KeepsakeView[];
@@ -51,7 +54,8 @@ export type EchoView = {
   createdAt: Date;
 };
 
-export type MomentDetail = MomentView & { echoes: EchoView[] };
+/** `pendingPeople` is filled only for the author: the people they tagged who have not accepted yet. */
+export type MomentDetail = MomentView & { echoes: EchoView[]; pendingPeople: PersonView[] };
 
 export type PinMomentInput = {
   /** From `reserveMomentId`, so the photo keys could already contain it. */
@@ -60,19 +64,23 @@ export type PinMomentInput = {
   eventDate: string;
   story?: string;
   place?: string;
-  /** Friends to tag. The author is always a Companion and need not be listed. */
+  /**
+   * Friends and people the author has a pending request to. The author is always a Companion and
+   * need not be listed. Friends become Companions; the others become pending tags.
+   */
   companionIds?: string[];
   keepsakes?: KeepsakeInput[];
 };
 
-/** The server creates the id before photos upload so R2 keys can contain it. Nothing is stored yet. */
+/** The server creates the id before photos upload so storage keys can contain it. Nothing is stored yet. */
 export function reserveMomentId(): string {
   return new Types.ObjectId().toString();
 }
 
 /**
- * AC-2, AC-3, AC-4, AC-17. Pins a Moment for the viewer. The author is always a Companion, and
- * every other Companion must be an accepted friend of the author right now.
+ * AC-2, AC-3, AC-4, AC-17. Shares a new Moment for the viewer (spec 0006 "New Moment"). The author
+ * is always a Companion. Every other tagged person must be an accepted friend (a Companion) or
+ * someone the author has a pending request to (a pending tag, no access until they accept).
  */
 export async function pinMoment(viewerId: string, input: PinMomentInput): Promise<MomentView> {
   const authorId = parseObjectId(viewerId);
@@ -95,7 +103,7 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
   );
 
   await connectDb();
-  const companionIds = await resolveCompanions(authorId, input.companionIds);
+  const { companionIds, pendingCompanionIds } = await resolveTags(authorId, input.companionIds);
 
   // Files first: refuse before writing anything if an upload is missing or the wrong size.
   await assertObjectsMatch(keepsakes);
@@ -115,6 +123,7 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
       place,
       authorId,
       companionIds,
+      pendingCompanionIds,
       createdAt: now,
     });
   } catch (error) {
@@ -150,7 +159,8 @@ export async function getMoment(viewerId: string, momentId: string): Promise<Mom
   if (!moment) throw new DataError("NOT_FOUND");
 
   const [view] = await hydrate([moment]);
-  return { ...view, echoes: await loadEchoes(moment._id) };
+  const pendingPeople = moment.authorId.equals(viewer) ? await namePeople(moment.pendingCompanionIds ?? []) : [];
+  return { ...view, echoes: await loadEchoes(moment._id), pendingPeople };
 }
 
 /**
@@ -167,7 +177,11 @@ export async function findReadableMoment(viewer: Types.ObjectId, id: Types.Objec
 export type HearthPage = { moments: MomentView[]; nextCursor: string | null };
 
 /** AC-8: Moments the viewer is a Companion in, newest pinned first, 20 per page, stable cursor. */
-export async function listHearth(viewerId: string, cursor?: string | null): Promise<HearthPage> {
+export async function listHearth(
+  viewerId: string,
+  cursor?: string | null,
+  pageSize: number = LIMITS.hearthPageSize,
+): Promise<HearthPage> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
   const after = cursor ? decodeCursor(cursor) : null;
@@ -183,12 +197,12 @@ export async function listHearth(viewerId: string, cursor?: string | null): Prom
   // One extra row tells us whether another page exists without a count query.
   const rows = await Moment.find(filter)
     .sort({ createdAt: -1, _id: -1 })
-    .limit(LIMITS.hearthPageSize + 1)
+    .limit(pageSize + 1)
     .lean();
 
-  const page = rows.slice(0, LIMITS.hearthPageSize);
+  const page = rows.slice(0, pageSize);
   const last = page[page.length - 1];
-  const hasMore = rows.length > LIMITS.hearthPageSize;
+  const hasMore = rows.length > pageSize;
 
   return {
     moments: await hydrate(page),
@@ -255,26 +269,31 @@ export async function deleteMoment(viewerId: string, momentId: string): Promise<
 // ---------------------------------------------------------------------------------------------
 
 /**
- * AC-4: the author is always a Companion. Anyone else must be an accepted friend of the author
- * when the Moment is pinned. Duplicates collapse. Total is capped at 30.
+ * AC-4, AC-10. The author is always a Companion. Anyone else must be an accepted friend (becomes a
+ * Companion) or someone the author has a pending request to (becomes a pending tag). Duplicates
+ * collapse. The author plus both lists are capped at 30.
  */
-async function resolveCompanions(author: Types.ObjectId, requested: unknown): Promise<Types.ObjectId[]> {
-  if (requested === undefined || requested === null) return [author];
+async function resolveTags(
+  author: Types.ObjectId,
+  requested: unknown,
+): Promise<{ companionIds: Types.ObjectId[]; pendingCompanionIds: Types.ObjectId[] }> {
+  if (requested === undefined || requested === null) return { companionIds: [author], pendingCompanionIds: [] };
   if (!Array.isArray(requested)) throw new DataError("INVALID_MOMENT", "Companions must be a list.");
 
-  const others = new Map<string, Types.ObjectId>();
-  for (const raw of requested) {
-    const id = parseObjectId(raw);
-    if (!id) throw new DataError("NOT_A_FRIEND");
-    if (!id.equals(author)) others.set(id.toString(), id);
-  }
-  if (others.size + 1 > LIMITS.companionsMax) {
+  const sorted = await classifyTaggable(author.toString(), requested);
+  if (sorted.invalid.length > 0) throw new DataError("NOT_A_FRIEND");
+  if (sorted.friends.length + sorted.pending.length + 1 > LIMITS.companionsMax) {
     throw new DataError("INVALID_MOMENT", `A Moment has at most ${LIMITS.companionsMax} Companions.`);
   }
+  const toIds = (list: string[]) => list.map((id) => new Types.ObjectId(id));
+  return { companionIds: [author, ...toIds(sorted.friends)], pendingCompanionIds: toIds(sorted.pending) };
+}
 
-  const friends = await acceptedFriendsAmong(author, [...others.values()]);
-  if ([...others.keys()].some((id) => !friends.has(id))) throw new DataError("NOT_A_FRIEND");
-  return [author, ...others.values()];
+async function namePeople(ids: Types.ObjectId[]): Promise<PersonView[]> {
+  if (ids.length === 0) return [];
+  const users = await User.find({ _id: { $in: ids } }, { displayName: 1 }).lean();
+  const names = new Map(users.map((u) => [u._id.toString(), u.displayName]));
+  return ids.map((id) => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" }));
 }
 
 /** A Moment's Echoes in order (or just one of them), each with its author, mentioned people and photos. */
@@ -321,17 +340,24 @@ export async function hydrate(moments: MomentLean[]): Promise<MomentView[]> {
     byMoment.set(k.momentId.toString(), list);
   }
 
-  return moments.map((m) => ({
+  return moments.map((m) => {
+    const companions = m.companionIds.map((id) => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" }));
+    const byId = new Map(companions.map((c) => [c.id, c]));
+    // Newest like is last in the stored list. Ids that are not Companions any more are dropped.
+    const likedBy = [...(m.likedByIds ?? [])].reverse().flatMap((id) => byId.get(id.toString()) ?? []);
+    return {
     id: m._id.toString(),
     title: m.title,
     story: m.story ?? undefined,
     eventDate: m.eventDate,
     place: m.place ?? undefined,
     authorId: m.authorId.toString(),
-    companions: m.companionIds.map((id) => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" })),
+    companions,
+    likedBy,
     createdAt: m.createdAt,
     keepsakes: byMoment.get(m._id.toString()) ?? [],
-  }));
+    };
+  });
 }
 
 export type MomentLean = MomentDoc & { _id: Types.ObjectId };

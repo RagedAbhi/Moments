@@ -17,7 +17,7 @@ A private place where family and close friends keep the moments that matter. Pro
 - **Language / Runtime**: TypeScript (strict), Node
 - **Framework**: Next.js 16 App Router, React 19, one app (no separate API service)
 - **Data**: MongoDB Atlas through Mongoose, Zod for input checks
-- **Other services**: Cloudflare R2 for photos (AWS S3 client), Resend and React Email for mail, iron-session for the sign in cookie
+- **Other services**: S3 compatible storage for photos, Backblaze B2 (AWS S3 client), Resend and React Email for mail, iron-session for the sign in cookie
 - **Styling**: Tailwind CSS 4
 - **Package manager**: pnpm
 - **Hosting**: Vercel
@@ -39,6 +39,8 @@ pnpm typecheck
 pnpm lint
 pnpm format         # prettier on src
 pnpm db:indexes     # build Mongo indexes (reads .env.local)
+pnpm storage:check  # check the photo bucket and signed URLs (reads .env.local)
+pnpm icons:build    # rebuild the app icons in public/icons
 ```
 
 Copy `.env.example` to `.env.local` and fill it in. Never commit real values.
@@ -53,9 +55,11 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature p
 - App rules and database access live in `src/lib/data`; models in `src/models` stay thin.
 - Server only modules start with `import "server-only"`.
 - Route protection is `src/proxy.ts` (Next 16 name for middleware). It is an optimistic cookie check; pages and actions must still call `verifySession`.
-- Photos stay private: signed R2 URLs only, uploaded straight from the browser.
+- Photos stay private: signed storage URLs only, uploaded straight from the browser.
 - Formatting is Prettier: semicolons, double quotes.
 
 ## Context files
 
 - [src/lib/data/AGENTS.md](src/lib/data/AGENTS.md) (data layer: rules, errors, tests against in memory MongoDB)
+- [src/components/ui/AGENTS.md](src/components/ui/AGENTS.md) (UI kit: tokens, dialog, toast, component tests)
+- [src/components/circle/AGENTS.md](src/components/circle/AGENTS.md) (Circle screens: actions, nav badge, invite links)

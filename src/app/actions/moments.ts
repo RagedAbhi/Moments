@@ -1,0 +1,189 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { isDataError } from "@/lib/data/errors";
+import { deleteMoment, getMoment, pinMoment, type PinMomentInput } from "@/lib/data/moments";
+import { classifyTaggable, resolvePendingTags } from "@/lib/data/tags";
+import { LIMITS, isMomentKeepsakeKey, parseEventDate } from "@/lib/data/rules";
+import { toEventDate, YEAR_MESSAGE } from "@/lib/event-date";
+import { MESSAGES, photoMissing } from "@/lib/messages";
+import { objectSize, signedPhotoUrl } from "@/lib/storage";
+import { checkReservation } from "@/lib/reservation";
+import { getCurrentUser, verifySession } from "@/lib/session";
+
+// New Moment (spec 0006). The viewer always comes from the session, never from the form.
+// This action answers a signed out person with data (`signed_out`) instead of redirecting,
+// because a redirect would hand the form an HTML page (AC-12).
+
+export type CreateResult =
+  | { status: "error"; message: string; fields?: Record<string, string>; photoIndex?: number; badPeople?: string[] }
+  | { status: "signed_out" };
+
+const optionalNumberText = z
+  .union([z.string(), z.number()])
+  .optional()
+  .transform((v) => (v === undefined ? "" : String(v)));
+
+const keepsakeSchema = z.object({
+  key: z.string().max(200),
+  thumbKey: z.string().max(220),
+  width: z.number().int().positive().max(LIMITS.keepsakeSideMax),
+  height: z.number().int().positive().max(LIMITS.keepsakeSideMax),
+  bytes: z.number().int().positive().max(LIMITS.keepsakeBytesMax),
+});
+
+const createSchema = z.object({
+  id: z.string().max(40),
+  token: z.string().max(512),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Give this Moment a title.")
+    .max(LIMITS.titleMax, `Use ${LIMITS.titleMax} characters or fewer.`),
+  year: optionalNumberText,
+  month: optionalNumberText,
+  day: optionalNumberText,
+  story: z.string().max(LIMITS.storyMax, `Use ${LIMITS.storyMax} characters or fewer.`).optional(),
+  place: z.string().max(LIMITS.placeMax, `Use ${LIMITS.placeMax} characters or fewer.`).optional(),
+  companionIds: z.array(z.string().max(40)).max(LIMITS.companionsMax - 1, MESSAGES.tooManyCompanions),
+  keepsakes: z.array(keepsakeSchema).max(LIMITS.momentKeepsakesMax),
+});
+
+export type CreateInput = z.input<typeof createSchema>;
+
+const fail = (
+  message: string,
+  extra: { fields?: Record<string, string>; photoIndex?: number; badPeople?: string[] } = {},
+): CreateResult => ({
+  status: "error",
+  message,
+  ...extra,
+});
+
+export async function createMomentAction(input: CreateInput): Promise<CreateResult> {
+  const viewer = await getCurrentUser();
+  if (!viewer) return { status: "signed_out" };
+
+  const parsed = createSchema.safeParse(input);
+  if (!parsed.success) {
+    const fields: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const name = String(issue.path[0] ?? "form");
+      if (name === "id" || name === "token") return fail(MESSAGES.badReservation);
+      fields[name === "keepsakes" ? "photos" : name] ??= issue.message;
+    }
+    return fail(MESSAGES.momentInvalid, { fields });
+  }
+  const data = parsed.data;
+
+  // (1) The token must be genuine and belong to this person and this Moment id. Age does not matter
+  // here: the token only guards upload links.
+  if (!checkReservation(data.token, viewer.id, data.id).valid) return fail(MESSAGES.badReservation);
+
+  const eventDate = toEventDate({ year: data.year, month: data.month, day: data.day });
+  if (eventDate === null) return fail(MESSAGES.momentInvalid, { fields: { date: YEAR_MESSAGE } });
+  if (!parseEventDate(eventDate)) {
+    return fail(MESSAGES.momentInvalid, { fields: { date: "That date does not exist. Pick another day." } });
+  }
+
+  // (2) A repeat save (double tap, or a retry after a lost reply) opens the Moment already made.
+  if (await existingOwnMoment(viewer.id, data.id)) redirect(sharedPath(data.id));
+
+  // (3) Check each photo at the declared size, so the failing photo can be named. Only keys under
+  // this Moment's own folder are asked about; anything else is refused without touching storage.
+  for (const [index, k] of data.keepsakes.entries()) {
+    if (!isMomentKeepsakeKey(k.key, data.id)) return fail(MESSAGES.momentInvalid, { photoIndex: index });
+    const bytes = await objectSize(k.key);
+    if (bytes === null || bytes !== k.bytes) return fail(photoMissing(index + 1), { photoIndex: index });
+  }
+
+  // (4) Sort the tagged people. Anyone who is not a friend or a pending request is named so the chip can be marked.
+  const tagged = await classifyTaggable(viewer.id, data.companionIds);
+  if (tagged.invalid.length > 0) {
+    return fail(MESSAGES.cannotTag, { fields: { companions: MESSAGES.cannotTag }, badPeople: tagged.invalid });
+  }
+
+  // (5) Save.
+  const moment: PinMomentInput = {
+    id: data.id,
+    title: data.title,
+    eventDate,
+    story: data.story,
+    place: data.place,
+    companionIds: data.companionIds,
+    keepsakes: data.keepsakes,
+  };
+  try {
+    await pinMoment(viewer.id, moment);
+  } catch (error) {
+    // (6) A second save that raced the first: if the Moment is there and mine, open it.
+    if (isDataError(error, "MOMENT_EXISTS") || isDataError(error, "INVALID_KEEPSAKE")) {
+      if (await existingOwnMoment(viewer.id, data.id)) redirect(sharedPath(data.id));
+    }
+    // The request was cancelled or declined between sorting and saving.
+    if (isDataError(error, "NOT_A_FRIEND")) return fail(MESSAGES.cannotTag, { fields: { companions: MESSAGES.cannotTag } });
+    if (isDataError(error, "MISSING_OBJECT")) return fail(photoMissing(1));
+    if (isDataError(error, "MOMENT_EXISTS")) return fail(MESSAGES.badReservation);
+    if (isDataError(error, "INVALID_MOMENT") || isDataError(error, "INVALID_KEEPSAKE")) return fail(MESSAGES.momentInvalid);
+    throw error;
+  }
+
+  // (7) Someone who accepted in the instant between sorting and saving is moved to Companions now.
+  // resolvePendingTags checks the friendship itself, so a still pending request is left alone.
+  for (const personId of tagged.pending) {
+    try {
+      await resolvePendingTags(viewer.id, personId);
+    } catch (error) {
+      console.error("pending tag update failed", error instanceof Error ? error.name : "unknown");
+    }
+  }
+
+  revalidatePath("/");
+  redirect(sharedPath(data.id));
+}
+
+const sharedPath = (id: string) => `/moments/${id}?shared=1`;
+
+async function existingOwnMoment(viewerId: string, id: string): Promise<boolean> {
+  try {
+    const moment = await getMoment(viewerId, id);
+    return moment.authorId === viewerId;
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) return false;
+    throw error;
+  }
+}
+
+/**
+ * AC-15. The full size link for the photo viewer, made only after the access check passes and only
+ * for a key that is one of this Moment's own photos. Anything else is null.
+ */
+export async function fullPhotoUrlAction(momentId: string, key: string): Promise<string | null> {
+  const viewer = await getCurrentUser();
+  if (!viewer || typeof momentId !== "string" || typeof key !== "string") return null;
+  try {
+    const moment = await getMoment(viewer.id, momentId);
+    if (!moment.keepsakes.some((k) => k.key === key)) return null;
+    return await signedPhotoUrl(key);
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) return null;
+    throw error;
+  }
+}
+
+export type DeleteResult = { message: string };
+
+/** AC-16. Author only (the data layer refuses anyone else). Returns to the Hearth with a message. */
+export async function deleteMomentAction(id: string): Promise<DeleteResult> {
+  const viewer = await verifySession();
+  try {
+    await deleteMoment(viewer.id, id);
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) return { message: "This Moment could not be deleted. It may already be gone." };
+    throw error;
+  }
+  revalidatePath("/", "layout");
+  redirect("/?deleted=1");
+}

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { InstallProvider } from "@/components/install/install-provider";
 import { ToastProvider } from "@/components/ui/toast";
+import { APP_DESCRIPTION, APP_NAME } from "@/lib/app-info";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -22,8 +24,16 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Moments", template: "%s · Moments" },
-  description: "Every moment has a story. Every story has people.",
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: APP_DESCRIPTION,
+  // iPhone home screen app (spec 0008 AC-3): own title, full screen, status bar drawn over the page.
+  appleWebApp: {
+    capable: true,
+    title: APP_NAME,
+    statusBarStyle: "black-translucent",
+  },
+  // Next only writes the newer `mobile-web-app-capable`; older iOS versions look for this one.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 // `themeColor` is set by the inline theme script instead, so it follows the saved theme.
@@ -44,7 +54,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <ToastProvider>{children}</ToastProvider>
+        <InstallProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </InstallProvider>
       </body>
     </html>
   );

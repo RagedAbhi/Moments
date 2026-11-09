@@ -13,11 +13,17 @@ export const LIMITS = {
   captionMax: 200,
   companionsMax: 30,
   mentionsMax: 10,
+  /** Echoes one Moment can hold (spec 0009 AC-12). Counted before the insert, so a race can pass it by a few. */
+  echoesPerMomentMax: 100,
   momentKeepsakesMax: 15,
   echoKeepsakesMax: 5,
   yearMin: 1850,
   yearMax: 2100,
   hearthPageSize: 20,
+  /** Posts per feed page (spec 0010 AC-2, AC-17). */
+  feedPageSize: 10,
+  /** Echoes shown under a post in the feed (spec 0010 AC-11). */
+  feedEchoPreview: 2,
   inboxPageSize: 20,
   markReadMax: 100,
   lifelineMax: 1000,
@@ -41,6 +47,12 @@ export const THROTTLE = {
   lookupsMax: 30,
   /** New friend requests per person per window (spec 0005 AC-3). */
   friendRequestsMax: 10,
+  /** Upload links per person per window (spec 0006 AC-10). */
+  uploadSignsMax: 60,
+  /** Echoes one person can add per window (spec 0009 AC-13). */
+  echoesMax: 20,
+  /** Like or unlike requests one person can make per window (spec 0010 AC-10). */
+  likesMax: 60,
 } as const;
 
 /** How long each kind of link lives (spec 0003, AC-8, AC-9) and how long short lived rows are kept. */

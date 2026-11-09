@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Lets a phone on the home network open the dev server at this address (it also needs the dev server to listen on the network).
+  allowedDevOrigins: ["192.168.1.4"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
 import { cn } from "@/lib/cn";
-import { NAV, badgeText, navLabel, type NavBadges, type NavItem } from "./nav";
+import { BADGED_HREFS, NAV, badgeText, navLabel, type NavBadges, type NavItem } from "./nav";
 
 // Reads the nav list itself: icons are components, which cannot be passed from a server component.
 
-const isActive = (pathname: string, href: string) =>
-  href === "/"
+const isActive = (pathname: string | null, href: string) =>
+  pathname === null
+    ? false
+    : href === "/"
     ? pathname === "/"
     : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -32,20 +34,38 @@ function Badge({ count, className }: { count: number; className?: string }) {
 }
 
 /**
- * `top` is the desktop bar's link row; `tab` is the phone tab bar. `preview` shows every destination
+ * `top` is the links in the desktop top bar; `tab` is the phone tab bar. `preview` shows every destination
  * even if its feature is not built yet (the styleguide uses it to show the full bar). `badges` is a
  * promise of counts by href; each counted item shows without a count until the promise resolves.
  */
-export function NavLinks({
-  variant,
-  preview = false,
-  badges,
-}: {
+type NavLinksProps = {
   variant: "top" | "tab";
   preview?: boolean;
   badges?: Promise<NavBadges>;
-}) {
-  const pathname = usePathname();
+};
+
+/**
+ * On a page whose address has a part unknown at build time (a Moment's id), the current path is
+ * only known at request time. Until then the links show without the highlighted one.
+ */
+export function NavLinks(props: NavLinksProps) {
+  return (
+    <Suspense fallback={<NavList {...props} pathname={null} />}>
+      <PathAwareNavList {...props} />
+    </Suspense>
+  );
+}
+
+function PathAwareNavList(props: NavLinksProps) {
+  return <NavList {...props} pathname={usePathname()} />;
+}
+
+function NavList({
+  variant,
+  preview = false,
+  badges,
+  pathname,
+}: NavLinksProps & { pathname: string | null }) {
   const items = NAV.filter((item) => preview || item.enabled);
 
   const renderItem = (item: NavItem, count: number) => {
@@ -57,33 +77,52 @@ export function NavLinks({
     );
   };
 
+  const renderRow = (item: NavItem) =>
+    badges && BADGED_HREFS.includes(item.href) ? (
+      <Suspense fallback={renderItem(item, 0)}>
+        <Counted
+          promise={badges}
+          href={item.href}
+          render={(count) => renderItem(item, count)}
+        />
+      </Suspense>
+    ) : (
+      renderItem(item, 0)
+    );
+
+  if (variant === "tab") {
+    return (
+      <ul className="flex w-full items-stretch justify-around">
+        {items.map((item) => (
+          <li key={item.href} className="flex flex-1 justify-center">
+            {renderRow(item)}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  // Top bar: the destinations on the left, the one primary action (New Moment) on the right.
+  const primary = items.find((i) => i.primary);
+  const links = items.filter((i) => i !== primary);
   return (
-    <ul
-      className={
-        variant === "top"
-          ? "flex items-center gap-1"
-          : "flex w-full items-stretch justify-around"
-      }
-    >
-      {items.map((item) => (
-        <li
-          key={item.href}
-          className={variant === "tab" ? "flex flex-1 justify-center" : undefined}
+    <>
+      <ul className="flex items-center gap-1">
+        {links.map((item) => (
+          <li key={item.href}>{renderRow(item)}</li>
+        ))}
+      </ul>
+      {primary ? (
+        <Link
+          href={primary.href}
+          aria-current={isActive(pathname, primary.href) ? "page" : undefined}
+          className="press ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-accent-foreground transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-accent-hover"
         >
-          {badges && item.href === "/circle" ? (
-            <Suspense fallback={renderItem(item, 0)}>
-              <Counted
-                promise={badges}
-                href={item.href}
-                render={(count) => renderItem(item, count)}
-              />
-            </Suspense>
-          ) : (
-            renderItem(item, 0)
-          )}
-        </li>
-      ))}
-    </ul>
+          <primary.icon className="size-5" />
+          {primary.label}
+        </Link>
+      ) : null}
+    </>
   );
 }
 
@@ -114,13 +153,15 @@ function TopItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-md px-3 font-medium",
+        "press flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium",
         "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
-        active ? "text-accent" : "text-foreground hover:bg-border",
+        active
+          ? "bg-border text-foreground underline decoration-accent decoration-2 underline-offset-8"
+          : "text-muted hover:bg-border hover:text-foreground",
       )}
     >
-      <Icon className="size-5" />
-      {label}
+      <Icon className={cn("size-5", active && "text-accent")} />
+      <span className="flex-1">{label}</span>
       <Badge count={count} />
     </Link>
   );
@@ -141,7 +182,7 @@ function TabItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium",
+        "press flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium",
         active ? "text-accent" : "text-muted",
       )}
     >

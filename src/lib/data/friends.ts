@@ -5,7 +5,8 @@ import { Friendship } from "@/models/friendship";
 import { User } from "@/models/user";
 import { DataError } from "./errors";
 import { parseObjectId } from "./ids";
-import { notify } from "./notify";
+import { markFriendRequestsRead, notify } from "./notify";
+import { countTagsBy, onFriendshipChanged } from "./tags";
 import { friendshipPair, isValidUsername, normalizeUsername } from "./rules";
 
 // The Circle is simply a person's accepted friendships. Friendship rows are the only place a
@@ -14,7 +15,7 @@ import { friendshipPair, isValidUsername, normalizeUsername } from "./rules";
 
 export type PersonView = { id: string; displayName: string };
 /** A friend in the Circle. `canHelp` is a yes or no only; the email state itself is never returned (spec 0003 AC-10). */
-export type FriendView = PersonView & { canHelp: boolean };
+export type FriendView = PersonView & { username: string; canHelp: boolean };
 export type FriendStatusWith = "none" | "sent" | "received" | "accepted";
 export type FriendStatus = "pending" | "accepted";
 
@@ -68,7 +69,9 @@ export async function requestFriend(viewerId: string, otherId: string): Promise<
     { projection: { _id: 1 } },
   ).lean();
   if (accepted) {
+    await markFriendRequestsRead(viewer, row.requesterId);
     await notify([{ recipientId: row.requesterId, type: "friend_accepted", actorId: viewer, friendshipId: row._id }]);
+    await onFriendshipChanged(viewer.toString(), other.toString(), "accepted");
   }
   return "accepted";
 }
@@ -90,11 +93,15 @@ export async function respondFriend(viewerId: string, requesterId: string, accep
       { projection: { _id: 1 } },
     ).lean();
     if (!row) throw new DataError("NO_SUCH_REQUEST");
+    await markFriendRequestsRead(viewer, requester);
     await notify([{ recipientId: requester, type: "friend_accepted", actorId: viewer, friendshipId: row._id }]);
+    await onFriendshipChanged(viewer.toString(), requester.toString(), "accepted");
     return "accepted";
   }
   const result = await Friendship.deleteOne(filter);
   if (result.deletedCount === 0) throw new DataError("NO_SUCH_REQUEST");
+  await markFriendRequestsRead(viewer, requester);
+  await onFriendshipChanged(viewer.toString(), requester.toString(), "ended");
   return "declined";
 }
 
@@ -115,6 +122,10 @@ export async function unfriend(viewerId: string, otherId: string): Promise<void>
     $or: [{ status: "accepted" }, { status: "pending", requesterId: viewer }],
   });
   if (result.deletedCount === 0) throw new DataError("NOT_FOUND");
+  // Cancel (you sent it) or unfriend: any request notification between the two stops counting.
+  await markFriendRequestsRead(other, viewer);
+  await markFriendRequestsRead(viewer, other);
+  await onFriendshipChanged(viewer.toString(), other.toString(), "ended");
 }
 
 /** The viewer's Circle, by name. */
@@ -125,13 +136,15 @@ export async function listFriends(viewerId: string): Promise<FriendView[]> {
   await connectDb();
   const rows = await Friendship.find({ userIds: viewer, status: "accepted" }, { userIds: 1 }).lean();
   const friendIds = rows.flatMap((r) => r.userIds.filter((id) => !id.equals(viewer)));
-  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, emailVerifiedAt: 1 }).lean();
+  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, username: 1, emailVerifiedAt: 1 }).lean();
   return users
-    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, canHelp: !u.emailVerifiedAt }))
+    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, username: u.username, canHelp: !u.emailVerifiedAt }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
-export type FriendRequests = { incoming: PersonView[]; outgoing: PersonView[] };
+/** `taggedCount`: Moments the sender tagged you in while waiting for you to accept (spec 0006 AC-12). Never a title or content. */
+export type IncomingRequest = PersonView & { taggedCount: number };
+export type FriendRequests = { incoming: IncomingRequest[]; outgoing: PersonView[] };
 
 /** Pending requests in both directions, for the friends screen. */
 export async function listRequests(viewerId: string): Promise<FriendRequests> {
@@ -148,8 +161,11 @@ export async function listRequests(viewerId: string): Promise<FriendRequests> {
     displayName: names.get(otherOf(r).toString()) ?? "Someone",
   });
 
+  const tagged = await countTagsBy(viewerId);
   return {
-    incoming: rows.filter((r) => !r.requesterId.equals(viewer)).map(view),
+    incoming: rows
+      .filter((r) => !r.requesterId.equals(viewer))
+      .map((r) => ({ ...view(r), taggedCount: tagged.get(otherOf(r).toString()) ?? 0 })),
     outgoing: rows.filter((r) => r.requesterId.equals(viewer)).map(view),
   };
 }

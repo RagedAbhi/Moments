@@ -1,0 +1,26 @@
+# UI kit
+
+## Overview
+
+The shared building blocks for every screen: buttons, fields, cards, dialog, toast, avatars, the Moment card and more. It follows spec 0004. The signed in frame (top bar, phone tab bar) lives next door in `src/components/shell`. See every part at `/styleguide`.
+
+## Conventions
+
+- Colors, type and spacing come from the tokens in `src/app/globals.css` (Tailwind 4 classes such as `bg-card`, `text-muted`, `border-border`). Do not hard code colors. `src/app/tokens.test.ts` checks contrast, so a token change can fail it.
+- Join class names with `cn` from `src/lib/cn.ts`. Use literal class names so Tailwind can see them.
+- Touch targets are at least 44px (`min-h-11`). Meaning never rests on color alone: banners and field errors carry an icon and words.
+- Errors and notices use `Banner` (danger is `role="alert"`, the rest `role="status"`). `Toast` is for short outcomes and is hidden behind an open `Dialog`, so show failures inside the dialog with a `Banner`.
+- `Dialog` is a native `<dialog>` and returns focus to what opened it. Only one is open at a time.
+- `OneTimeLink` shows a link once (read only box, Copy, and Share where the browser has it). Reset links and invite links both use it.
+- Show a person with `Avatar` (color comes from a hash of their id). Dates that depend on the viewer use `LocalDate` from `src/components/auth`.
+
+## Tests
+
+- Component tests opt in to the DOM with `// @vitest-environment happy-dom` on the first line. `src/test/dom-setup.ts` cleans up after each test.
+- happy-dom may lack `<dialog>` methods. Copy the small `showModal` and `close` stand in from `dialog.test.tsx`.
+
+## Related specs
+
+- [0004 Look and feel](../../../docs/specs/0004-look-and-feel/index.md)
+
+_Drafted by /sync from the introducing change, worth a quick human pass._

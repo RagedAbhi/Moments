@@ -8,6 +8,8 @@ const WIDTH = {
   feed: "max-w-feed",
   /** 64rem. */
   wide: "max-w-wide",
+  /** 76rem. Photo-led screens: the Hearth and a Moment. */
+  gallery: "max-w-gallery",
 } as const;
 
 /**

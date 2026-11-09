@@ -29,3 +29,39 @@ export async function notify(rows: NewNotification[], createdAt: Date = new Date
     console.error("notification write failed", error instanceof Error ? error.name : "unknown");
   }
 }
+
+/**
+ * Spec 0011 AC-8. One "liked" notification per liker per Moment: a repeat like, or an unlike and a
+ * like again, changes nothing. Never throws, like `notify`. A duplicate key from two likes at the
+ * same moment means the row is already there.
+ */
+export async function notifyLike(authorId: Types.ObjectId, likerId: Types.ObjectId, momentId: Types.ObjectId): Promise<void> {
+  if (authorId.equals(likerId)) return;
+  try {
+    await connectDb();
+    await Notification.updateOne(
+      { recipientId: authorId, actorId: likerId, momentId, type: "liked_moment" },
+      { $setOnInsert: { createdAt: new Date() } },
+      { upsert: true },
+    );
+  } catch (error) {
+    if ((error as { code?: number })?.code === 11000) return;
+    console.error("notification write failed", error instanceof Error ? error.name : "unknown");
+  }
+}
+
+/**
+ * Spec 0011 AC-15. A friend request that has been dealt with (accepted, declined, cancelled or the
+ * friendship ended) stops counting as unread. Never throws: the friendship change already happened.
+ */
+export async function markFriendRequestsRead(recipientId: Types.ObjectId, actorId: Types.ObjectId): Promise<void> {
+  try {
+    await connectDb();
+    await Notification.updateMany(
+      { recipientId, actorId, type: "friend_request", readAt: null },
+      { $set: { readAt: new Date() } },
+    );
+  } catch (error) {
+    console.error("notification update failed", error instanceof Error ? error.name : "unknown");
+  }
+}

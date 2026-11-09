@@ -1,15 +1,14 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { Wordmark } from "@/components/ui/wordmark";
 import type { NavBadges } from "./nav";
 import { NavLinks } from "./nav-links";
-import { PageContainer } from "./page-container";
+import { TopBar } from "./top-bar";
 
 /**
- * The frame for signed in pages: a top bar from 768px up, a bottom tab bar below that.
- * The tab bar is the last item in a column that is at least one screen tall, so it takes its own
- * space and needs no padding on the content (that stays true at 200% text zoom). Its height grows
- * if the labels wrap, and it clears the iPhone home indicator.
+ * The frame for signed in pages (spec 0010 AC-1). A sticky top bar at every width: from 768px up it holds the
+ * wordmark, the destinations and New Moment. Below that it holds the wordmark, and a floating translucent tab bar
+ * sits at the bottom within thumb reach. The tab bar is the last item in a column that is at least one screen
+ * tall, so it takes its own space and needs no padding on the content (that stays true at 200% text zoom). It
+ * clears the iPhone home indicator.
  */
 export function AppShell({
   children,
@@ -23,28 +22,20 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
-      <header className="sticky top-0 z-30 hidden border-b border-border bg-background pt-[env(safe-area-inset-top)] md:block">
-        <PageContainer
-          width="wide"
-          className="flex min-h-16 items-center justify-between gap-4"
-        >
-          <Link href="/" aria-label="Moments, home" className="rounded-md">
-            <Wordmark />
-          </Link>
-          <nav aria-label="Main">
-            <NavLinks variant="top" preview={previewNav} badges={badges} />
-          </nav>
-        </PageContainer>
-      </header>
+      <TopBar previewNav={previewNav} badges={badges} />
 
-      <main className="flex-1 py-6 md:py-10">{children}</main>
+      <main data-app-main className="flex-1 py-4 md:py-8">
+        {children}
+      </main>
 
       <nav
         aria-label="Main"
         data-tab-bar
-        className="sticky bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
+        className="sticky bottom-0 z-30 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:hidden"
       >
-        <NavLinks variant="tab" preview={previewNav} badges={badges} />
+        <div className="mx-auto max-w-md rounded-2xl border border-border bg-material shadow-lg backdrop-blur-xl backdrop-saturate-150">
+          <NavLinks variant="tab" preview={previewNav} badges={badges} />
+        </div>
       </nav>
     </div>
   );

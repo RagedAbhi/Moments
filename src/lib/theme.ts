@@ -21,6 +21,7 @@ export function parseTheme(value: unknown): Theme {
 /**
  * Runs in <head> before the page paints. Dark is the CSS default, so only `light` changes anything.
  * It makes its own theme-color tag rather than depend on Next's streamed viewport tags.
+ * The installed app always gets the dark color, so its desktop title bar and the iPhone status bar match (spec 0008).
  */
 export const themeScript = `(function(){try{
 var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);
@@ -30,5 +31,6 @@ var root=document.documentElement;
 if(light)root.setAttribute("data-theme","light");
 var meta=document.querySelector('meta[name="theme-color"][data-moments]');
 if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");meta.setAttribute("data-moments","");document.head.appendChild(meta);}
-meta.setAttribute("content",light?colors.light:colors.dark);
+var standalone=typeof window!=="undefined"&&(!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||(typeof navigator!=="undefined"&&navigator.standalone===true));
+meta.setAttribute("content",light&&!standalone?colors.light:colors.dark);
 }catch(e){}})();`;

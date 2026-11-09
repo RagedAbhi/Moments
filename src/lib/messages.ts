@@ -12,7 +12,8 @@ export const MESSAGES = {
   emailInvalid: "Enter a valid email address.",
   emailTaken: "That address cannot be used. Try another.",
   emailSendFailed: "We could not send the email, try again.",
-  noSendingDomain: "Email cannot be sent to this address yet. Ask a friend for a reset link instead.",
+  noSendingDomain:
+    "Email cannot be sent to this address yet. Ask a friend for a reset link instead.",
   forgotReply:
     "If that account has a verified email, a reset link is on its way. No email on your account? Ask a friend to make a reset link for you.",
   passwordChanged: "Password changed. Please sign in with your new password.",
@@ -40,13 +41,86 @@ export const MESSAGES = {
   inviteLimit: "You already have 5 open invite links. Cancel one first.",
   inviteCreated: "Invite link made. Copy it now, it is shown only once.",
   inviteCancelledByYou: "Invite cancelled.",
+  // New Moment (spec 0006)
+  badReservation: "Start a new Moment. This one can't be saved.",
+  momentInvalid: "Check the highlighted fields and try again.",
+  cannotTag:
+    "One of the people you tagged can't be added any more. Remove them and share again.",
+  momentShared: "Moment shared",
+  momentDeleted: "Moment deleted",
+  tooManyCompanions: "A Moment can have up to 30 people.",
+  pickerFull: "A Moment can have up to 30 people, including you.",
+  pendingNote:
+    "Pending people join when they accept. The request stays even if you cancel this Moment.",
   sessionExpired: "You were signed out. Please sign in again.",
+  // Echoes (spec 0009)
+  echoNeedsWords: "Write something to share your Echo.",
+  echoTooLong: "Use 2000 characters or fewer.",
+  echoCannotAdd:
+    "You can read this Moment, but you can no longer add Echoes to it.",
+  echoFull: "This Moment has 100 Echoes, the most it can hold.",
+  echoThrottled:
+    "You have added a lot of Echoes. Please try again in about 15 minutes.",
+  echoCannotMention:
+    "One of the people you mentioned can't be mentioned any more. Remove them and share again.",
+  echoTooManyMentions: "An Echo can mention up to 10 people.",
+  echoAlreadyAdded:
+    "That Echo was already added. Reload the page to write another.",
+  echoAdded: "Echo added",
+  echoDeleted: "Echo deleted",
+  echoDeleteFailed: "We could not delete that Echo. Please try again.",
+  echoShareFailed: "Could not share. Check your connection and try again.",
+  // Social feed (spec 0010)
+  likeFailed: "We could not save your like. Please try again.",
+  likeThrottled:
+    "You have liked a lot of Moments. Please try again in about 15 minutes.",
+  likeSignedOut: "Your session ended. Sign in again, then tap the heart again.",
+  momentGone: "This Moment is no longer available.",
+  composerNotReady: "Getting ready...",
+  prepareFailed: "We could not get the Echo box ready. Please try again.",
+  feedLoading: "Loading more Moments",
+  feedEnd: "You are all caught up",
+  likersTitle: "Liked by",
+  noOneToMention: "There is no one to mention yet.",
+  // Notifications (spec 0011)
+  notificationsFailed: "We could not load your notifications. Please try again.",
+  allMarkedRead: "All notifications marked read",
+  markAllFailed: "We could not mark them read. Please try again.",
+  notificationsEmptyTitle: "Nothing yet",
+  notificationsEmpty:
+    "When a friend tags you, mentions you or likes your Moment, you will see it here.",
 } as const;
+
+/** Spec 0010 AC-5: a Companion who is no longer a friend of the author tried to like. */
+export const likeNotAllowed = (name: string) =>
+  `You can only like Moments while you are friends with ${name}.`;
+
+/** Spec 0010 AC-12: shown in place of the Echo field for a former friend. */
+export const formerFriendLine = (name: string) =>
+  `You can read this Moment, but you can only add Echoes and likes while you are friends with ${name}.`;
+
+/** Spec 0009 AC-7: the line on a chip that can no longer be mentioned. */
+export const cannotMention = (name: string) =>
+  `You can no longer mention ${name}.`;
+
+/** Spec 0006: "Photo N didn't finish uploading. Retry or remove it." */
+export const photoMissing = (n: number) =>
+  `Photo ${n} didn't finish uploading. Retry or remove it.`;
 
 export type LinkReason = "used" | "expired" | "invalid";
 
-export const LINK_REASONS: Record<LinkReason, { title: string; body: string }> = {
-  used: { title: "This link was already used", body: "Each link works once. Request a new one if you still need it." },
-  expired: { title: "This link has expired", body: "Links only last a short time. Request a new one." },
-  invalid: { title: "This link was used or is not valid", body: "It may already have been used, or copied wrongly. Request a new one." },
-};
+export const LINK_REASONS: Record<LinkReason, { title: string; body: string }> =
+  {
+    used: {
+      title: "This link was already used",
+      body: "Each link works once. Request a new one if you still need it.",
+    },
+    expired: {
+      title: "This link has expired",
+      body: "Links only last a short time. Request a new one.",
+    },
+    invalid: {
+      title: "This link was used or is not valid",
+      body: "It may already have been used, or copied wrongly. Request a new one.",
+    },
+  };

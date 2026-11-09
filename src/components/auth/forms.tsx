@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   changePasswordAction,
   createFriendResetAction,
@@ -15,6 +15,8 @@ import {
 import { initialFormState } from "@/lib/form-state";
 import { LINK_REASONS } from "@/lib/messages";
 import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { OneTimeLink } from "@/components/ui/one-time-link";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -240,7 +242,10 @@ export function EmailForm() {
   );
 }
 
-/** For a friend row. Shows the link once, with a copy button. */
+/**
+ * For a friend row. A quiet button opens a dialog that explains what it does, with Cancel, so it cannot be
+ * pressed by mistake. The link is made only when "Make reset link" is pressed, and is shown once, with a copy button.
+ */
 export function HelpThemBackIn({
   friendId,
   friendName,
@@ -248,29 +253,55 @@ export function HelpThemBackIn({
   friendId: string;
   friendName: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [state, action] = useActionState(
     createFriendResetAction,
     initialFormState,
   );
 
-  if (state.link) {
-    return (
-      <OneTimeLink
-        name={`reset-link-${friendId}`}
-        label={`Reset link for ${friendName}`}
-        link={state.link}
-        intro={`Send this link to ${friendName}. It works once and for 1 hour. Do not open it yourself, or you will use it up.`}
-      />
-    );
-  }
-
   return (
-    <form action={action} className="flex flex-col gap-2">
-      <input type="hidden" name="friendId" value={friendId} />
-      <Banner tone="danger">{state.message}</Banner>
-      <SubmitButton variant="quiet" busyLabel="Making a link…">
+    <>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
         Help them back in
-      </SubmitButton>
-    </form>
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Help ${friendName} back in`}
+      >
+        {state.link ? (
+          <>
+            <OneTimeLink
+              name={`reset-link-${friendId}`}
+              label={`Reset link for ${friendName}`}
+              link={state.link}
+              intro={`Send this link to ${friendName}. It works once and for 1 hour. Do not open it yourself, or you will use it up.`}
+            />
+            <div className="flex justify-end">
+              <Button variant="quiet" onClick={() => setOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </>
+        ) : (
+          <form action={action} className="flex flex-col gap-4">
+            <p>
+              Make a password reset link for {friendName}, for when they are locked out. You send it to them yourself.
+              It works once and for 1 hour.
+            </p>
+            <input type="hidden" name="friendId" value={friendId} />
+            <Banner tone="danger">{state.message}</Banner>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="quiet" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <SubmitButton busyLabel="Making a link…">
+                Make reset link
+              </SubmitButton>
+            </div>
+          </form>
+        )}
+      </Dialog>
+    </>
   );
 }

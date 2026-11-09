@@ -51,3 +51,6 @@ export const userKey = (normalizedUsername: string) => `user:${normalizedUsernam
 export const lookupKey = (userId: string) => `lookup:${userId}`;
 export const requestKey = (userId: string) => `friendreq:${userId}`;
 export const friendResetKey = (issuerId: string) => `friendreset:${issuerId}`;
+export const uploadKey = (userId: string) => `upload:${userId}`;
+export const likeKey = (userId: string) => `like:${userId}`;
+export const echoKey = (userId: string) => `echo:${userId}`;

@@ -5,7 +5,7 @@ import { isDataError } from "./errors";
 
 const bucket = new Map<string, number>();
 const deleted: string[] = [];
-vi.mock("@/lib/r2", () => ({
+vi.mock("@/lib/storage", () => ({
   objectSize: async (key: string) => bucket.get(key) ?? null,
   deleteObjects: async (keys: string[]) => {
     deleted.push(...keys);
@@ -87,7 +87,7 @@ describe("friendships (AC-5)", () => {
     const b = await person("bb");
     expect(await friends.requestFriend(a, b)).toBe("pending");
     expect(await friends.listFriends(a)).toEqual([]);
-    expect((await friends.listRequests(b)).incoming).toEqual([{ id: a, displayName: "AA" }]);
+    expect((await friends.listRequests(b)).incoming).toEqual([{ id: a, displayName: "AA", taggedCount: 0 }]);
     expect((await friends.listRequests(a)).outgoing).toEqual([{ id: b, displayName: "BB" }]);
 
     // The sender cannot accept their own request.
@@ -95,8 +95,8 @@ describe("friendships (AC-5)", () => {
     await expect(friends.respondFriend(a, b, true)).rejects.toSatisfy(code("NO_SUCH_REQUEST"));
 
     await friends.respondFriend(b, a, true);
-    expect(await friends.listFriends(a)).toEqual([{ id: b, displayName: "BB", canHelp: true }]);
-    expect(await friends.listFriends(b)).toEqual([{ id: a, displayName: "AA", canHelp: true }]);
+    expect(await friends.listFriends(a)).toEqual([{ id: b, displayName: "BB", username: "bb_", canHelp: true }]);
+    expect(await friends.listFriends(b)).toEqual([{ id: a, displayName: "AA", username: "aa_", canHelp: true }]);
     await expect(friends.requestFriend(a, b)).rejects.toSatisfy(code("ALREADY_FRIENDS"));
   });
 
@@ -177,12 +177,12 @@ describe("Companions (AC-4)", () => {
     expect((await moments.listHearth(b)).moments.map((m) => m.id)).toEqual([moment.id]);
   });
 
-  it("refuses a non friend, a pending friend, and writes nothing", async () => {
+  it("refuses a non friend, a request they sent you, and writes nothing (a request you sent is a pending tag, spec 0006)", async () => {
     const a = await person("aa");
     const stranger = await person("zz");
-    const pending = await person("pp");
-    await friends.requestFriend(a, pending);
-    for (const bad of [[stranger], [pending], ["nope"], [new Types.ObjectId().toString()]]) {
+    const asked = await person("pp");
+    await friends.requestFriend(asked, a);
+    for (const bad of [[stranger], [asked], ["nope"], [new Types.ObjectId().toString()]]) {
       await expect(pin(a, { companionIds: bad })).rejects.toSatisfy(code("NOT_A_FRIEND"));
     }
     expect(await M.Moment.countDocuments()).toBe(0);
@@ -364,6 +364,8 @@ describe("reading by mention (AC-7)", () => {
     const ids: string[] = [];
     for (let i = 0; i < 22; i++) {
       const m = await pin(a, { title: `M${i}` });
+      // The rate limit (spec 0009 AC-13) is not what this test is about, so clear it each time.
+      await mongoose.connection.collection("loginattempts").deleteMany({});
       await echo(a, m.id, { mentionIds: [c] });
       ids.push(m.id);
     }
@@ -393,16 +395,18 @@ describe("deleting (AC-10)", () => {
     expect((await echoes.listMentionedIn(c)).moments).toEqual([]);
   });
 
-  it("lets only the Echo author delete it, and removes its photos and files", async () => {
+  it("lets the Echo author delete it and removes its photos and files, but not another Companion", async () => {
     const a = await person("aa");
     const b = await person("bb");
+    const other = await person("oo");
     await befriend(a, b);
-    const moment = await pin(a, { companionIds: [b], keepsakes: undefined });
+    await befriend(a, other);
+    const moment = await pin(a, { companionIds: [b, other], keepsakes: undefined });
     const id = await echoes.reserveEchoId(b, moment.id);
     const photo = echoPhoto(moment.id, id);
     await echoes.addEcho(b, { id, momentId: moment.id, text: "hi", keepsakes: [photo] });
 
-    await expect(echoes.deleteEcho(a, id)).rejects.toSatisfy(code("NOT_FOUND")); // even the Moment author
+    await expect(echoes.deleteEcho(other, id)).rejects.toSatisfy(code("NOT_FOUND")); // a Companion, not the author of either
     expect(await M.Echo.countDocuments()).toBe(1);
 
     await echoes.deleteEcho(b, id);

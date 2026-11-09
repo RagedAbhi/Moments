@@ -124,9 +124,30 @@ describe("Your Circle and the unfriend dialog (AC-1, AC-5, AC-9, AC-11)", () => 
     expect(screen.getByRole("link", { name: "Invite someone" }).getAttribute("href")).toBe("#invite");
   });
 
-  it("shows Help them back in only on rows where canHelp is true", () => {
+  it("hides Help them back in until More is pressed, and only offers More where canHelp is true", () => {
     wrap(<FriendList friends={friends} />);
+    expect(screen.queryByRole("button", { name: "Help them back in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More options for Ann" })).toBeNull();
+    const more = screen.getByRole("button", { name: "More options for Zed" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByRole("button", { name: "Help them back in" })).toHaveLength(1);
+    fireEvent.click(more);
+    expect(screen.queryByRole("button", { name: "Help them back in" })).toBeNull();
+  });
+
+  it("makes no reset link until confirmed, and Cancel changes nothing", async () => {
+    wrap(<FriendList friends={friends} />);
+    fireEvent.click(screen.getByRole("button", { name: "More options for Zed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Help them back in" }));
+    const dialog = screen.getByRole("heading", { name: "Help Zed back in", hidden: true }).closest("dialog")!;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.textContent).toContain("Make a password reset link for Zed");
+    expect(actions.createFriendResetAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" }).find((b) => dialog.contains(b))!);
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(actions.createFriendResetAction).not.toHaveBeenCalled();
   });
 
   it("asks first, with the promised wording, and cancelling changes nothing", async () => {

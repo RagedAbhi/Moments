@@ -7,6 +7,7 @@ import { PageContainer } from "@/components/shell/page-container";
 import { Card } from "@/components/ui/card";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { listFriends, listRequests } from "@/lib/data/friends";
+import { repairPendingTagsFor } from "@/lib/data/tags";
 import { listOpenInvites } from "@/lib/data/invites";
 import { verifySession } from "@/lib/session";
 
@@ -56,6 +57,8 @@ function Section({
 
 async function Circle() {
   const viewer = await verifySession();
+  // Settle any pending tag a failed update left behind, before the request lines are counted (spec 0006).
+  await repairPendingTagsFor(viewer.id);
   const [friends, requests, invites] = await Promise.all([
     listFriends(viewer.id),
     listRequests(viewer.id),
@@ -74,7 +77,7 @@ async function Circle() {
               <h3 className="text-sm font-medium text-muted">Waiting on you</h3>
               <ul className="divide-y divide-border">
                 {requests.incoming.map((person) => (
-                  <IncomingRequestRow key={person.id} person={person} />
+                  <IncomingRequestRow key={person.id} person={person} taggedCount={person.taggedCount} />
                 ))}
               </ul>
             </div>

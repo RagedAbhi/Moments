@@ -55,6 +55,41 @@ describe("theme script", () => {
   });
 });
 
+// Spec 0008 AC-7: the installed app keeps the dark browser color on the light theme.
+describe("theme script in the installed app", () => {
+  function runStandalone(cookie: string, standalone: boolean) {
+    const metas: Array<{ attrs: Record<string, string> }> = [];
+    const document = {
+      cookie,
+      documentElement: { setAttribute: () => {} },
+      head: {
+        appendChild: (m: { attrs: Record<string, string> }) =>
+          void metas.push(m),
+      },
+      querySelector: () => metas[0] ?? null,
+      createElement: () => ({
+        attrs: {} as Record<string, string>,
+        setAttribute(k: string, v: string) {
+          this.attrs[k] = v;
+        },
+      }),
+    };
+    const window = { matchMedia: () => ({ matches: standalone }) };
+    new Function("document", "window", themeScript)(document, window);
+    return metas[0]?.attrs.content;
+  }
+
+  it("uses the dark color when running as the installed app, even on the light theme", () => {
+    expect(runStandalone("moments-theme=light", true)).toBe(THEME_COLORS.dark);
+  });
+
+  it("still follows the light theme in a normal browser tab", () => {
+    expect(runStandalone("moments-theme=light", false)).toBe(
+      THEME_COLORS.light,
+    );
+  });
+});
+
 describe("parseTheme", () => {
   it("falls back to dark", () => {
     expect(parseTheme(undefined)).toBe("dark");

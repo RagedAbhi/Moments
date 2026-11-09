@@ -101,6 +101,15 @@ export async function markRead(viewerId: string, ids: string[]): Promise<number>
   return result.modifiedCount;
 }
 
+/** Spec 0011 AC-7: mark every unread notification of the viewer read, loaded or not. */
+export async function markAllRead(viewerId: string): Promise<number> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) throw new DataError("NOT_FOUND");
+  await connectDb();
+  const result = await Notification.updateMany({ recipientId: viewer, readAt: null }, { $set: { readAt: new Date() } });
+  return result.modifiedCount;
+}
+
 /**
  * The titles of those Moments the viewer can read right now: a Companion, or mentioned in one
  * of its Echoes (the same rule as `findReadableMoment`, run for many Moments in few queries).

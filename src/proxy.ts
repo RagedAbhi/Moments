@@ -1,6 +1,6 @@
 import { getIronSession, nextProxyCookies } from "iron-session";
 import { NextResponse, type NextRequest } from "next/server";
-import { bouncesSignedIn } from "@/lib/proxy-rules";
+import { bouncesSignedIn, handlesOwnSession } from "@/lib/proxy-rules";
 import { RENEW_AFTER_MS, isFreshSession, sessionOptions, type SessionData } from "@/lib/session-config";
 
 // An optimistic check only: a cookie exists and unseals. The real check (the version against
@@ -30,6 +30,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isUnder(pathname, PUBLIC_PREFIXES)) return response;
+  if (handlesOwnSession(pathname, request.method, request.headers.has("next-action"))) return response;
 
   const target = new URL("/sign-in", request.url);
   target.searchParams.set("next", `${pathname}${search}`);

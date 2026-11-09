@@ -1,0 +1,116 @@
+import "server-only";
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+// Photo storage through the S3 API, so any S3 compatible store works by changing settings only
+// (spec 0007): check an object exists at its declared size, delete objects, and sign upload and
+// read links (spec 0006). The bucket stays private; only signed links reach it.
+
+let client: S3Client | null = null;
+
+const SETTINGS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+
+function config() {
+  const missing = SETTINGS.filter((name) => !process.env[name]);
+  if (missing.length > 0) {
+    throw new Error(`Photo storage is not set up. Missing: ${missing.join(", ")}.`);
+  }
+  return {
+    endpoint: process.env.S3_ENDPOINT as string,
+    region: process.env.S3_REGION as string,
+    bucket: process.env.S3_BUCKET as string,
+    accessKeyId: process.env.S3_ACCESS_KEY_ID as string,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY as string,
+  };
+}
+
+function storage() {
+  const { endpoint, region, bucket, accessKeyId, secretAccessKey } = config();
+  client ??= new S3Client({
+    region,
+    endpoint,
+    // Bucket name goes in the path, so no store needs wildcard DNS or certificates.
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey },
+    // The SDK's default checksum headers break signed browser uploads on non AWS stores (spec 0001).
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+  });
+  return { client, bucket };
+}
+
+/** Size in bytes of the object, or null when it does not exist. */
+export async function objectSize(key: string): Promise<number | null> {
+  const { client, bucket } = storage();
+  try {
+    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return head.ContentLength ?? 0;
+  } catch (error) {
+    const name = (error as { name?: string }).name;
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (name === "NotFound" || name === "NoSuchKey" || status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * Best effort delete. A failure leaves an orphan file, which spec 0001 accepts, so errors
+ * are logged by type only and swallowed rather than failing a delete that already removed the rows.
+ */
+export async function deleteObjects(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    const { client, bucket } = storage();
+    for (let i = 0; i < keys.length; i += 1000) {
+      const batch = keys.slice(i, i + 1000);
+      try {
+        const result = await client.send(
+          new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true } }),
+        );
+        if (result.Errors?.length) console.error("Storage delete left orphans:", result.Errors.length);
+      } catch (error) {
+        console.error("Storage delete failed, files left as orphans:", (error as { name?: string }).name ?? "Error");
+      }
+    }
+  } catch (error) {
+    console.error("Storage delete failed, files left as orphans:", (error as { name?: string }).name ?? "Error");
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * AC-15. A signed read link. The caller has already checked the person may see this photo.
+ * The link is signed with the start of the current UTC day and lasts 48 hours, so the same link is
+ * made all day (the browser can cache it) and always has at least 24 hours left.
+ */
+export async function signedPhotoUrl(key: string, now: number = Date.now()): Promise<string> {
+  const { client, bucket } = storage();
+  const signingDate = new Date(Math.floor(now / DAY_MS) * DAY_MS);
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+    expiresIn: 2 * 24 * 60 * 60,
+    signingDate,
+  });
+}
+
+export const UPLOAD_CACHE_CONTROL = "private, max-age=31536000, immutable";
+export const UPLOAD_LINK_SECONDS = 10 * 60;
+
+/**
+ * AC-10. A link that allows one JPEG of exactly `size` bytes with a fixed cache header, for 10 minutes.
+ * The three headers are signed, so a request that changes any of them is refused by storage.
+ */
+export async function signedUploadUrl(key: string, size: number): Promise<string> {
+  const { client, bucket } = storage();
+  return getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ContentType: "image/jpeg",
+      ContentLength: size,
+      CacheControl: UPLOAD_CACHE_CONTROL,
+    }),
+    { expiresIn: UPLOAD_LINK_SECONDS, signableHeaders: new Set(["content-type", "content-length", "cache-control"]) },
+  );
+}

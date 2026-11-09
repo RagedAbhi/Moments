@@ -3,10 +3,10 @@ import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDataError } from "./errors";
 
-// R2 is replaced with an in memory bucket: key -> size in bytes.
+// Storage is replaced with an in memory bucket: key -> size in bytes.
 const bucket = new Map<string, number>();
 const deleted: string[] = [];
-vi.mock("@/lib/r2", () => ({
+vi.mock("@/lib/storage", () => ({
   objectSize: async (key: string) => bucket.get(key) ?? null,
   deleteObjects: async (keys: string[]) => {
     deleted.push(...keys);
@@ -64,7 +64,7 @@ async function pin(viewer: string, overrides: Partial<Parameters<typeof data.pin
 }
 
 describe("pinMoment and getMoment (AC-2, AC-3)", () => {
-  it("lets a person with no friends pin a Moment and read it back, and nobody else can", async () => {
+  it("lets a person with no friends share a Moment and read it back, and nobody else can", async () => {
     const abhi = await person("abhi");
     const stranger = await person("stranger");
     const moment = await pin(abhi, { story: "  Sunny  ", place: "Goa" });

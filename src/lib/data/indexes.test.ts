@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // AC-16: every list query the app runs must use an index. Rather than copy the filters here, this
 // records each query the real functions send, then asks MongoDB for the plan of that exact query.
 
-vi.mock("@/lib/r2", () => ({
+vi.mock("@/lib/storage", () => ({
   objectSize: async () => 1000,
   deleteObjects: async () => undefined,
 }));

@@ -32,8 +32,8 @@ export function PhotoPlaceholder({
 }
 
 /**
- * `card` crops to a 4:3 box. `whole` shows the entire photo, up to 80% of the screen height.
- * Photos are signed R2 links, so this is a plain img, not next/image. A broken or expired link
+ * `card` crops to a 4:3 box. `fill` crops to whatever box its parent gives it. `whole` shows the entire photo, up to 80% of the screen height.
+ * Photos are signed storage links, so this is a plain img, not next/image. A broken or expired link
  * swaps to the gradient. The image can also fail before React starts, when onError would never
  * fire, so the ref callback checks for that too.
  */
@@ -43,12 +43,16 @@ export function Photo({
   fit = "card",
   seed,
   className,
+  eager = false,
 }: {
   src: string;
   alt: string;
-  fit?: "card" | "whole";
+  /** `contain` fits the whole photo inside whatever box its parent gives it (the feed carousel). */
+  fit?: "card" | "whole" | "fill" | "contain";
   seed: string;
   className?: string;
+  /** Load at once instead of when it comes near (the first slide of a carousel). */
+  eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -65,7 +69,9 @@ export function Photo({
         className={cn(
           fit === "card"
             ? "aspect-[4/3] w-full"
-            : "aspect-[4/3] w-full max-h-[80vh]",
+            : fit === "fill" || fit === "contain"
+              ? "size-full"
+              : "aspect-[4/3] w-full max-h-[80vh]",
           className,
         )}
       >
@@ -75,17 +81,21 @@ export function Photo({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- signed R2 URLs; next/image cannot optimise them
+    // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs; next/image cannot optimise them
     <img
       ref={check}
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
       onError={() => setFailed(true)}
       className={cn(
         fit === "card"
           ? "aspect-[4/3] w-full object-cover"
-          : "mx-auto max-h-[80vh] w-auto max-w-full object-contain",
+          : fit === "contain"
+            ? "size-full object-contain"
+            : fit === "fill"
+            ? "size-full object-cover"
+            : "mx-auto max-h-[80vh] w-auto max-w-full object-contain",
         className,
       )}
     />

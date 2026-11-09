@@ -7,6 +7,7 @@ export const NOTIFICATION_TYPES = [
   "tagged_companion",
   "mentioned_echo",
   "new_echo",
+  "liked_moment",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -32,6 +33,11 @@ notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: LIFETIME.notifi
 // The delete cascades find rows by the Moment or Echo they point at (AC-10).
 notificationSchema.index({ momentId: 1 }, { sparse: true });
 notificationSchema.index({ echoId: 1 }, { sparse: true });
+// One like notification per liker per Moment, even when two likes arrive together (spec 0011 AC-8).
+notificationSchema.index(
+  { recipientId: 1, actorId: 1, momentId: 1 },
+  { unique: true, partialFilterExpression: { type: "liked_moment" } },
+);
 
 export type NotificationDoc = InferSchemaType<typeof notificationSchema>;
 export const Notification: Model<NotificationDoc> =

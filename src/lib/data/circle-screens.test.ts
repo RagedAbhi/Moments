@@ -99,7 +99,7 @@ describe("canHelp on the Circle (AC-9)", () => {
     const byName = Object.fromEntries(list.map((f) => [f.displayName, f.canHelp]));
     expect(byName).toEqual({ NOEMAIL: true, UNVERIFIED: true, VERIFIED: false });
     expect(JSON.stringify(list)).not.toContain("example.com");
-    expect(Object.keys(list[0]).sort()).toEqual(["canHelp", "displayName", "id"]);
+    expect(Object.keys(list[0]).sort()).toEqual(["canHelp", "displayName", "id", "username"]);
   });
 });
 

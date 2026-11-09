@@ -1,4 +1,4 @@
-import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import { Schema, deleteModel, model, models, type InferSchemaType, type Model } from "mongoose";
 import { LIMITS, parseEventDate } from "@/lib/data/rules";
 
 const momentSchema = new Schema(
@@ -16,6 +16,20 @@ const momentSchema = new Schema(
       type: [{ type: Schema.Types.ObjectId, ref: "User" }],
       validate: (ids: unknown[]) => ids.length >= 1 && ids.length <= LIMITS.companionsMax,
     },
+    // People the author sent a friend request to and tagged (spec 0006). Not Companions: no read access.
+    // Companions plus pending are at most LIMITS.companionsMax.
+    pendingCompanionIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+      validate: (ids: unknown[]) => ids.length <= LIMITS.companionsMax - 1,
+    },
+    // People who liked this Moment, oldest like first (spec 0010). Each is a Companion, once. Lean reads skip
+    // defaults, so older Moments may have no field at all: read it as [].
+    likedByIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+      validate: (ids: unknown[]) => ids.length <= LIMITS.companionsMax,
+    },
     // No updatedAt: Moments cannot be edited in Release 1.
     createdAt: { type: Date, required: true, default: () => new Date() },
   },
@@ -26,6 +40,13 @@ const momentSchema = new Schema(
 momentSchema.index({ companionIds: 1, createdAt: -1, _id: -1 });
 // Lifeline: Moments in the order they happened (AC-9, AC-16).
 momentSchema.index({ companionIds: 1, eventSortKey: 1, _id: 1 });
+
+// Finds pending tags when a request is accepted, and counts them for the Circle request line (spec 0006).
+momentSchema.index({ authorId: 1, pendingCompanionIds: 1 });
+
+// A dev server keeps the first compiled model across hot reloads. Without this, a Moment model compiled before
+// `likedByIds` existed would strip it from every update, and likes would silently never save (spec 0010).
+if (models.Moment && !models.Moment.schema.path("likedByIds")) deleteModel("Moment");
 
 export type MomentDoc = InferSchemaType<typeof momentSchema>;
 export const Moment: Model<MomentDoc> = (models.Moment as Model<MomentDoc>) ?? model<MomentDoc>("Moment", momentSchema);

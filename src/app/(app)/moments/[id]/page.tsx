@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { EchoesSection } from "@/components/echoes/echoes-section";
+import { DeleteMoment } from "@/components/moments/delete-moment";
+import { MomentPost } from "@/components/post/moment-post";
+import { UrlToast } from "@/components/moments/url-toast";
+import { PageContainer } from "@/components/shell/page-container";
+import { Avatar } from "@/components/ui/avatar";
+import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
+import type { EchoAccess } from "@/lib/data/echoes";
+import { isDataError } from "@/lib/data/errors";
+import { describePosts } from "@/lib/data/feed";
+import { getMoment } from "@/lib/data/moments";
+import { repairPendingTags } from "@/lib/data/tags";
+import { toFeedPosts } from "@/lib/hearth";
+import { MESSAGES } from "@/lib/messages";
+import { verifySession } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Moment" };
+
+export default function MomentPage(props: PageProps<"/moments/[id]">) {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="h-9 w-2/3" />
+            <SkeletonBlock className="h-64 w-full" />
+          </Skeleton>
+        </PageContainer>
+      }
+    >
+      <Moment {...props} />
+    </Suspense>
+  );
+}
+
+async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
+  const viewer = await verifySession();
+  const { id } = await params;
+  const { shared } = await searchParams;
+
+  // The author opening a Moment also settles any pending tag a failed update left behind (spec 0006).
+  await repairPendingTags(viewer.id);
+
+  // A missing id, a stranger and a former friend who was never a Companion all land on the same page.
+  let moment;
+  try {
+    moment = await getMoment(viewer.id, id);
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) notFound();
+    throw error;
+  }
+
+  // One post for the page: the same shape as the feed (spec 0010 AC-16). The relation and the Echo cap come from
+  // describePosts, so the page does not repeat the reads the access checks make. Photos are signed only now.
+  const [data] = await describePosts(viewer.id, [moment]);
+  const [post] = await toFeedPosts(viewer.id, [data]);
+  const access: EchoAccess =
+    data.relation === "reader"
+      ? "reader_only"
+      : data.relation === "former_friend"
+        ? "not_friend_of_author"
+        : data.echoFull
+          ? "full"
+          : "can_add";
+  const authorName = post.author.displayName;
+  const me = { id: viewer.id, displayName: viewer.displayName };
+
+  return (
+    <PageContainer width="feed" className="flex flex-col gap-6">
+      {shared === "1" ? <UrlToast message={MESSAGES.momentShared} /> : null}
+
+      <MomentPost post={post} viewer={me}>
+        <EchoesSection
+          momentId={moment.id}
+          momentAuthorId={moment.authorId}
+          authorName={authorName}
+          echoes={moment.echoes}
+          viewerId={viewer.id}
+          access={access}
+        />
+
+        <section aria-labelledby="who-heading" className="flex flex-col gap-2">
+          <h2 id="who-heading" className="text-h3 font-sans">
+            Who was there
+          </h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-2">
+            {moment.companions.map((person) => (
+              <li key={person.id} className="flex min-h-11 items-center gap-2">
+                <Avatar {...person} size={28} labelled={false} />
+                <span>{person.id === viewer.id ? "You" : person.displayName}</span>
+              </li>
+            ))}
+          </ul>
+          {moment.pendingPeople.length > 0 ? (
+            <p className="text-sm text-muted">
+              Waiting to join: {moment.pendingPeople.map((person) => person.displayName).join(", ")}
+            </p>
+          ) : null}
+        </section>
+
+        {moment.authorId === viewer.id ? (
+          <div className="flex">
+            <DeleteMoment id={moment.id} title={moment.title} />
+          </div>
+        ) : null}
+      </MomentPost>
+    </PageContainer>
+  );
+}

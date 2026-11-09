@@ -17,6 +17,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Wordmark } from "@/components/ui/wordmark";
 import { verifySession } from "@/lib/session";
+import { DateDemo } from "./date-demo";
 import { OverlayDemo } from "./overlay-demo";
 
 export const metadata: Metadata = {
@@ -195,6 +196,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           name={`sg-${theme}-date`}
           defaultValue="2026-08-14"
         />
+        <DateDemo />
         <PickerField
           legend="Companions"
           name={`sg-${theme}-people`}
@@ -286,9 +288,9 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
       <Block title="Feedback">
         <EmptyState
           title="No Moments yet"
-          action={<Button>Pin a Moment</Button>}
+          action={<Button>New Moment</Button>}
         >
-          Pin the first one and it will show up here.
+          Share the first one and it will show up here.
         </EmptyState>
         <ProgressBar fileName="IMG_2041.jpg" percent={64} />
         <ProgressBar

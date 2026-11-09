@@ -29,7 +29,7 @@ Moments keeps its data in nine small MongoDB collections that point to each othe
 - **AC-9**: Lifeline for a person lists Moments, oldest to newest by event date, where that person and the viewer are both Companions (for yourself: all your Moments). A Moment dated only `1998` sorts as the start of 1998 and shows under 1998.
 - **AC-10**: Deleting a Moment (author only) also deletes its Echoes, its Keepsake rows and its files in R2. Deleting an Echo (its author only) deletes its Keepsakes and files, and the people it mentioned lose access unless another Echo also mentions them. Deleting either also deletes the notifications that point at it.
 - **AC-11**: An invite link works once, for 7 days, and can be cancelled by its inviter. Signing up through it creates the account and an accepted friendship with the inviter. A used, cancelled or expired link is refused with a clear reason, including "expired" for up to 30 days after expiry.
-- **AC-12**: Notifications are created for: friend request received, friend request accepted, tagged as a Companion, mentioned in an Echo, new Echo on a Moment you are in. One person gets at most one notification per Echo. They can be marked read and expire after 90 days. The inbox shows a Moment title only if the viewer can still read that Moment.
+- **AC-12**: Notifications are created for: friend request received, friend request accepted, tagged as a Companion, mentioned in an Echo, new Echo on a Moment you are in, and (added by spec 0011) a like on your Moment. One person gets at most one notification per Echo. They can be marked read and expire after 90 days. The inbox shows a Moment title only if the viewer can still read that Moment.
 - **AC-13**: After 5 failed sign in attempts in 15 minutes from one IP address, or against one username, further attempts are refused until the attempts expire. The attempt rows delete themselves.
 - **AC-14**: Passwords are stored only as a salted hash. Changing a password signs out the person's other devices but keeps the device they changed it on signed in.
 - **AC-15**: A person can add an email address, which must be unique and verified (by a link sent to it) before it can be used. A verified address can request a password reset link, and the link lets them choose a new password, which also signs out their other devices.
@@ -90,7 +90,7 @@ Store people, friendships, Moments, Echoes, Keepsakes, invites, notifications an
 
 **invites**: `tokenHash` (**unique**; the link carries the raw token, only its SHA 256 hash is stored), `inviterId` FK, `createdAt`, `expiresAt` (7 days), `usedById` FK, `usedAt`, `cancelledAt`. The row is deleted 30 days after `expiresAt`.
 
-**notifications**: `recipientId` FK, `type` (`friend_request`, `friend_accepted`, `tagged_companion`, `mentioned_echo`, `new_echo`), `actorId` FK, `momentId?`, `echoId?`, `friendshipId?`, `readAt`, `createdAt` (TTL 90 days).
+**notifications**: `recipientId` FK, `type` (`friend_request`, `friend_accepted`, `tagged_companion`, `mentioned_echo`, `new_echo`, `liked_moment`), `actorId` FK, `momentId?`, `echoId?`, `friendshipId?`, `readAt`, `createdAt` (TTL 90 days).
 
 **emailTokens**: `userId` FK, `purpose` (`verify` or `reset`), `tokenHash`, `expiresAt` (TTL).
 
@@ -279,7 +279,7 @@ Approach: **Skateboard** (project default). Build the thinnest usable whole firs
 - [ ] Run `/scope` to rework the plan: feature 4 "Circle Key entry" becomes sign up, sign in and recovery; a new feature for friends, requests and invites; a notifications feature; Pin a Moment gains Companion picking and private by default; Lifeline (feature 9) now shows Moments you share with that person, and its "done when" needs rewording.
 - [ ] Run `/architect sign in` for the account screens and session cookie. It must also choose the email service that build task 11 of this spec needs, and decide how an account without an email can get help.
 - [ ] Account deletion and data export are not designed. Decide before inviting people outside the family.
-- [ ] Decide moderation of unfriending: a former friend who was a Companion keeps access and can still add Echoes.
+- [x] Decide moderation of unfriending: settled in [0009](../0009-echoes.md): a former friend who was a Companion keeps read access but cannot add new Echoes. That spec also lets the Moment's author delete any Echo, which amends AC-6 and AC-10 here.
 - [ ] Orphan cleanup for abandoned uploads (carried over from 0001).
 - [ ] Verify the current `@node-rs/argon2` version and the OWASP password settings at build time.
 - [ ] Skills not yet in `AGENTS.md`: `vercel-react-best-practices` and `nextjs-app-router-patterns` conventions apply to every file, so they belong in root `AGENTS.md` under `## Agent skills` (`/audit` or `/sync`).

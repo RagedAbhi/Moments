@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 // AC-2: reads the token values from globals.css and fails if any pair drops below its ratio.
 
-const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+const css = readFileSync(
+  new URL("./globals.css", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
 
 function block(selectorStart: string): Record<string, string> {
   const start = css.indexOf(selectorStart);

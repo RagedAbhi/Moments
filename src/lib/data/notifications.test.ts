@@ -3,7 +3,7 @@ import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDataError } from "./errors";
 
-vi.mock("@/lib/r2", () => ({
+vi.mock("@/lib/storage", () => ({
   objectSize: async () => 1000,
   deleteObjects: async () => undefined,
 }));
@@ -286,6 +286,105 @@ describe("deleting removes the notifications that point at it (AC-10)", () => {
   });
 });
 
+describe("like notifications (spec 0011 AC-8, AC-9)", () => {
+  async function pair() {
+    const a = await person("aa"); // author
+    const b = await person("bb"); // friend and Companion
+    await befriend(a, b);
+    const moment = await pin(a, { companionIds: [b] });
+    await M.Notification.deleteMany({});
+    return { a, b, moment };
+  }
+  const likes = async () => await import("./likes");
+
+  it("tells the author once, and a repeat, an unlike or a like again adds nothing", async () => {
+    const { a, b, moment } = await pair();
+    const { setLike } = await likes();
+    await setLike(b, moment.id, true);
+    expect(await types(a)).toEqual(["liked_moment"]);
+    const [n] = (await inbox.listNotifications(a)).notifications;
+    expect(n).toMatchObject({ actor: { id: b }, momentId: moment.id, momentTitle: "Beach day", read: false });
+
+    await setLike(b, moment.id, true);
+    await setLike(b, moment.id, false);
+    await setLike(b, moment.id, true);
+    expect(await M.Notification.countDocuments({ type: "liked_moment" })).toBe(1);
+  });
+
+  it("does not notify for your own like, a failed like, or an unlike", async () => {
+    const { a, b, moment } = await pair();
+    const { setLike } = await likes();
+    await setLike(a, moment.id, true);
+    expect(await M.Notification.countDocuments()).toBe(0);
+
+    const stranger = await person("zz");
+    await expect(setLike(stranger, moment.id, true)).rejects.toBeTruthy();
+    await setLike(b, moment.id, false);
+    expect(await M.Notification.countDocuments()).toBe(0);
+  });
+
+  it("keeps one row when two likes arrive at the same moment", async () => {
+    const { b, moment } = await pair();
+    const { setLike } = await likes();
+    await Promise.all([setLike(b, moment.id, true), setLike(b, moment.id, true)]);
+    expect(await M.Notification.countDocuments({ type: "liked_moment" })).toBe(1);
+  });
+
+  it("removes like notifications with the Moment", async () => {
+    const { a, b, moment } = await pair();
+    const { setLike } = await likes();
+    await setLike(b, moment.id, true);
+    await moments.deleteMoment(a, moment.id);
+    expect(await M.Notification.countDocuments({ type: "liked_moment" })).toBe(0);
+  });
+});
+
+describe("mark all read (spec 0011 AC-7, AC-13)", () => {
+  it("marks every unread row, including ones beyond one page, and only the viewer's own", async () => {
+    const me = await person("me");
+    const other = await person("other");
+    const actor = await person("actor");
+    for (let i = 0; i < 25; i++) {
+      await M.Notification.create({ recipientId: me, type: "friend_request", actorId: actor, createdAt: new Date(1_700_000_000_000 + i) });
+    }
+    await M.Notification.create({ recipientId: other, type: "friend_request", actorId: actor });
+
+    expect(await inbox.markAllRead(me)).toBe(25);
+    expect(await inbox.countUnread(me)).toBe(0);
+    expect(await inbox.countUnread(other)).toBe(1);
+    expect(await inbox.markAllRead(me)).toBe(0);
+    await expect(inbox.markAllRead("nope")).rejects.toSatisfy(code("NOT_FOUND"));
+  });
+});
+
+describe("a dealt with friend request stops counting (spec 0011 AC-15)", () => {
+  it("is read after an accept, a decline, a cancel and a crossed request", async () => {
+    const a = await person("aa");
+    const b = await person("bb");
+    const c = await person("cc");
+    const d = await person("dd");
+
+    await friends.requestFriend(a, b);
+    await friends.respondFriend(b, a, true);
+    expect(await inbox.countUnread(b)).toBe(0);
+
+    await friends.requestFriend(c, b);
+    expect(await inbox.countUnread(b)).toBe(1);
+    await friends.respondFriend(b, c, false);
+    expect(await inbox.countUnread(b)).toBe(0);
+
+    // A new request after a decline is the only unread request row for that pair.
+    await friends.requestFriend(c, b);
+    expect(await inbox.countUnread(b)).toBe(1);
+    await friends.unfriend(c, b);
+    expect(await inbox.countUnread(b)).toBe(0);
+
+    await friends.requestFriend(d, b);
+    expect(await friends.requestFriend(b, d)).toBe("accepted");
+    expect(await M.Notification.countDocuments({ recipientId: b, type: "friend_request", readAt: null })).toBe(0);
+  });
+});
+
 describe("indexes (AC-12, AC-16)", () => {
   it("builds the inbox index, the 90 day TTL and the cascade indexes", async () => {
     const indexes = await M.Notification.listIndexes();
@@ -293,5 +392,8 @@ describe("indexes (AC-12, AC-16)", () => {
     expect(indexes.find((i) => i.name === "createdAt_1")?.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
     expect(indexes.some((i) => i.name === "momentId_1")).toBe(true);
     expect(indexes.some((i) => i.name === "echoId_1")).toBe(true);
+    const unique = indexes.find((i) => i.name === "recipientId_1_actorId_1_momentId_1");
+    expect(unique?.unique).toBe(true);
+    expect(unique?.partialFilterExpression).toEqual({ type: "liked_moment" });
   });
 });

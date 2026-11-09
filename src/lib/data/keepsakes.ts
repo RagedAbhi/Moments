@@ -1,6 +1,6 @@
 import "server-only";
 import { Types } from "mongoose";
-import { objectSize } from "@/lib/r2";
+import { objectSize } from "@/lib/storage";
 import { Keepsake, type KeepsakeDoc } from "@/models/keepsake";
 import { DataError, type DataErrorCode } from "./errors";
 import { LIMITS, thumbKeyFor } from "./rules";
