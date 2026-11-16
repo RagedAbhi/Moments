@@ -40,8 +40,9 @@ const createSchema = z.object({
   title: z
     .string()
     .trim()
-    .min(1, "Give this Moment a title.")
-    .max(LIMITS.titleMax, `Use ${LIMITS.titleMax} characters or fewer.`),
+    .max(LIMITS.titleMax, `Use ${LIMITS.titleMax} characters or fewer.`)
+    .optional()
+    .transform((v) => v ?? ""),
   year: optionalNumberText,
   month: optionalNumberText,
   day: optionalNumberText,
@@ -124,6 +125,7 @@ export async function createMomentAction(input: CreateInput): Promise<CreateResu
     }
     // The request was cancelled or declined between sorting and saving.
     if (isDataError(error, "NOT_A_FRIEND")) return fail(MESSAGES.cannotTag, { fields: { companions: MESSAGES.cannotTag } });
+    if (isDataError(error, "MOMENT_EMPTY")) return fail(MESSAGES.momentEmpty);
     if (isDataError(error, "MISSING_OBJECT")) return fail(photoMissing(1));
     if (isDataError(error, "MOMENT_EXISTS")) return fail(MESSAGES.badReservation);
     if (isDataError(error, "INVALID_MOMENT") || isDataError(error, "INVALID_KEEPSAKE")) return fail(MESSAGES.momentInvalid);

@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import {
   changePasswordAction,
-  createFriendResetAction,
+  changePendingEmailAction,
   requestEmailAction,
+  resendVerificationAction,
   requestResetAction,
   resetPasswordAction,
   signIn,
@@ -14,16 +15,29 @@ import {
 } from "@/app/actions/auth";
 import { initialFormState } from "@/lib/form-state";
 import { LINK_REASONS } from "@/lib/messages";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Banner } from "@/components/ui/banner";
 import { Field } from "@/components/ui/field";
-import { OneTimeLink } from "@/components/ui/one-time-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextLink } from "@/components/ui/text-link";
 
 export function SignUpForm({ invite }: { invite?: string }) {
   const [state, action] = useActionState(signUp, initialFormState);
+  // Spec 0017 AC-2: the account exists but is not usable until the email is confirmed.
+  if (state.ok && state.sentTo) {
+    return (
+      <div className="flex flex-col gap-4" role="status">
+        <h2 className="text-h3 font-sans">Check your email</h2>
+        <p className="text-muted">
+          We sent a link to {state.sentTo}. Open it and press Confirm, then sign in. The link works for 24 hours.
+        </p>
+        <TextLink href="/sign-in" standalone>
+          Go to sign in
+        </TextLink>
+      </div>
+    );
+  }
+  if (state.pending) return <PendingPanel pending={state.pending} message={state.message} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {invite ? <input type="hidden" name="invite" value={invite} /> : null}
@@ -49,6 +63,19 @@ export function SignUpForm({ invite }: { invite?: string }) {
         required
       />
       <Field
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        defaultValue={state.values?.email}
+        error={state.errors?.email}
+        hint="We send a link to confirm it. It is also how you get back in if you forget your password."
+        required
+      />
+      <Field
         label="Password"
         name="password"
         type="password"
@@ -67,6 +94,7 @@ export function SignUpForm({ invite }: { invite?: string }) {
 
 export function SignInForm({ next }: { next?: string }) {
   const [state, action] = useActionState(signIn, initialFormState);
+  if (state.pending) return <PendingPanel pending={state.pending} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next ? <input type="hidden" name="next" value={next} /> : null}
@@ -242,66 +270,92 @@ export function EmailForm() {
   );
 }
 
-/**
- * For a friend row. A quiet button opens a dialog that explains what it does, with Cancel, so it cannot be
- * pressed by mistake. The link is made only when "Make reset link" is pressed, and is shown once, with a copy button.
- */
-export function HelpThemBackIn({
-  friendId,
-  friendName,
-}: {
-  friendId: string;
-  friendName: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(
-    createFriendResetAction,
-    initialFormState,
-  );
+// ---- Pending account (spec 0017) --------------------------------------------------------------
 
+/**
+ * Shown when the password is right but the email is not confirmed yet (AC-4), or when the sign up mail could not
+ * be sent (AC-8). Offers a new link, or a different address if the first one was a typo.
+ */
+function PendingPanel({
+  pending,
+  message,
+}: {
+  pending: { username: string; maskedEmail: string };
+  message?: string;
+}) {
+  const [changing, setChanging] = useState(false);
   return (
-    <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
-        Help them back in
-      </Button>
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={`Help ${friendName} back in`}
-      >
-        {state.link ? (
-          <>
-            <OneTimeLink
-              name={`reset-link-${friendId}`}
-              label={`Reset link for ${friendName}`}
-              link={state.link}
-              intro={`Send this link to ${friendName}. It works once and for 1 hour. Do not open it yourself, or you will use it up.`}
-            />
-            <div className="flex justify-end">
-              <Button variant="quiet" onClick={() => setOpen(false)}>
-                Close
-              </Button>
-            </div>
-          </>
-        ) : (
-          <form action={action} className="flex flex-col gap-4">
-            <p>
-              Make a password reset link for {friendName}, for when they are locked out. You send it to them yourself.
-              It works once and for 1 hour.
-            </p>
-            <input type="hidden" name="friendId" value={friendId} />
-            <Banner tone="danger">{state.message}</Banner>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="quiet" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <SubmitButton busyLabel="Making a link…">
-                Make reset link
-              </SubmitButton>
-            </div>
-          </form>
-        )}
-      </Dialog>
-    </>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-h3 font-sans">Confirm your email first</h2>
+      <p className="text-muted">
+        {message
+          ? `We could not send a link to ${pending.maskedEmail}. Press Send a new link to try again.`
+          : `We sent a link to ${pending.maskedEmail}. Open it and press Confirm, then sign in again.`}
+      </p>
+      <Banner tone="danger">{message}</Banner>
+      <ResendLinkForm username={pending.username} />
+      {changing ? (
+        <ChangePendingEmailForm username={pending.username} onCancel={() => setChanging(false)} />
+      ) : (
+        <Button variant="quiet" onClick={() => setChanging(true)}>
+          Use a different address
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ResendLinkForm({ username }: { username: string }) {
+  const [state, action] = useActionState(resendVerificationAction, initialFormState);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <input type="hidden" name="username" value={username} />
+      <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
+      <SubmitButton variant="quiet" busyLabel="Sending…">
+        Send a new link
+      </SubmitButton>
+    </form>
+  );
+}
+
+function ChangePendingEmailForm({ username, onCancel }: { username: string; onCancel: () => void }) {
+  const [state, action] = useActionState(changePendingEmailAction, initialFormState);
+  if (state.ok && state.sentTo) {
+    return (
+      <div className="flex flex-col gap-2" role="status">
+        <Banner tone="success">{`We sent a link to ${state.sentTo}. Open it and press Confirm, then sign in.`}</Banner>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-col gap-4" noValidate>
+      <input type="hidden" name="username" value={username} />
+      <Field
+        label="New email address"
+        name="address"
+        type="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        defaultValue={state.values?.address}
+        error={state.errors?.address}
+        required
+      />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
+      <Banner tone="danger">{state.message}</Banner>
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton busyLabel="Sending…">Send confirmation link</SubmitButton>
+        <Button variant="quiet" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

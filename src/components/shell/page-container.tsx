@@ -4,12 +4,12 @@ import { cn } from "@/lib/cn";
 const WIDTH = {
   /** 28rem. Forms. */
   narrow: "max-w-narrow",
-  /** 42rem. The Hearth and a Moment. */
+  /** 43rem. The Hearth and a Moment. */
   feed: "max-w-feed",
   /** 64rem. */
   wide: "max-w-wide",
-  /** 76rem. Photo-led screens: the Hearth and a Moment. */
-  gallery: "max-w-gallery",
+  /** 72rem. The top bar and wide photo screens. */
+  page: "max-w-page",
 } as const;
 
 /**

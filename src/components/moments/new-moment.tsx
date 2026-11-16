@@ -6,19 +6,20 @@ import { createMomentAction, type CreateResult } from "@/app/actions/moments";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, TextArea } from "@/components/ui/field";
-import { ImageIcon } from "@/components/ui/icons";
+import { SOFT_CONTROL } from "@/components/ui/field";
+import { ClockIcon, ImageIcon, PinIcon, UsersIcon } from "@/components/ui/icons";
 import { MomentDateField } from "@/components/ui/moment-date-field";
+import { cn } from "@/lib/cn";
 import { LIMITS } from "@/lib/data/rules";
-import { formatEventDate, toEventDate, type DateParts } from "@/lib/event-date";
+import { formatEventDate, precisionNote, toEventDate, type DateParts } from "@/lib/event-date";
+import { MESSAGES } from "@/lib/messages";
 import { PeoplePicker, type Chosen, type PickerFriend } from "./people-picker";
-import { PhotoTiles } from "./photo-tiles";
+import { PhotoArea, splitPhotos, useFileDrop } from "./photo-area";
 import { usePhotoUploads } from "./use-photo-uploads";
 
-// New Moment (spec 0006): step 1 picks photos (or skips them), step 2 is one screen with a preview,
-// a title, a caption and three rows for who was there, the place and the date.
+// New Moment as one screen (spec 0014, replacing the two steps of spec 0006): the photo area on the left, the
+// title, caption, who was there, place and date on the right, and Share in a bar that sticks to the bottom.
 
-type Step = "pick" | "compose";
 type Status = "idle" | "sharing" | "shared";
 
 const sameDate = (a: DateParts, b: DateParts) => a.year === b.year && a.month === b.month && a.day === b.day;
@@ -44,17 +45,17 @@ export function NewMoment({
   // The page can re-render with a new id (the Circle actions refresh the tree). This Moment keeps
   // the id and token it started with, so photos already uploaded stay attached to it.
   const [{ momentId, token }] = useState({ momentId: initialId, token: initialToken });
-  const [step, setStep] = useState<Step>("pick");
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [story, setStory] = useState("");
   const [place, setPlace] = useState("");
   const [people, setPeople] = useState<Chosen[]>([]);
   const [badIds, setBadIds] = useState<string[]>([]);
-  // Read from the device clock after the page mounts (AC-6). Until then the row is a placeholder.
+  // Read from the device clock after the page mounts (spec 0006 AC-6). Until then the row is a placeholder.
   const [date, setDate] = useState<DateParts | null>(null);
   const [startDate, setStartDate] = useState<DateParts | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
+  const [panel, setPanel] = useState<"who" | "place" | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -63,7 +64,16 @@ export function NewMoment({
   const [, startTransition] = useTransition();
   const sending = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const banner = useRef<HTMLDivElement>(null);
   const photos = usePhotoUploads({ momentId, token });
+
+  const sharing = status === "sharing";
+
+  // AC-6: a file dropped anywhere on the page is added as a photo and never opened by the browser.
+  const dragging = useFileDrop((files) => {
+    const { photos: picked, rejected } = splitPhotos(files);
+    photos.add(picked, { rejected });
+  }, sharing || dateOpen || confirmCancel);
 
   useEffect(() => {
     const today = todayParts();
@@ -80,7 +90,7 @@ export function NewMoment({
     people.length > 0 ||
     (date !== null && startDate !== null && !sameDate(date, startDate));
 
-  // AC-19: closing the tab or reloading asks first. A successful share does not.
+  // Spec 0006 AC-19: closing the tab or reloading asks first. A successful share does not.
   useEffect(() => {
     if (!dirty || status === "shared") return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -88,7 +98,15 @@ export function NewMoment({
     return () => window.removeEventListener("beforeunload", ask);
   }, [dirty, status]);
 
-  // AC-4, AC-5: nothing is cut silently. Over the limit shows a message and blocks Share.
+  // AC-12: a refusal that is not about one field shows in a banner that is scrolled into view and focused.
+  useEffect(() => {
+    if (message || signedOut) {
+      banner.current?.scrollIntoView?.({ block: "nearest" });
+      banner.current?.focus();
+    }
+  }, [message, signedOut]);
+
+  // AC-3, AC-12: nothing is cut silently. Over the limit shows a message and blocks Share.
   const errors: Record<string, string> = {};
   if (title.trim().length > LIMITS.titleMax) errors.title = `Use ${LIMITS.titleMax} characters or fewer.`;
   if (story.length > LIMITS.storyMax) errors.story = `Use ${LIMITS.storyMax} characters or fewer.`;
@@ -96,27 +114,23 @@ export function NewMoment({
   const shown = { ...fields, ...errors };
   const eventDate = date ? toEventDate(date) : null;
 
-  // The reason Share cannot be pressed yet, in words (AC-4, AC-6, AC-15).
-  const waiting =
-    title.trim() === ""
-      ? "Add a title to share."
-      : Object.keys(errors).length > 0
-        ? "Fix the fields above to share."
-        : date === null
-          ? "Share is waiting for today's date."
-          : eventDate === null
-            ? "Enter a year from 1850 to 2100 to share."
-            : photos.failed > 0
-              ? "Share is waiting: retry or remove the photo that failed."
-              : photos.pending > 0
-                ? "Share is waiting for your photos to finish."
-                : null;
+  // AC-2: at least a photo, a title or a caption.
+  const hasContent = photos.tiles.length > 0 || title.trim() !== "" || story.trim() !== "";
 
-  function pick(files: File[]) {
-    if (files.length === 0) return;
-    photos.add(files);
-    setStep("compose");
-  }
+  // The reason Share cannot be pressed yet, in words (AC-9), in this order.
+  const waiting = !hasContent
+    ? MESSAGES.momentEmpty
+    : Object.keys(errors).length > 0
+      ? "Fix the fields above to share."
+      : date === null
+        ? "Share is waiting for today's date."
+        : eventDate === null
+          ? "Enter a year from 1850 to 2100 to share."
+          : photos.failed > 0
+            ? "Share is waiting: retry or remove the photo that failed."
+            : photos.pending > 0
+              ? "Share is waiting for your photos to finish."
+              : null;
 
   function share() {
     if (sending.current || status === "sharing" || waiting !== null || eventDate === null || !date) return;
@@ -158,7 +172,7 @@ export function NewMoment({
           if (target?.startsWith("/")) router.push(target);
           return;
         }
-        // Next throws this when the reply was an HTML page, which means the session ended (AC-18).
+        // Next throws this when the reply was an HTML page, which means the session ended (spec 0006 AC-18).
         const html = error instanceof Error && /unexpected response/i.test(error.message);
         if (html) result = { status: "signed_out" };
         else {
@@ -174,7 +188,9 @@ export function NewMoment({
         setSignedOut(true);
       } else if (result?.status === "error") {
         setSignedOut(false);
-        setMessage(result.message);
+        // A refusal about fields shows under them; the banner carries the rest (AC-12).
+        const fieldRefusal = result.fields && Object.keys(result.fields).length > 0 && result.message === MESSAGES.momentInvalid;
+        setMessage(fieldRefusal ? null : result.message);
         setFields(result.fields ?? {});
         setBadIds(result.badPeople ?? []);
         if (result.photoIndex !== undefined && result.message.startsWith("Photo ")) {
@@ -191,38 +207,7 @@ export function NewMoment({
     else router.push("/");
   }
 
-  const sharing = status === "sharing";
-  const hiddenInput = (
-    <input
-      ref={fileInput}
-      type="file"
-      accept="image/*"
-      multiple
-      hidden
-      aria-label="Choose photos"
-      onChange={(event) => {
-        pick([...(event.target.files ?? [])]);
-        // Choosing the same file again must still fire a change.
-        event.target.value = "";
-      }}
-    />
-  );
-
-  if (step === "pick") {
-    return (
-      <div className="flex flex-col items-center gap-4 py-8 text-center">
-        {hiddenInput}
-        <p className="max-w-sm text-muted">Start with photos, or write a Moment without any.</p>
-        <Button className="min-h-14 w-full max-w-sm text-lg" onClick={() => fileInput.current?.click()}>
-          <ImageIcon className="size-6" />
-          Add photos
-        </Button>
-        <Button variant="ghost" onClick={() => setStep("compose")}>
-          Write without photos
-        </Button>
-      </div>
-    );
-  }
+  const partial = precisionNote(eventDate);
 
   return (
     <form
@@ -233,133 +218,197 @@ export function NewMoment({
       }}
       className="flex flex-col gap-6"
     >
-      {hiddenInput}
-      {signedOut ? (
-        <Banner
-          tone="danger"
-          action={
-            <a
-              href="/sign-in?expired=1"
-              target="_blank"
-              rel="noopener"
-              className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4"
+      {/* Spec 0014 AC-10: on phones the Share bar replaces the tab bar on this screen. */}
+      <span data-hide-tab-bar hidden />
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        aria-label="Choose photos"
+        onChange={(event) => {
+          photos.add([...(event.target.files ?? [])]);
+          // Choosing the same file again must still fire a change.
+          event.target.value = "";
+        }}
+      />
+
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-serif text-h1 font-medium">New Moment</h1>
+        <Button variant="quiet" onClick={leave} disabled={sharing}>
+          Cancel
+        </Button>
+      </div>
+
+      {signedOut || message ? (
+        <div ref={banner} tabIndex={-1} className="scroll-mt-24 outline-none">
+          {signedOut ? (
+            <Banner
+              tone="danger"
+              action={
+                <a
+                  href="/sign-in?expired=1"
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4"
+                >
+                  Sign in
+                </a>
+              }
             >
-              Sign in
-            </a>
-          }
-        >
-          You were signed out. Sign in in a new tab, then press Share again. Nothing you typed is lost.
-        </Banner>
-      ) : message ? (
-        <Banner tone="danger">{message}</Banner>
+              You were signed out. Sign in in a new tab, then press Share again. Nothing you typed is lost.
+            </Banner>
+          ) : (
+            <Banner tone="danger">{message}</Banner>
+          )}
+        </div>
       ) : null}
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-start">
+      <fieldset disabled={sharing} className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4">
+        <legend className="sr-only">Your Moment</legend>
+
         {photos.tiles.length > 0 ? (
-          <PhotoTiles
+          <PhotoArea
             tiles={photos.tiles}
             selectedUid={selectedUid}
             notice={photos.notice}
+            dragging={dragging}
+            disabled={sharing}
             onSelect={setSelectedUid}
-            onAddMore={() => fileInput.current?.click()}
+            onAdd={() => fileInput.current?.click()}
             onRetry={photos.retry}
             onRemove={photos.remove}
             onReorder={photos.reorder}
           />
-        ) : (
-          <div className="flex flex-col items-start gap-2">
-            <Button variant="quiet" onClick={() => fileInput.current?.click()}>
-              <ImageIcon className="size-5" />
-              Add photos
-            </Button>
-            {photos.notice ? (
-              <p role="status" className="text-sm text-muted">
-                {photos.notice}
-              </p>
-            ) : null}
-          </div>
-        )}
+        ) : dragging || photos.notice ? (
+          <p role="status" className={cn("text-sm", dragging ? "font-medium text-foreground" : "text-muted")}>
+            {dragging ? "Drop to add photos" : photos.notice}
+          </p>
+        ) : null}
 
-        <div className="flex flex-col gap-5">
-          <Field
-            label="Title"
+        <div className="flex items-center gap-2 border-b border-border-strong">
+          <input
+            id="field-title"
             name="title"
-            required
+            aria-label="Title, optional"
+            aria-invalid={shown.title ? true : undefined}
+            placeholder="Add a title"
             autoComplete="off"
             value={title}
-            error={shown.title}
             onChange={(event) => setTitle(event.target.value)}
+            className="h-12 min-w-0 flex-1 bg-transparent font-serif text-xl text-foreground placeholder:text-muted focus-visible:outline-none"
           />
-          <TextArea
-            label="Caption"
+          <Button
+            variant="ghost"
+            iconOnly
+            aria-label={photos.tiles.length > 0 ? "Add more photos" : "Add photos"}
+            disabled={photos.tiles.length >= LIMITS.momentKeepsakesMax}
+            onClick={() => fileInput.current?.click()}
+          >
+            <ImageIcon className="size-6" />
+          </Button>
+        </div>
+        {shown.title ? <p className="-mt-2 text-sm text-danger">{shown.title}</p> : null}
+
+        <div className="flex flex-col gap-1">
+          <textarea
+            id="field-story"
             name="story"
-            rows={5}
+            aria-label="Caption"
+            aria-invalid={shown.story ? true : undefined}
+            rows={3}
+            placeholder="Write a caption…"
             value={story}
-            error={shown.story}
-            hint={`${Math.max(LIMITS.storyMax - story.length, 0)} characters left`}
             onChange={(event) => setStory(event.target.value)}
+            className="min-h-20 w-full resize-none rounded-lg bg-transparent py-2 text-base leading-normal text-foreground placeholder:text-muted focus-visible:outline-none"
           />
+          {shown.story ? <p className="text-sm text-danger">{shown.story}</p> : null}
+          {story.length > 0 ? (
+            <p className="text-xs text-muted">{Math.max(LIMITS.storyMax - story.length, 0)} characters left</p>
+          ) : null}
+        </div>
 
-          <section aria-labelledby="who-row" className="flex flex-col gap-2">
-            <h2 id="who-row" className="text-sm font-medium">
-              Who was there
-            </h2>
-            <PeoplePicker
-              me={me}
-              friends={friends}
-              value={people}
-              onChange={(next) => {
-                setPeople(next);
-                setBadIds([]);
-              }}
-              badIds={badIds}
-            />
-            {shown.companions ? <p className="text-sm text-danger">{shown.companions}</p> : null}
-          </section>
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { key: "who", Icon: UsersIcon, label: "Who was there", text: people.length > 0 ? `You + ${people.length}` : "" },
+              { key: "place", Icon: PinIcon, label: "Add place", text: place.trim() },
+            ] as const
+          ).map(({ key, Icon, label, text }) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={label}
+              aria-expanded={panel === key}
+              onClick={() => setPanel(panel === key ? null : key)}
+              className={cn(
+                "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm hover:bg-raised",
+                panel === key || text ? "bg-raised text-foreground" : "text-muted",
+              )}
+            >
+              <Icon className="size-5 shrink-0" />
+              {text ? <span className="max-w-32 truncate">{text}</span> : null}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setDateOpen(true)}
+            aria-label={date ? `Date: ${eventDate ? formatEventDate(eventDate) : "not set"}. Change` : "Date, loading"}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-raised px-3 text-sm text-foreground"
+          >
+            <ClockIcon className="size-5 shrink-0" />
+            <span className="max-w-40 truncate">{date ? (eventDate ? formatEventDate(eventDate) : "Pick a date") : "…"}</span>
+          </button>
+        </div>
+        {partial ? <p className="text-sm text-muted">{partial}</p> : null}
+        {fields.date ? <p className="text-sm text-danger">{fields.date}</p> : null}
 
-          <Field
-            label="Place, optional"
+        <div className={cn("flex-col gap-2", panel === "who" ? "flex" : "hidden")}>
+          <PeoplePicker
+            me={me}
+            friends={friends}
+            value={people}
+            onChange={(next) => {
+              setPeople(next);
+              setBadIds([]);
+            }}
+            badIds={badIds}
+          />
+          {shown.companions ? <p className="text-sm text-danger">{shown.companions}</p> : null}
+        </div>
+
+        <div className={cn("flex-col gap-1", panel === "place" ? "flex" : "hidden")}>
+          <input
+            id="field-place"
             name="place"
+            aria-label="Place, optional"
+            aria-invalid={shown.place ? true : undefined}
+            placeholder="Where was this?"
             autoComplete="off"
             value={place}
-            error={shown.place}
             onChange={(event) => setPlace(event.target.value)}
+            className={cn(SOFT_CONTROL, "h-11")}
           />
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Date</span>
-            <Button
-              variant="quiet"
-              className="justify-between"
-              onClick={() => setDateOpen(true)}
-              aria-label={date ? `Date: ${eventDate ? formatEventDate(eventDate) : "not set"}. Change` : "Date, loading"}
-            >
-              <span>{date ? (eventDate ? formatEventDate(eventDate) : "Pick a date") : "Checking today…"}</span>
-              <span className="text-sm font-normal text-muted">Change</span>
-            </Button>
-            {fields.date ? <p className="text-sm text-danger">{fields.date}</p> : null}
-          </div>
+          {shown.place ? <p className="text-sm text-danger">{shown.place}</p> : null}
         </div>
-      </div>
+      </fieldset>
 
-      <div className="flex flex-col gap-2">
+      {/* AC-10: sticks to the bottom at every width, so Share is always in reach. */}
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
         {waiting ? (
-          <p role="status" className="text-right text-sm text-muted">
+          <p role="status" className="min-w-0 flex-1 text-sm text-muted">
             {waiting}
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button variant="quiet" onClick={leave} disabled={sharing}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={sharing} disabled={waiting !== null}>
-            {sharing ? "Sharing…" : "Share"}
-          </Button>
-        </div>
+        <Button type="submit" busy={sharing} disabled={waiting !== null}>
+          {sharing ? "Sharing…" : "Share"}
+        </Button>
       </div>
 
       <Dialog open={dateOpen} onClose={() => setDateOpen(false)} title="When was it?">
         {date ? <MomentDateField label="Date" value={date} onChange={setDate} error={fields.date} /> : null}
+        <p className="text-sm text-muted">Not sure of the exact day? Choose just a year or a month.</p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="quiet" onClick={() => setDate(todayParts())}>
             Today

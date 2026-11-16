@@ -84,22 +84,16 @@ describe("request count and status (AC-4, AC-2)", () => {
   });
 });
 
-describe("canHelp on the Circle (AC-9)", () => {
-  it("is a flag: true unless the friend has a verified email, and never carries the address", async () => {
+describe("the Circle list never carries email state (0017 AC-12)", () => {
+  it("lists only id, name and username, with no help flag and no address", async () => {
     const me = await person("mee");
-    const noEmail = await person("noemail");
-    const unverified = await person("unverified", { email: "u@example.com" });
     const verified = await person("verified", { email: "v@example.com", emailVerifiedAt: new Date() });
-    for (const f of [noEmail, unverified, verified]) {
-      await friends.requestFriend(f, me);
-      await friends.respondFriend(me, f, true);
-    }
+    await friends.requestFriend(verified, me);
+    await friends.respondFriend(me, verified, true);
 
     const list = await friends.listFriends(me);
-    const byName = Object.fromEntries(list.map((f) => [f.displayName, f.canHelp]));
-    expect(byName).toEqual({ NOEMAIL: true, UNVERIFIED: true, VERIFIED: false });
     expect(JSON.stringify(list)).not.toContain("example.com");
-    expect(Object.keys(list[0]).sort()).toEqual(["canHelp", "displayName", "id", "username"]);
+    expect(Object.keys(list[0]).sort()).toEqual(["displayName", "id", "username"]);
   });
 });
 

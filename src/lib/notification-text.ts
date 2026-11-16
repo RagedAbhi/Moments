@@ -1,4 +1,5 @@
 import type { NotificationView } from "@/lib/data/notifications";
+import { formatEventDate } from "@/lib/event-date";
 
 // What a notification says and where it goes (spec 0011 AC-3, AC-4, AC-5). Plain data in, plain text out,
 // so the server and the browser can both use it. Dates travel as ISO text.
@@ -6,21 +7,31 @@ import type { NotificationView } from "@/lib/data/notifications";
 export type NotificationItem = {
   id: string;
   type: NotificationView["type"];
+  actorId: string;
   actorName: string;
   /** Set only when the viewer can still read that Moment (AC-5). */
   momentId?: string;
   momentTitle?: string;
+  momentDate?: string;
+  /** A signed thumbnail link for the Moment's first photo, when it has one and could be signed. */
+  thumbUrl?: string;
+  /** Friend request rows: true while the request still waits on the viewer, so the row can offer Accept and Decline. */
+  requestPending?: boolean;
   read: boolean;
   createdAt: string;
 };
 
-export function toNotificationItem(view: NotificationView): NotificationItem {
+export function toNotificationItem(view: NotificationView, thumbUrl?: string | null): NotificationItem {
   return {
     id: view.id,
     type: view.type,
+    actorId: view.actor.id,
     actorName: view.actor.displayName,
     momentId: view.momentId,
     momentTitle: view.momentTitle,
+    momentDate: view.momentDate,
+    thumbUrl: thumbUrl ?? undefined,
+    requestPending: view.requestPending,
     read: view.read,
     createdAt: view.createdAt.toISOString(),
   };
@@ -29,7 +40,15 @@ export function toNotificationItem(view: NotificationView): NotificationItem {
 /** AC-4: the sentence. Without a readable title it says "a Moment" (AC-5). */
 export function notificationSentence(item: NotificationItem): string {
   const name = item.actorName;
-  const title = item.momentTitle ?? "a Moment";
+  // Readable and untitled is an empty string (spec 0014 AC-4); not readable is undefined (spec 0011 AC-5).
+  const title =
+    item.momentTitle === undefined
+      ? "a Moment"
+      : item.momentTitle.trim() !== ""
+        ? item.momentTitle
+        : item.momentDate
+          ? `the Moment from ${formatEventDate(item.momentDate)}`
+          : "a Moment";
   switch (item.type) {
     case "friend_request":
       return `${name} sent you a friend request`;

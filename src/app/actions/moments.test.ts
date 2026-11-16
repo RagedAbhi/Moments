@@ -149,11 +149,17 @@ describe("createMomentAction", () => {
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
-  it("refuses an empty title", async () => {
+  it("refuses a Moment with no photo, title or caption, and allows words only (spec 0014 AC-2, AC-3)", async () => {
     const me = await person("mee");
     viewerId = me;
-    const result = await run(input(me, data.moments.reserveMomentId(), { title: "   " }));
-    expect(result).toMatchObject({ status: "error", fields: { title: "Give this Moment a title." } });
+    const empty = await run(input(me, data.moments.reserveMomentId(), { title: "   ", story: "  " }));
+    expect(empty).toMatchObject({ status: "error", message: "Add a photo, a title or a caption to share." });
+    expect(await M.Moment.countDocuments()).toBe(0);
+    const tooLong = await run(input(me, data.moments.reserveMomentId(), { title: "x".repeat(121) }));
+    expect(tooLong).toMatchObject({ status: "error", fields: { title: "Use 120 characters or fewer." } });
+    const id = data.moments.reserveMomentId();
+    await run(input(me, id, { title: "", story: "Just words" })).catch(() => undefined);
+    expect((await M.Moment.findById(id))?.title).toBe("");
   });
 
   it("tags friends, tells them, and refuses a non friend sent directly (AC-5, AC-18)", async () => {

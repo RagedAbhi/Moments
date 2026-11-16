@@ -106,6 +106,14 @@ export const ImageIcon = (p: P) => (
   </Svg>
 );
 
+export const MoreIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1.2" />
+    <circle cx="12" cy="12" r="1.2" />
+    <circle cx="19" cy="12" r="1.2" />
+  </Svg>
+);
+
 export const PinIcon = (p: P) => (
   <Svg {...p}>
     <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21Z" />

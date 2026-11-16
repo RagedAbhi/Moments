@@ -95,9 +95,22 @@ describe("pinMoment and getMoment (AC-2, AC-3)", () => {
     expect(key(year.id)).toBe("1998-01-01T00:00:00.000Z");
   });
 
-  it("requires a title and a real date, and writes nothing when refused", async () => {
+  it("accepts a Moment with only a title, only a caption, or only a photo, and refuses one with none (spec 0014 AC-2)", async () => {
     const abhi = await person("abhi");
-    for (const bad of [{ title: "  " }, { title: "x".repeat(121) }, { eventDate: "2019-02-30" }, { eventDate: "1700" }, { eventDate: "soon" }]) {
+    expect((await pin(abhi, { title: "", story: "Just words" })).title).toBe("");
+    expect((await pin(abhi, { title: "Only a title" })).story).toBeUndefined();
+    const id = data.reserveMomentId();
+    const photoOnly = await data.pinMoment(abhi, { id, title: "", eventDate: "2020", keepsakes: [photo(id)] });
+    expect(photoOnly.keepsakes).toHaveLength(1);
+    // Whitespace only title and caption, no photo: refused, nothing written.
+    const before = await models.Moment.countDocuments();
+    await expect(pin(abhi, { title: "  ", story: "  " })).rejects.toSatisfy((e) => isDataError(e, "MOMENT_EMPTY"));
+    expect(await models.Moment.countDocuments()).toBe(before);
+  });
+
+  it("requires a real date and a title within the limit, and writes nothing when refused", async () => {
+    const abhi = await person("abhi");
+    for (const bad of [{ title: "x".repeat(121) }, { eventDate: "2019-02-30" }, { eventDate: "1700" }, { eventDate: "soon" }]) {
       await expect(pin(abhi, bad)).rejects.toSatisfy((e) => isDataError(e, "INVALID_MOMENT"));
     }
     expect(await models.Moment.countDocuments()).toBe(0);
@@ -234,6 +247,53 @@ describe("listHearth (AC-8)", () => {
     const abhi = await person("abhi");
     expect(await data.listHearth(abhi)).toEqual({ moments: [], nextCursor: null });
     await expect(data.listHearth(abhi, "garbage")).rejects.toSatisfy((e) => isDataError(e, "INVALID_CURSOR"));
+  });
+});
+
+describe("listOnThisDay (spec 0013 AC-11)", () => {
+  const today = { month: 11, day: 13, year: 2026 };
+
+  it("matches a full date on this month and day in an earlier year, newest year first", async () => {
+    const abhi = await person("abhi");
+    await pin(abhi, { title: "Two years ago", eventDate: "2024-11-13" });
+    await pin(abhi, { title: "Long ago", eventDate: "2019-11-13" });
+    await pin(abhi, { title: "This year", eventDate: "2026-11-13" });
+    await pin(abhi, { title: "Other day", eventDate: "2024-11-14" });
+    const tiles = await data.listOnThisDay(abhi, today);
+    expect(tiles.map((t) => [t.title, t.year])).toEqual([
+      ["Two years ago", "2024"],
+      ["Long ago", "2019"],
+    ]);
+  });
+
+  it("skips year only and month only dates, and Moments the viewer is not in", async () => {
+    const abhi = await person("abhi");
+    const other = await person("other");
+    await pin(abhi, { title: "Year only", eventDate: "2023" });
+    await pin(abhi, { title: "Month only", eventDate: "2023-11" });
+    await pin(other, { title: "Not mine", eventDate: "2023-11-13" });
+    expect(await data.listOnThisDay(abhi, today)).toEqual([]);
+  });
+
+  it("matches 29 February only on a leap day, and returns the first photo's thumbnail", async () => {
+    const abhi = await person("abhi");
+    const id = data.reserveMomentId();
+    const keepsakes = [photo(id), photo(id)];
+    await data.pinMoment(abhi, { id, title: "Leap", eventDate: "2020-02-29", keepsakes });
+    expect(await data.listOnThisDay(abhi, { month: 2, day: 28, year: 2026 })).toEqual([]);
+    const tiles = await data.listOnThisDay(abhi, { month: 2, day: 29, year: 2028 });
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].thumbKey).toBe(keepsakes[0].thumbKey);
+    await pin(abhi, { title: "No photo", eventDate: "2021-03-05" });
+    expect((await data.listOnThisDay(abhi, { month: 3, day: 5, year: 2026 }))[0].thumbKey).toBeNull();
+  });
+
+  it("returns at most 8 and nothing for bad input", async () => {
+    const abhi = await person("abhi");
+    for (let y = 2010; y < 2020; y++) await pin(abhi, { title: `Y${y}`, eventDate: `${y}-11-13` });
+    expect(await data.listOnThisDay(abhi, today)).toHaveLength(8);
+    expect(await data.listOnThisDay(abhi, { month: 13, day: 1, year: 2026 })).toEqual([]);
+    expect(await data.listOnThisDay(abhi, { month: 1.5, day: 1, year: 2026 })).toEqual([]);
   });
 });
 

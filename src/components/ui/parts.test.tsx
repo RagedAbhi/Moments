@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Banner } from "./banner";
 import { Button } from "./button";
-import { Field } from "./field";
+import { Field, TextArea } from "./field";
 import { PickerField } from "./picker-field";
 import { ProgressBar } from "./progress-bar";
 import { Skeleton } from "./skeleton";
@@ -98,5 +98,23 @@ describe("PickerField", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Maya" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Dev" }));
     expect(screen.getByText("2 selected")).toBeTruthy();
+  });
+});
+
+describe("soft fields (spec 0014 AC-13)", () => {
+  it("only the soft variant gets the soft classes, and the default is unchanged", () => {
+    render(
+      <>
+        <Field variant="soft" label="Soft" name="a" />
+        <Field label="Plain" name="b" />
+        <TextArea variant="soft" label="Words" name="c" error="Too long." />
+      </>,
+    );
+    expect(screen.getByLabelText("Soft").className).toContain("bg-raised");
+    expect(screen.getByLabelText("Plain").className).toContain("border-border-strong");
+    expect(screen.getByLabelText("Plain").className).not.toContain("bg-raised");
+    const words = screen.getByLabelText("Words");
+    expect(words.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Too long.")).toBeTruthy();
   });
 });

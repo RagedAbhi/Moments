@@ -16,9 +16,17 @@ export default function NewMomentPage() {
     <Suspense
       fallback={
         <PageContainer width="wide">
-          <Skeleton className="flex flex-col gap-4">
+          <span data-hide-tab-bar hidden />
+          <Skeleton className="flex flex-col gap-6">
             <SkeletonBlock className="h-9 w-1/2" />
-            <SkeletonBlock className="h-64 w-full" />
+            <div className="grid gap-6 md:grid-cols-2">
+              <SkeletonBlock className="h-64 w-full" />
+              <div className="flex flex-col gap-4">
+                <SkeletonBlock className="h-11 w-full" />
+                <SkeletonBlock className="h-32 w-full" />
+                <SkeletonBlock className="h-11 w-full" />
+              </div>
+            </div>
           </Skeleton>
         </PageContainer>
       }
@@ -39,7 +47,6 @@ async function New() {
 
   return (
     <PageContainer width="wide" className="flex flex-col gap-6">
-      <h1 className="text-display">New Moment</h1>
       <NewMoment momentId={id} token={token} me={{ id: viewer.id, displayName: viewer.displayName }} friends={friends} />
     </PageContainer>
   );

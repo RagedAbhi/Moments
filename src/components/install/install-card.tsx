@@ -2,11 +2,10 @@
 
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useInstall } from "./install-provider";
 
 /**
- * Settings card that tells this person how to install Moments on this device (spec 0008 AC-5).
+ * Settings group that tells this person how to install Moments on this device (spec 0008 AC-5).
  * Which help shows is worked out in the browser after load, so the server markup holds only the intro.
  */
 export function InstallCard() {
@@ -52,13 +51,13 @@ export function InstallCard() {
   }
 
   return (
-    <Card id="install" className="flex scroll-mt-20 flex-col gap-4">
+    <section id="install" className="flex scroll-mt-20 flex-col gap-4">
       <h2 className="text-h3 font-sans">Install Moments</h2>
       <p className="text-muted">
         Add Moments to your home screen so it opens like an app, full screen and
         one tap away.
       </p>
       {body}
-    </Card>
+    </section>
   );
 }

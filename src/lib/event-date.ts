@@ -67,3 +67,11 @@ export function formatEventDate(eventDate: string): string {
   if (!name) return year;
   return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
 }
+
+/** Spec 0014 AC-14: what a partial date will save, in words. Null for a full date or no date. */
+export function precisionNote(eventDate: string | null): string | null {
+  if (eventDate === null) return null;
+  if (/^\d{4}$/.test(eventDate)) return "Year only. No month or day is saved.";
+  if (/^\d{4}-\d{2}$/.test(eventDate)) return "Month only. No day is saved.";
+  return null;
+}

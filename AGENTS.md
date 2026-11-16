@@ -57,6 +57,11 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature p
 - Route protection is `src/proxy.ts` (Next 16 name for middleware). It is an optimistic cookie check; pages and actions must still call `verifySession`.
 - Photos stay private: signed storage URLs only, uploaded straight from the browser.
 - Formatting is Prettier: semicolons, double quotes.
+- Mail is sent from `src/lib/email.ts`: through Gmail (`nodemailer`) when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are both set, otherwise through Resend. Sign up needs a confirmed email before the first sign in (spec 0017).
+
+## Agent skills
+
+- Declined: Agent Skills and MCP servers for `nodemailer` (2026-11-16).
 
 ## Context files
 

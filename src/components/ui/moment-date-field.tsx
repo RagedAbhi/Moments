@@ -16,7 +16,7 @@ import { AlertIcon } from "./icons";
 
 const CONTROL =
   "h-11 w-full rounded-md border border-border-strong bg-card px-3 text-base text-foreground " +
-  "transition-shadow duration-(--duration-fast) ease-(--ease-soft) focus-visible:shadow-glow " +
+  "transition-shadow duration-(--duration-fast) ease-(--ease-soft) focus-visible:border-accent " +
   "disabled:cursor-not-allowed disabled:border-border disabled:bg-border disabled:text-muted " +
   "aria-[invalid=true]:border-danger";
 
@@ -69,8 +69,12 @@ export function MomentDateField({
             value={value.year}
             aria-invalid={message ? true : undefined}
             onChange={(event) => set({ year: event.target.value })}
+            aria-describedby={`${id}-year-help`}
             className={cn(CONTROL)}
           />
+          <p id={`${id}-year-help`} className="text-sm text-muted">
+            Needed. {YEAR_MIN} to {YEAR_MAX}.
+          </p>
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-month`} className="text-sm text-muted">
@@ -81,6 +85,7 @@ export function MomentDateField({
             name="month"
             value={value.month}
             onChange={(event) => set({ month: event.target.value })}
+            aria-describedby={`${id}-month-help`}
             className={cn(CONTROL)}
           >
             <option value="">Not sure</option>
@@ -90,6 +95,9 @@ export function MomentDateField({
               </option>
             ))}
           </select>
+          <p id={`${id}-month-help`} className="text-sm text-muted">
+            Leave blank if you only know the year.
+          </p>
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-day`} className="text-sm text-muted">
@@ -101,6 +109,7 @@ export function MomentDateField({
             value={value.day}
             disabled={value.month === ""}
             onChange={(event) => set({ day: event.target.value })}
+            aria-describedby={`${id}-day-help`}
             className={cn(CONTROL)}
           >
             <option value="">Not sure</option>
@@ -110,6 +119,9 @@ export function MomentDateField({
               </option>
             ))}
           </select>
+          <p id={`${id}-day-help`} className="text-sm text-muted">
+            Leave blank if you only know the month.
+          </p>
         </div>
       </div>
       {value.month === "" ? <p className="text-sm text-muted">Pick a month to choose a day.</p> : null}

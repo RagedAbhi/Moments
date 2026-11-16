@@ -1,4 +1,4 @@
-// The theme cookie and the script that applies it before first paint (spec 0004, Theme mechanics).
+﻿// The theme cookie and the script that applies it before first paint (spec 0004, Theme mechanics).
 // The cookie is read in the browser, not on the server, so pages can still be prepared ahead of time.
 // The inline script below and the `ThemeToggle` both know these names, so they live together here.
 
@@ -9,8 +9,8 @@ export type Theme = (typeof THEMES)[number];
 
 /** Colors for the browser chrome (address bar). These mirror `--background` in globals.css. */
 export const THEME_COLORS: Record<Theme, string> = {
-  dark: "#1a1410",
-  light: "#faf6f0",
+  dark: "#171220",
+  light: "#faf8fd",
 };
 
 /** A missing or invalid saved value means dark. */

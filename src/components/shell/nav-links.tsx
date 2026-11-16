@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { buttonClass } from "@/components/ui/button";
+import { BellIcon, SettingsIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { BADGED_HREFS, NAV, badgeText, navLabel, type NavBadges, type NavItem } from "./nav";
 
@@ -24,7 +27,7 @@ function Badge({ count, className }: { count: number; className?: string }) {
       aria-hidden="true"
       data-badge
       className={cn(
-        "inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-semibold leading-5 text-accent-foreground",
+        "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold leading-4 text-accent-foreground",
         className,
       )}
     >
@@ -34,12 +37,12 @@ function Badge({ count, className }: { count: number; className?: string }) {
 }
 
 /**
- * `top` is the links in the desktop top bar; `tab` is the phone tab bar. `preview` shows every destination
+ * `top` is the centre links in the desktop top bar; `action` is the New Moment button on its right; `tab` is the phone tab bar. `preview` shows every destination
  * even if its feature is not built yet (the styleguide uses it to show the full bar). `badges` is a
  * promise of counts by href; each counted item shows without a count until the promise resolves.
  */
 type NavLinksProps = {
-  variant: "top" | "tab";
+  variant: "top" | "tab" | "action";
   preview?: boolean;
   badges?: Promise<NavBadges>;
 };
@@ -102,27 +105,33 @@ function NavList({
     );
   }
 
-  // Top bar: the destinations on the left, the one primary action (New Moment) on the right.
   const primary = items.find((i) => i.primary);
-  const links = items.filter((i) => i !== primary);
+
+  // The New Moment button, in the right zone of the top bar. Icon only below 1024px, as before.
+  if (variant === "action") {
+    if (!primary) return null;
+    return (
+      <Link
+        href={primary.href}
+        aria-label={primary.label}
+        aria-current={isActive(pathname, primary.href) ? "page" : undefined}
+        className={buttonClass("primary", false, "whitespace-nowrap px-3 lg:px-4")}
+      >
+        <primary.icon className="size-5" />
+        <span className="hidden whitespace-nowrap lg:inline">{primary.label}</span>
+      </Link>
+    );
+  }
+
+  // Top bar centre: Hearth and Circle (spec 0016 AC-1).
   return (
-    <>
-      <ul className="flex items-center gap-1">
-        {links.map((item) => (
-          <li key={item.href}>{renderRow(item)}</li>
-        ))}
-      </ul>
-      {primary ? (
-        <Link
-          href={primary.href}
-          aria-current={isActive(pathname, primary.href) ? "page" : undefined}
-          className="press ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-accent-foreground transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-accent-hover"
-        >
-          <primary.icon className="size-5" />
-          {primary.label}
-        </Link>
-      ) : null}
-    </>
+    <ul className="flex h-full items-stretch gap-1">
+      {items.filter((i) => i !== primary).map((item) => (
+        <li key={item.href} className="flex">
+          {renderRow(item)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -151,18 +160,26 @@ function TopItem({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      aria-label={count > 0 ? navLabel(label, count) : undefined}
+      aria-label={navLabel(label, count)}
+      title={label}
       className={cn(
-        "press flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium",
+        "press relative flex items-center gap-3 px-2.5 text-sm font-medium lg:px-3",
         "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
-        active
-          ? "bg-border text-foreground underline decoration-accent decoration-2 underline-offset-8"
-          : "text-muted hover:bg-border hover:text-foreground",
+        active ? "text-foreground" : "text-muted hover:text-foreground",
       )}
     >
-      <Icon className={cn("size-5", active && "text-accent")} />
-      <span className="flex-1">{label}</span>
-      <Badge count={count} />
+      <span className="relative inline-flex">
+        <Icon className="size-5" />
+        <Badge count={count} className="absolute -right-2 -top-2" />
+      </span>
+      <span className="hidden lg:inline">{label}</span>
+      {active ? (
+        <span
+          aria-hidden="true"
+          data-active-line
+          className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent"
+        />
+      ) : null}
     </Link>
   );
 }
@@ -197,6 +214,90 @@ function TabItem({
         </span>
       )}
       <span className={cn(primary && "sr-only")}>{label}</span>
+    </Link>
+  );
+}
+
+/**
+ * Spec 0016 AC-2. The bell, top left. It carries the unread count in its name, and the number on a small badge.
+ * Not part of the centre list, so it stays in reach on a phone too.
+ */
+export function BellLink({ badges }: { badges?: Promise<NavBadges> }) {
+  return (
+    <Suspense fallback={<BellBody pathname={null} count={0} />}>
+      <PathAwareBell badges={badges} />
+    </Suspense>
+  );
+}
+
+function PathAwareBell({ badges }: { badges?: Promise<NavBadges> }) {
+  const pathname = usePathname();
+  return badges ? (
+    <Suspense fallback={<BellBody pathname={pathname} count={0} />}>
+      <Counted promise={badges} href="/notifications" render={(count) => <BellBody pathname={pathname} count={count} />} />
+    </Suspense>
+  ) : (
+    <BellBody pathname={pathname} count={0} />
+  );
+}
+
+function BellBody({ pathname, count }: { pathname: string | null; count: number }) {
+  const active = isActive(pathname, "/notifications");
+  return (
+    <Link
+      href="/notifications"
+      aria-current={active ? "page" : undefined}
+      aria-label={navLabel("Notifications", count)}
+      title="Notifications"
+      className={cn(
+        "press relative inline-flex size-11 items-center justify-center rounded-full",
+        "transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised",
+        active ? "text-foreground" : "text-muted hover:text-foreground",
+      )}
+    >
+      <span className="relative inline-flex">
+        <BellIcon className="size-6" />
+        <Badge count={count} className="absolute -right-2 -top-2" />
+      </span>
+    </Link>
+  );
+}
+
+/** Spec 0016 AC-2, AC-4. Your picture, top right, opens your profile. On the profile page itself it becomes the Settings gear. */
+export function ProfileLink({ user }: { user: { id: string; displayName: string } }) {
+  return (
+    <Suspense fallback={<ProfileBody user={user} active={false} />}>
+      <PathAwareProfile user={user} />
+    </Suspense>
+  );
+}
+
+function PathAwareProfile({ user }: { user: { id: string; displayName: string } }) {
+  const pathname = usePathname();
+  return <ProfileBody user={user} active={pathname === "/profile"} />;
+}
+
+function ProfileBody({ user, active }: { user: { id: string; displayName: string }; active: boolean }) {
+  if (active) {
+    return (
+      <Link
+        href="/settings"
+        aria-label="Settings"
+        title="Settings"
+        className="press inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised hover:text-foreground"
+      >
+        <SettingsIcon className="size-6" />
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href="/profile"
+      aria-label="Your profile"
+      title="Your profile"
+      className="press inline-flex size-11 items-center justify-center rounded-full transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised"
+    >
+      <Avatar id={user.id} displayName={user.displayName} size={36} labelled={false} />
     </Link>
   );
 }

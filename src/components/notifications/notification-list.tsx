@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { respondRequestAction } from "@/app/actions/circle";
 import {
   loadNotificationsAction,
   markAllReadAction,
   markReadAction,
 } from "@/app/actions/notifications";
+import { useCircleAction } from "@/components/circle/use-circle-action";
+import { Avatar } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Photo } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
 import { MESSAGES } from "@/lib/messages";
 import {
@@ -30,7 +34,7 @@ function RelativeTime({ iso }: { iso: string }) {
 }
 
 const ROW =
-  "press flex min-h-11 w-full items-start gap-3 px-1 py-3 text-left transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-border focus-visible:bg-border";
+  "press flex min-h-11 w-full items-start gap-2.5 px-3 py-3 text-left transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised focus-visible:bg-raised focus-visible:outline-offset-[-2px]";
 
 function RowBody({ item }: { item: NotificationItem }) {
   return (
@@ -38,13 +42,11 @@ function RowBody({ item }: { item: NotificationItem }) {
       <span
         aria-hidden="true"
         data-unread-dot={!item.read || undefined}
-        className={cn(
-          "mt-2 size-2.5 shrink-0 rounded-full",
-          item.read ? "bg-transparent" : "bg-accent",
-        )}
+        className={cn("mt-4 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-accent")}
       />
+      <Avatar id={item.actorId} displayName={item.actorName} size={36} labelled={false} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn(!item.read && "font-semibold")}>
+        <span className={cn("text-sm", !item.read && "font-semibold")}>
           {!item.read ? <span className="sr-only">Unread: </span> : null}
           {notificationSentence(item)}
           <span className="sr-only">, </span>
@@ -53,7 +55,62 @@ function RowBody({ item }: { item: NotificationItem }) {
           <RelativeTime iso={item.createdAt} />
         </span>
       </span>
+      {item.thumbUrl && item.momentId ? (
+        // The sentence already names the Moment, so the picture is decoration (empty alt).
+        <span className="size-12 shrink-0 overflow-hidden rounded-md border border-border">
+          <Photo src={item.thumbUrl} alt="" fit="fill" seed={item.momentId} />
+        </span>
+      ) : null}
     </>
+  );
+}
+
+type Answer = "accepted" | "declined" | "gone";
+
+/**
+ * Accept and Decline right on a friend request row. It sits next to the row's link, not inside it, so no
+ * button is nested in a link. The Circle actions do the work, and the answer replaces the buttons.
+ */
+function RequestActions({ item, onAnswered }: { item: NotificationItem; onAnswered: () => void }) {
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [, action, pending] = useCircleAction(respondRequestAction, {
+    onResult: (result) => {
+      if (result.stale) setAnswer("gone");
+      else if (result.ok) setAnswer(result.status === "accepted" ? "accepted" : "declined");
+      else return;
+      onAnswered();
+    },
+  });
+
+  return (
+    <div className="pb-3 pl-[4.875rem] pr-3">
+      {answer ? (
+        <p role="status" className="text-sm text-muted">
+          {answer === "accepted"
+            ? `You and ${item.actorName} are now friends`
+            : answer === "declined"
+              ? "Request declined"
+              : "This request was already answered"}
+        </p>
+      ) : (
+        <form action={action} className="flex gap-2">
+          <input type="hidden" name="personId" value={item.actorId} />
+          <Button type="submit" name="accept" value="true" busy={pending} aria-label={`Accept ${item.actorName}`}>
+            Accept
+          </Button>
+          <Button
+            type="submit"
+            name="accept"
+            value="false"
+            variant="quiet"
+            disabled={pending}
+            aria-label={`Decline ${item.actorName}`}
+          >
+            Decline
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -163,7 +220,7 @@ export function NotificationList({
         {announce}
       </p>
 
-      <ul className="divide-y divide-border rounded-lg border border-border bg-card px-3">
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         {items.map((item) => {
           const href = notificationHref(item);
           return (
@@ -178,6 +235,9 @@ export function NotificationList({
                   <RowBody item={item} />
                 </button>
               )}
+              {item.type === "friend_request" && item.requestPending ? (
+                <RequestActions item={item} onAnswered={() => onRead(item)} />
+              ) : null}
             </li>
           );
         })}

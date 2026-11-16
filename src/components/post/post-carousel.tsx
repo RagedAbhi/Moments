@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, ViewTransition, type KeyboardEvent } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, ExpandIcon, HeartIcon } from "@/components/ui/icons";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
 import type { FeedPhoto } from "@/lib/hearth";
 
-/** Spec 0010 AC-4: the frame has the first photo's shape, kept between 4:5 and 1.91:1. */
+/** Spec 0013 AC-3: the frame has the first photo's shape, kept between 4:5 and 16:9 (spec 0010 allowed 1.91:1). */
 export function frameRatio(first?: { width: number; height: number }): number {
   if (!first || first.width <= 0 || first.height <= 0) return 4 / 3;
-  return Math.min(1.91, Math.max(0.8, first.width / first.height));
+  return Math.min(16 / 9, Math.max(0.8, first.width / first.height));
 }
 
 const prefersReducedMotion = () =>
@@ -72,6 +72,8 @@ export function PostCarousel({
   const ratio = frameRatio(photos[0]);
 
   return (
+    // Spec 0013 AC-12: the same name on the feed frame and the Moment page frame, so the lead photo morphs.
+    <ViewTransition name={`moment-photo-${seed}`} share="morph" default="none">
     <div
       className="relative overflow-hidden bg-border sm:rounded-lg"
       style={{ aspectRatio: String(ratio) }}
@@ -165,6 +167,7 @@ export function PostCarousel({
         </button>
       ) : null}
     </div>
+    </ViewTransition>
   );
 }
 

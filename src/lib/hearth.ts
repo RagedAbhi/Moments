@@ -2,6 +2,7 @@ import "server-only";
 import { listMentionedIn } from "@/lib/data/echoes";
 import type { EchoPreview, FeedPostData, PostRelation } from "@/lib/data/feed";
 import { describePosts } from "@/lib/data/feed";
+import { listOnThisDay } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
 import { signedPhotoUrl } from "@/lib/storage";
 
@@ -23,7 +24,11 @@ export type FeedPost = {
   place?: string;
   story?: string;
   href: string;
+  /** When the Moment was shared (its creation time, ISO). The browser groups the Hearth by it (spec 0013). */
+  sharedAt: string;
   author: { id: string; displayName: string };
+  /** The other Companions, the author left out (spec 0013). */
+  companions: { id: string; displayName: string }[];
   photos: FeedPhoto[];
   likedBy: { id: string; displayName: string }[];
   viewerLiked: boolean;
@@ -57,6 +62,10 @@ export async function toFeedPosts(
       place: m.place,
       story: m.story,
       href: `/moments/${m.id}`,
+      sharedAt: m.createdAt.toISOString(),
+      companions: m.companions
+        .filter((c) => c.id !== m.authorId)
+        .map((c) => ({ id: c.id, displayName: c.displayName })),
       author: m.companions.find((c) => c.id === m.authorId) ?? {
         id: m.authorId,
         displayName: "Someone",
@@ -107,4 +116,31 @@ export async function listMentionedPosts(
     next = page.nextCursor;
   }
   return { posts: [], nextCursor: null };
+}
+
+export type OnThisDayItem = {
+  id: string;
+  title: string;
+  /** For the name of an untitled Moment (spec 0014 AC-4). */
+  eventDate: string;
+  year: string;
+  /** A signed thumbnail link, or null (no photo, or signing failed: the placeholder shows). */
+  photoUrl: string | null;
+};
+
+/** Spec 0013 AC-11: the On This Day tiles with their thumbnails signed. Nothing is stored. */
+export async function loadOnThisDay(
+  viewerId: string,
+  today: { month: number; day: number; year: number },
+): Promise<OnThisDayItem[]> {
+  const tiles = await listOnThisDay(viewerId, today);
+  return Promise.all(
+    tiles.map(async (t) => ({
+      id: t.id,
+      title: t.title,
+      eventDate: t.eventDate,
+      year: t.year,
+      photoUrl: t.thumbKey ? await sign(t.thumbKey) : null,
+    })),
+  );
 }

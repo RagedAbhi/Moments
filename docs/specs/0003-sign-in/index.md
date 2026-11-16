@@ -3,6 +3,8 @@
 **Date**: 2026-11-06
 **Status**: Accepted
 
+> **Amended by [0017](../0017-email-required-sign-up/index.md) on 2026-11-16.** Email is now required at sign up and must be confirmed before the first sign in, so these parts no longer hold: **AC-1** (sign up makes a pending account and signs nobody in until the email is confirmed), **AC-9** and its "ask a friend" help text (a password is recovered only by confirmed email), **AC-10** and **AC-11** (friend reset and its notice are removed, with `createFriendReset`, `dismissResetNotice`, the `friend_reset` token purpose, `emailTokens.issuedById` and `users.passwordReset`), **AC-13** (an invite's friendship is made when the email is confirmed), and the settled calls "After sign up", "Newcomers without friends or email", "No domain yet" and the Resend only email sender (Gmail sends for now and Resend is kept for later, chosen by env variables; see 0017). The old text below stays as history.
+
 ## Summary
 
 Anyone can create a Moments account with a username, a display name and a password, and stays signed in on their device for a long time. The session is a sealed cookie (a cookie only the server can read or change) that holds the person's id and a version number, and every request checks that version against the database, so changing a password signs out other devices straight away. If someone forgets their password they can use a verified email, or, if they never added one, ask an accepted friend for a reset link. This replaces the shared Circle Key entry from spec 0001 and builds the screens on the account data from spec 0002.

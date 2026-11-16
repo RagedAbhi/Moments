@@ -27,6 +27,7 @@ export type PhotoTile = {
   thumbKey?: string;
 };
 
+export const NOT_PHOTOS_NOTICE = "Only photos can be added.";
 export const PHOTO_LIMIT_NOTICE = `You can add up to ${LIMITS.momentKeepsakesMax} photos.`;
 
 export const UPLOAD_MESSAGES = {
@@ -276,10 +277,21 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
     };
   }, []);
 
-  const add = useCallback((files: File[]) => {
+  /** `rejected` counts dropped files that were not photos (spec 0014 AC-6). The hook owns the one notice. */
+  const add = useCallback((files: File[], opts: { rejected?: number } = {}) => {
     const room = LIMITS.momentKeepsakesMax - tilesRef.current.length;
     const take = files.slice(0, Math.max(0, room));
-    setNotice(files.length > take.length ? PHOTO_LIMIT_NOTICE : null);
+    const rejected = opts.rejected ?? 0;
+    const overLimit = files.length > take.length;
+    setNotice(
+      overLimit
+        ? rejected > 0
+          ? `${PHOTO_LIMIT_NOTICE} ${rejected === 1 ? "1 file was not a photo." : `${rejected} files were not photos.`}`
+          : PHOTO_LIMIT_NOTICE
+        : rejected > 0
+          ? NOT_PHOTOS_NOTICE
+          : null,
+    );
     if (take.length === 0) return;
     const added = take.map((file): PhotoTile => {
       const uid = crypto.randomUUID();

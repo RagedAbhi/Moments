@@ -1,20 +1,122 @@
 import "server-only";
+import type { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { EmailToken, type EmailTokenPurpose } from "@/models/email-token";
+import { Friendship } from "@/models/friendship";
 import { User } from "@/models/user";
 import { DataError } from "./errors";
 import { parseObjectId } from "./ids";
+import { notify } from "./notify";
 import { hashPassword, verifyPassword } from "./password";
 import {
   LIFETIME,
   THROTTLE,
+  friendshipPair,
   isValidEmail,
   isValidPassword,
+  isValidUsername,
   normalizeEmail,
   normalizeUsername,
 } from "./rules";
-import { assertNotThrottled, consumeRate, mailUserKey, passwordKey, recordFailure, resetIpKey } from "./throttle";
+import { assertNotThrottled, consumeRate, mailUserKey, passwordKey, recordFailure, resendIpKey, resetIpKey } from "./throttle";
 import { generateToken, hashToken, looksLikeToken } from "./tokens";
+
+/**
+ * Spec 0017 AC-3, AC-13. Is this address already CONFIRMED on another account? An address that only sits
+ * unconfirmed on a pending account does not count, so it cannot block its real owner. The same date
+ * condition as the partial unique index is used so the index serves this lookup.
+ */
+export async function isEmailConfirmedElsewhere(address: string, exceptUserId?: string): Promise<boolean> {
+  await connectDb();
+  const except = exceptUserId ? parseObjectId(exceptUserId) : null;
+  return Boolean(
+    await User.exists({
+      email: address,
+      emailVerifiedAt: { $type: "date" },
+      ...(except ? { _id: { $ne: except } } : {}),
+    }),
+  );
+}
+
+/**
+ * Spec 0017 AC-2, AC-6. Makes the verify link for a pending account's saved address and returns the raw
+ * token to mail. Replaces any earlier verify link. The link never outlives the account (`pendingUntil`).
+ * Counts against the person's mail limit, 3 per 15 minutes.
+ */
+export async function startVerification(userId: string): Promise<{ token: string; address: string }> {
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  await connectDb();
+  const user = await User.findById(id, { email: 1, pendingUntil: 1 }).lean();
+  if (!user?.email || !user.pendingUntil) throw new DataError("NOT_FOUND");
+
+  await consumeRate(mailUserKey(userId), THROTTLE.verifyMailsMax);
+  return issueVerifyToken(id, user.email, user.pendingUntil);
+}
+
+async function issueVerifyToken(
+  id: Types.ObjectId,
+  address: string,
+  pendingUntil?: Date,
+): Promise<{ token: string; address: string }> {
+  await EmailToken.deleteMany({ userId: id, purpose: "verify" });
+  const token = generateToken();
+  const life = Date.now() + LIFETIME.verifyTokenMs;
+  await EmailToken.create({
+    userId: id,
+    purpose: "verify",
+    tokenHash: hashToken(token),
+    email: address,
+    expiresAt: new Date(pendingUntil ? Math.min(life, pendingUntil.getTime()) : life),
+  });
+  return { token, address };
+}
+
+/**
+ * Spec 0017 AC-6. Public. Always the same outcome for the screen. Returns the mail to send, or null when
+ * there is nothing to send (no such person, or the account is not pending). An unknown name still uses
+ * the IP limit, so the work done and the timing do not reveal which usernames exist.
+ */
+export async function resendVerification(input: { username: string; ip: string }): Promise<{ userId: string; token: string; address: string } | null> {
+  await consumeRate(resendIpKey(input.ip), THROTTLE.resendIpMax);
+
+  const name = normalizeUsername(typeof input.username === "string" ? input.username : "");
+  await connectDb();
+  const user = isValidUsername(name) ? await User.findOne({ username: name }, { email: 1, pendingUntil: 1 }).lean() : null;
+  if (!user?.email || !user.pendingUntil) {
+    // Same cost as a real send: one more counted row, so an unknown name is not faster.
+    await consumeRate(mailUserKey(`unknown:${name.slice(0, 32)}`), THROTTLE.verifyMailsMax).catch(() => undefined);
+    return null;
+  }
+  await consumeRate(mailUserKey(user._id.toString()), THROTTLE.verifyMailsMax);
+  const made = await issueVerifyToken(user._id, user.email, user.pendingUntil);
+  return { userId: user._id.toString(), ...made };
+}
+
+/**
+ * Spec 0017 AC-7. Public, but it needs the password (the caller has already passed it through the shared
+ * sign in check and learned the account is pending). Replaces the saved address and the link, and counts
+ * against the same mail limits as a resend.
+ */
+export async function changePendingEmail(
+  userId: string,
+  input: { address: string; ip: string },
+): Promise<{ token: string; address: string }> {
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  const address = normalizeEmail(typeof input.address === "string" ? input.address : "");
+  if (!isValidEmail(address)) throw new DataError("INVALID_EMAIL");
+
+  await connectDb();
+  const user = await User.findById(id, { pendingUntil: 1 }).lean();
+  if (!user?.pendingUntil) throw new DataError("NOT_FOUND");
+  if (await isEmailConfirmedElsewhere(address, userId)) throw new DataError("EMAIL_TAKEN");
+
+  await consumeRate(resendIpKey(input.ip), THROTTLE.resendIpMax);
+  await consumeRate(mailUserKey(userId), THROTTLE.verifyMailsMax);
+  await User.updateOne({ _id: id, pendingUntil: { $exists: true } }, { $set: { email: address } });
+  return issueVerifyToken(id, address, user.pendingUntil);
+}
 
 // Passwords and email: change a password, add and verify an address, reset a forgotten password
 // (AC-14, AC-15). These functions make and redeem tokens. Sending the mail is `src/lib/email.ts`
@@ -74,38 +176,64 @@ export async function setEmail(
   await consumeRate(mailUserKey(viewerId), THROTTLE.verifyMailsMax);
 
   // The message never says whose address this is. The unique index is the final guard at redeem.
-  if (await User.exists({ email: address, _id: { $ne: id } })) throw new DataError("EMAIL_TAKEN");
+  // Only a confirmed address elsewhere blocks this (spec 0017 AC-3): an unconfirmed one cannot.
+  if (await isEmailConfirmedElsewhere(address, viewerId)) throw new DataError("EMAIL_TAKEN");
 
-  await EmailToken.deleteMany({ userId: id, purpose: "verify" });
-  const token = generateToken();
-  await EmailToken.create({
-    userId: id,
-    purpose: "verify",
-    tokenHash: hashToken(token),
-    email: address,
-    expiresAt: new Date(Date.now() + LIFETIME.verifyTokenMs),
-  });
-  return { token, address };
+  return issueVerifyToken(id, address);
 }
 
 /**
  * Public. AC-15. Redeems a verify token (one conditional delete, so it works once) and saves the
  * address with `emailVerifiedAt`, together. Throws TOKEN_EXPIRED, TOKEN_INVALID, or EMAIL_TAKEN
  * when someone else verified the same address first.
+ *
+ * Spec 0017 AC-5, AC-10. For a pending account this is the first confirmation. In this order:
+ * (1) with an inviter, make the friendship accepted (idempotent by pair key), (2) one conditional update
+ * on the token's own address that confirms the email and ends the pending state, (3) tell the inviter.
+ * A stale link cannot confirm an address that was replaced since, because the update names the address.
  */
-export async function verifyEmail(rawToken: string): Promise<{ userId: string }> {
+export async function verifyEmail(rawToken: string): Promise<{ userId: string; firstConfirmation: boolean }> {
   const row = await redeemToken(rawToken, "verify");
+  const before = await User.findById(row.userId, { pendingUntil: 1, pendingInviterId: 1 }).lean();
+  if (!before) throw new DataError("TOKEN_INVALID");
+  const firstConfirmation = Boolean(before.pendingUntil);
+  const inviterId = firstConfirmation ? before.pendingInviterId : undefined;
+
+  let friendshipId: Types.ObjectId | undefined;
+  if (inviterId) {
+    const { userIds, pairKey } = friendshipPair(inviterId.toString(), row.userId.toString());
+    const now = new Date();
+    const made = await Friendship.findOneAndUpdate(
+      { pairKey },
+      {
+        $set: { status: "accepted", respondedAt: now },
+        $setOnInsert: { userIds, pairKey, requesterId: inviterId, createdAt: now },
+      },
+      { upsert: true, returnDocument: "after", projection: { _id: 1 } },
+    ).lean();
+    friendshipId = made?._id;
+  }
+
   try {
     const result = await User.updateOne(
-      { _id: row.userId },
-      { $set: { email: row.email, emailVerifiedAt: new Date() } },
+      // First confirmation: the account must still be pending with this very address. A settings change
+      // replaces an earlier confirmed address, so it only needs the user.
+      { _id: row.userId, ...(firstConfirmation ? { email: row.email, pendingUntil: { $exists: true } } : {}) },
+      {
+        $set: { email: row.email, emailVerifiedAt: new Date() },
+        $unset: { pendingUntil: 1, pendingInviterId: 1 },
+      },
     );
     if (result.matchedCount === 0) throw new DataError("TOKEN_INVALID");
   } catch (error) {
     if ((error as { code?: number })?.code === 11000) throw new DataError("EMAIL_TAKEN");
     throw error;
   }
-  return { userId: row.userId.toString() };
+
+  if (inviterId && friendshipId) {
+    await notify([{ recipientId: inviterId, type: "friend_accepted", actorId: row.userId, friendshipId }]);
+  }
+  return { userId: row.userId.toString(), firstConfirmation };
 }
 
 export type ResetRequest = { userId: string; email: string; token: string };
@@ -122,7 +250,8 @@ export async function requestReset(input: { identifier: string; ip: string }): P
   const byEmail = raw.includes("@");
   const value = byEmail ? normalizeEmail(raw) : normalizeUsername(raw);
   if (byEmail ? !isValidEmail(value) : value.length === 0) return null;
-  const lookup = byEmail ? { email: value } : { username: value };
+  // Spec 0017 AC-11: an email matches confirmed addresses only, so an unconfirmed copy is never picked.
+  const lookup = byEmail ? { email: value, emailVerifiedAt: { $type: "date" as const } } : { username: value };
 
   await connectDb();
   const user = await User.findOne(lookup, { email: 1, emailVerifiedAt: 1 }).lean();
@@ -151,13 +280,7 @@ export async function resetPassword(input: { token: string; newPassword: string 
   const passwordHash = await hashPassword(input.newPassword);
 
   const row = await redeemToken(input.token, RESET_PURPOSES);
-  // A friend link leaves a notice for the owner (0003 AC-11); an email link does not, and clears an old one.
-  const set: Record<string, unknown> = { passwordHash };
-  const update =
-    row.purpose === "friend_reset" && row.issuedById
-      ? { $set: { ...set, passwordReset: { byId: row.issuedById, at: new Date() } }, $inc: { sessionVersion: 1 } }
-      : { $set: set, $unset: { passwordReset: 1 }, $inc: { sessionVersion: 1 } };
-  const result = await User.updateOne({ _id: row.userId }, update);
+  const result = await User.updateOne({ _id: row.userId }, { $set: { passwordHash }, $inc: { sessionVersion: 1 } });
   if (result.matchedCount === 0) throw new DataError("TOKEN_INVALID");
   return { userId: row.userId.toString() };
 }
@@ -185,7 +308,7 @@ async function requireCurrentPassword(userId: string, passwordHash: string, give
 }
 
 /** Single use: one conditional delete, so two requests at once cannot both win. */
-const RESET_PURPOSES: EmailTokenPurpose[] = ["reset", "friend_reset"];
+const RESET_PURPOSES: EmailTokenPurpose[] = ["reset"];
 
 async function redeemToken(rawToken: string, purposes: EmailTokenPurpose | EmailTokenPurpose[]) {
   const purpose = { $in: Array.isArray(purposes) ? purposes : [purposes] };

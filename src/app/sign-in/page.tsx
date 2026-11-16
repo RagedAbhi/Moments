@@ -27,9 +27,11 @@ async function SignInContent({
   const next = safeNextPath(first(params.next));
   const notice = first(params.reset)
     ? MESSAGES.passwordChanged
-    : first(params.expired)
-      ? MESSAGES.sessionExpired
-      : null;
+    : first(params.verified)
+      ? MESSAGES.emailConfirmed
+      : first(params.expired)
+        ? MESSAGES.sessionExpired
+        : null;
 
   return (
     <AuthShell

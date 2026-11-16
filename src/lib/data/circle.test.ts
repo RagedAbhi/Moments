@@ -95,8 +95,8 @@ describe("friendships (AC-5)", () => {
     await expect(friends.respondFriend(a, b, true)).rejects.toSatisfy(code("NO_SUCH_REQUEST"));
 
     await friends.respondFriend(b, a, true);
-    expect(await friends.listFriends(a)).toEqual([{ id: b, displayName: "BB", username: "bb_", canHelp: true }]);
-    expect(await friends.listFriends(b)).toEqual([{ id: a, displayName: "AA", username: "aa_", canHelp: true }]);
+    expect(await friends.listFriends(a)).toEqual([{ id: b, displayName: "BB", username: "bb_" }]);
+    expect(await friends.listFriends(b)).toEqual([{ id: a, displayName: "AA", username: "aa_" }]);
     await expect(friends.requestFriend(a, b)).rejects.toSatisfy(code("ALREADY_FRIENDS"));
   });
 

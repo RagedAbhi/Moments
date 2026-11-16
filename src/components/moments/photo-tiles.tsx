@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { Button } from "@/components/ui/button";
-import { AlertIcon, CheckCircleIcon, SpinnerIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckCircleIcon, ImageIcon, SpinnerIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { LIMITS } from "@/lib/data/rules";
 import type { PhotoTile } from "./use-photo-uploads";
@@ -50,23 +50,26 @@ function SortableThumb({
   number,
   selected,
   canMove,
+  disabled,
   onSelect,
 }: {
   tile: PhotoTile;
   number: number;
   selected: boolean;
   canMove: boolean;
+  disabled: boolean;
   onSelect: (uid: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tile.uid, disabled: !canMove });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tile.uid, disabled: !canMove || disabled });
   return (
     <li
       ref={setNodeRef}
       style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
-      className={cn("relative w-20 shrink-0 motion-reduce:transition-none!", isDragging && "z-10 opacity-90 shadow-lg")}
+      className={cn("relative w-20 shrink-0 motion-reduce:transition-none!", isDragging && "z-10 opacity-90 shadow-elevation-2")}
     >
       <button
         type="button"
+        disabled={disabled}
         {...attributes}
         {...listeners}
         onClick={() => onSelect(tile.uid)}
@@ -97,7 +100,9 @@ export function PhotoTiles({
   onRetry,
   onRemove,
   onReorder,
+  disabled = false,
 }: {
+  disabled?: boolean;
   tiles: PhotoTile[];
   selectedUid: string | null;
   notice: string | null;
@@ -148,7 +153,7 @@ export function PhotoTiles({
           <div className="flex min-h-48 items-center justify-center overflow-hidden rounded-lg bg-border">
             {selected.previewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local blob preview
-              <img src={selected.previewUrl} alt={`Preview of ${label}`} className="max-h-[60vh] w-full object-contain" />
+              <img src={selected.previewUrl} alt={`Preview of ${label}`} draggable={false} className="max-h-[60vh] w-full object-contain" />
             ) : (
               <p className="flex items-center gap-2 py-16 text-muted">
                 <SpinnerIcon className="size-5" />
@@ -199,9 +204,22 @@ export function PhotoTiles({
                   number={i + 1}
                   selected={tile.uid === selected?.uid}
                   canMove={tiles.length > 1}
+                  disabled={disabled}
                   onSelect={onSelect}
                 />
               ))}
+              <li className="w-20 shrink-0">
+                <button
+                  type="button"
+                  onClick={onAddMore}
+                  disabled={full || disabled}
+                  aria-label="Add photos"
+                  className="flex aspect-square min-h-11 w-full flex-col items-center justify-center gap-1 rounded-md bg-raised text-sm text-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ImageIcon className="size-5" />
+                  Add
+                </button>
+              </li>
             </ul>
           </SortableContext>
         </DndContext>
@@ -211,18 +229,15 @@ export function PhotoTiles({
         {selected ? (
           <>
             {selected.status === "failed" ? (
-              <Button variant="quiet" onClick={() => onRetry(selected.uid)}>
+              <Button variant="quiet" disabled={disabled} onClick={() => onRetry(selected.uid)}>
                 Retry
               </Button>
             ) : null}
-            <Button variant="ghost" onClick={() => onRemove(selected.uid)} aria-label={`Remove ${label}`}>
+            <Button variant="ghost" disabled={disabled} onClick={() => onRemove(selected.uid)} aria-label={`Remove ${label}`}>
               Remove
             </Button>
           </>
         ) : null}
-        <Button variant="quiet" onClick={onAddMore} disabled={full}>
-          Add more
-        </Button>
         <span className="text-sm text-muted">
           {tiles.length} of {LIMITS.momentKeepsakesMax}
         </span>

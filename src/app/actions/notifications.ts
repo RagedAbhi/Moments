@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { isDataError } from "@/lib/data/errors";
-import { listNotifications, markAllRead, markRead } from "@/lib/data/notifications";
+import { markAllRead, markRead } from "@/lib/data/notifications";
+import { loadInbox } from "@/lib/inbox";
 import { MESSAGES } from "@/lib/messages";
-import { toNotificationItem, type NotificationItem } from "@/lib/notification-text";
+import type { NotificationItem } from "@/lib/notification-text";
 import { getCurrentUser } from "@/lib/session";
 
 // The inbox (spec 0011). The viewer always comes from the session. A signed out person gets data back,
@@ -28,8 +29,8 @@ export async function loadNotificationsAction(cursor: string): Promise<Notificat
     return { status: "error", message: MESSAGES.notificationsFailed };
   }
   try {
-    const page = await listNotifications(viewer.id, cursor);
-    return { status: "ok", notifications: page.notifications.map(toNotificationItem), nextCursor: page.nextCursor };
+    const page = await loadInbox(viewer.id, cursor);
+    return { status: "ok", notifications: page.items, nextCursor: page.nextCursor };
   } catch (error) {
     if (isDataError(error, "INVALID_CURSOR")) return { status: "error", message: MESSAGES.notificationsFailed };
     // Type only, never ids or content.

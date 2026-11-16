@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import {
   notificationHref,
   notificationSentence,
@@ -16,7 +17,16 @@ vi.mock("@/app/actions/notifications", () => ({
   markAllReadAction: () => markAll(),
   loadNotificationsAction: (cursor: string) => loadMore(cursor),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+// happy-dom never loads images, so the real Photo would swap to its placeholder at once.
+vi.mock("@/components/ui/photo", () => ({
+  Photo: ({ src, alt }: { src: string; alt: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element -- a test stand in
+    <img src={src} alt={alt} />
+  ),
+}));
+const respond = vi.fn();
+vi.mock("@/app/actions/circle", () => ({ respondRequestAction: (...args: unknown[]) => respond(...args) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 
 // Spec 0011 AC-3 to AC-7, AC-11, AC-12
 
@@ -27,6 +37,7 @@ function item(extra: Partial<NotificationItem> = {}): NotificationItem {
   return {
     id: "n1",
     type: "liked_moment",
+    actorId: "u1",
     actorName: "Sam",
     momentId: "m1",
     momentTitle: "Beach day",
@@ -50,6 +61,12 @@ describe("sentences and targets (AC-4, AC-5)", () => {
       expect(notificationSentence(item({ type }))).toBe(sentence);
       expect(notificationHref(item({ type }))).toBe(href);
     }
+  });
+
+  it("names an untitled Moment by its date, and a hidden one as a Moment (spec 0014 AC-4)", () => {
+    expect(notificationSentence(item({ momentTitle: "", momentDate: "1998-06-15" }))).toBe("Sam liked the Moment from 15 June 1998");
+    expect(notificationSentence(item({ momentTitle: "", momentDate: "1998" }))).toBe("Sam liked the Moment from 1998");
+    expect(notificationSentence(item({ momentTitle: undefined, momentDate: "1998" }))).toBe("Sam liked a Moment");
   });
 
   it("says a Moment with no link when the title is not readable", () => {
@@ -80,15 +97,81 @@ describe("NotificationList", () => {
     markRead.mockClear();
     markAll.mockClear();
     loadMore.mockReset();
+    respond.mockReset();
   });
   afterEach(cleanup);
 
-  async function show(items: NotificationItem[], opts: { cursor?: string | null; unread?: number } = {}) {
+  // `toasts` is for rows with Accept and Decline, which toast their result. The toast region has its own
+  // alert and status, so the other tests leave it out to keep those roles unique.
+  async function show(items: NotificationItem[], opts: { cursor?: string | null; unread?: number; toasts?: boolean } = {}) {
     const { NotificationList } = await import("./notification-list");
-    return render(
-      <NotificationList initialItems={items} initialCursor={opts.cursor ?? null} initialUnread={opts.unread ?? items.filter((i) => !i.read).length} />,
+    const list = (
+      <NotificationList initialItems={items} initialCursor={opts.cursor ?? null} initialUnread={opts.unread ?? items.filter((i) => !i.read).length} />
     );
+    return render(opts.toasts ? <ToastProvider>{list}</ToastProvider> : list);
   }
+
+  it("shows the Moment preview as a decorative picture that does not change the row's name", async () => {
+    const { container } = await show([item({ thumbUrl: "https://files.test/t.jpg" })]);
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://files.test/t.jpg");
+    expect(img?.getAttribute("alt")).toBe("");
+    expect(screen.getByRole("link", { name: /^Unread: Sam liked Beach day\s*,\s*2 h ago$/ })).toBeTruthy();
+  });
+
+  it("shows no picture when the Moment has no preview", async () => {
+    const { container } = await show([item()]);
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  describe("friend requests on the row", () => {
+    const request = (extra: Partial<NotificationItem> = {}) =>
+      item({ type: "friend_request", momentId: undefined, momentTitle: undefined, requestPending: true, ...extra });
+
+    it("offers Accept and Decline beside the link, not inside it", async () => {
+      await show([request()], { toasts: true });
+      const accept = screen.getByRole("button", { name: "Accept Sam" });
+      expect(screen.getByRole("button", { name: "Decline Sam" })).toBeTruthy();
+      expect(accept.closest("a")).toBeNull();
+      expect(screen.getByRole("link", { name: /Sam sent you a friend request/ }).getAttribute("href")).toBe("/circle#requests");
+    });
+
+    it("sends the person id, then replaces the buttons with the answer and marks the row read", async () => {
+      respond.mockResolvedValue({ ok: true, status: "accepted", message: "Request accepted." });
+      await show([request()], { toasts: true });
+      await act(async () => {
+        fireEvent.submit(screen.getByRole("button", { name: "Accept Sam" }).closest("form")!);
+      });
+      const sent = respond.mock.calls[0][1] as FormData;
+      expect(sent.get("personId")).toBe("u1");
+      expect(await screen.findByText("You and Sam are now friends")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Accept Sam" })).toBeNull();
+      expect(markRead).toHaveBeenCalledWith("n1");
+    });
+
+    it("says Request declined after Decline", async () => {
+      respond.mockResolvedValue({ ok: true, status: "none", message: "Request declined." });
+      await show([request()], { toasts: true });
+      await act(async () => {
+        fireEvent.submit(screen.getByRole("button", { name: "Decline Sam" }).closest("form")!);
+      });
+      expect(await screen.findByText("Request declined")).toBeTruthy();
+    });
+
+    it("says a request was already answered when the answer comes back stale", async () => {
+      respond.mockResolvedValue({ message: "That has already changed. Refreshing.", stale: true });
+      await show([request()], { toasts: true });
+      await act(async () => {
+        fireEvent.submit(screen.getByRole("button", { name: "Accept Sam" }).closest("form")!);
+      });
+      expect(await screen.findByText("This request was already answered")).toBeTruthy();
+    });
+
+    it("offers no buttons once the request is no longer waiting", async () => {
+      await show([request({ requestPending: false })], { toasts: true });
+      expect(screen.queryByRole("button", { name: /Accept|Decline/ })).toBeNull();
+    });
+  });
 
   it("shows the empty state", async () => {
     await show([]);
@@ -131,7 +214,7 @@ describe("NotificationList", () => {
     expect(markAll).toHaveBeenCalledTimes(1);
     expect(screen.getByText("All caught up")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("All notifications marked read");
+    expect(screen.getAllByRole("status").some((el) => el.textContent === "All notifications marked read")).toBe(true);
   });
 
   it("loads more rows, drops repeats, and keeps its rows on an error with Try again", async () => {

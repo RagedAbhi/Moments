@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubImageComplete } from "@/test/image-stub";
+import type { EchoThreadResult } from "@/app/actions/echoes";
 import type { HearthMoreResult } from "@/app/actions/hearth";
 import type { SetLikeResult } from "@/app/actions/likes";
 import { ToastProvider } from "@/components/ui/toast";
@@ -10,7 +11,7 @@ import { FeedList } from "./feed-list";
 import { frameRatio } from "./post-carousel";
 import { Post } from "./post";
 
-// Spec 0010 AC-2 to AC-4, AC-6 to AC-9, AC-11, AC-17, AC-18.
+// Spec 0010 AC-2 to AC-4, AC-6 to AC-9, AC-11, AC-17, AC-18, and spec 0013 AC-2 to AC-10.
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -19,10 +20,13 @@ const like = vi.fn<(momentId: string, liked: boolean) => Promise<SetLikeResult>>
 vi.mock("@/app/actions/likes", () => ({
   setLikeAction: (m: string, l: boolean) => like(m, l),
 }));
+const thread = vi.fn<(momentId: string) => Promise<EchoThreadResult>>();
 vi.mock("@/app/actions/echoes", () => ({
   addEchoAction: vi.fn(),
   prepareEchoAction: vi.fn(async () => ({ status: "ok", echoId: "e1", people: [] })),
+  loadEchoThreadAction: (m: string) => thread(m),
 }));
+vi.mock("@/app/actions/moments", () => ({ deleteMomentAction: vi.fn() }));
 vi.mock("@/app/actions/hearth", () => ({ loadMoreHearthAction: vi.fn() }));
 
 beforeAll(() => {
@@ -41,6 +45,8 @@ beforeAll(() => {
 let restoreImages: () => void;
 beforeEach(() => {
   like.mockReset();
+  thread.mockReset();
+  thread.mockResolvedValue({ status: "ok", echoes: [] });
   // happy-dom never loads images, so they would all read as already failed.
   restoreImages = stubImageComplete(false);
 });
@@ -62,7 +68,9 @@ function make(over: Partial<FeedPost> = {}): FeedPost {
     place: "Goa",
     story: "A long warm day",
     href: "/moments/m1",
+    sharedAt: "2026-11-13T10:00:00.000Z",
     author: ana,
+    companions: [],
     photos: [photo(1), photo(2), photo(3)],
     likedBy: [],
     viewerLiked: false,
@@ -135,9 +143,14 @@ describe("the post (AC-3, AC-9, AC-11)", () => {
     expect(like).toHaveBeenCalledWith("m1", false);
   });
 
-  it("links the Echo button to the thread for someone who cannot add, and shows the full line", () => {
-    show(make({ echoFull: true, echoCount: 100 }));
+  it("shows the full line when the Moment cannot take more Echoes, and no Add an Echo row", () => {
+    show(make({ echoFull: true, echoCount: 100 }), { onOpenEchoes: vi.fn() });
     expect(screen.getByText("This Moment has 100 Echoes, the most it can hold.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add an Echo" })).toBeNull();
+  });
+
+  it("links the Echo icon to the thread on the Moment page", () => {
+    show(make(), { variant: "page" });
     expect(screen.getByRole("link", { name: "Echo" }).getAttribute("href")).toBe("/moments/m1#echoes");
   });
 });
@@ -263,10 +276,10 @@ describe("Liked by (AC-8)", () => {
 });
 
 describe("the carousel (AC-4)", () => {
-  it("keeps the frame shape of the first photo between 4:5 and 1.91:1", () => {
+  it("keeps the frame shape of the first photo between 4:5 and 16:9 (spec 0013 AC-3)", () => {
     expect(frameRatio({ width: 100, height: 100 })).toBe(1);
     expect(frameRatio({ width: 100, height: 400 })).toBe(0.8);
-    expect(frameRatio({ width: 1000, height: 100 })).toBe(1.91);
+    expect(frameRatio({ width: 1000, height: 100 })).toBe(16 / 9);
     expect(frameRatio(undefined)).toBeCloseTo(4 / 3);
   });
 

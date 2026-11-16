@@ -20,8 +20,11 @@ const userSchema = new Schema(
     colour: { type: String },
     emoji: { type: String },
     avatar: { type: new Schema({ key: String, thumbKey: String }, { _id: false }) },
-    // Set by a friend reset, cleared when dismissed (spec 0003 AC-11).
-    passwordReset: { type: new Schema({ byId: Schema.Types.ObjectId, at: Date }, { _id: false }) },
+    // Spec 0017: set at sign up (now plus 7 days), removed when the email is confirmed. Present means the
+    // account is pending: it cannot sign in, owns nothing, and the database deletes it when the date passes.
+    pendingUntil: { type: Date },
+    // Spec 0017 AC-10: who invited this person. The friendship is made when the email is confirmed.
+    pendingInviterId: { type: Schema.Types.ObjectId },
     createdAt: { type: Date, default: () => new Date() },
     lastSeenAt: { type: Date },
   },
@@ -30,8 +33,11 @@ const userSchema = new Schema(
 
 // AC-1: unique, already lowercased by the schema and the normalizer.
 userSchema.index({ username: 1 }, { unique: true });
-// Unique only where an email is stored, so people without one do not collide.
-userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: "string" } } });
+// Spec 0017 AC-13: unique among CONFIRMED addresses only, so a typed but unconfirmed address cannot block
+// its real owner. Every email lookup includes the same `emailVerifiedAt` date condition so this index is used.
+userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { emailVerifiedAt: { $type: "date" } } });
+// Spec 0017 AC-9: a pending account deletes itself when `pendingUntil` passes. Rows without the field are never swept.
+userSchema.index({ pendingUntil: 1 }, { expireAfterSeconds: 0 });
 
 export type UserDoc = InferSchemaType<typeof userSchema>;
 export const User: Model<UserDoc> = (models.User as Model<UserDoc>) ?? model<UserDoc>("User", userSchema);

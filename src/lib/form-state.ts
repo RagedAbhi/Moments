@@ -14,8 +14,12 @@ export type FormState = {
   values?: Record<string, string>;
   /** A used, expired or invalid link. */
   linkReason?: LinkReason;
-  /** A reset link made for a friend, shown once. */
+  /** A one time link shown once (an invite link). */
   link?: string;
+  /** Spec 0017: the account exists but its email is not confirmed. Drives the pending panel. */
+  pending?: { username: string; maskedEmail: string };
+  /** Spec 0017: the address a confirmation link was just sent to, for the "Check your email" panel. */
+  sentTo?: string;
   /** When a link made for the Circle stops working, as an ISO date. */
   expiresAt?: string;
   /** A person found by username (Circle), and where you stand with them. */

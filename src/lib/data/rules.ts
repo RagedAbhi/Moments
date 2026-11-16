@@ -31,6 +31,9 @@ export const LIMITS = {
   keepsakeSideMax: 10_000,
 } as const;
 
+/** Circle search: at least this many characters, at most this many results (spec 0016 AC-8). */
+export const SEARCH = { minChars: 2, maxResults: 8 } as const;
+
 export const THROTTLE = {
   maxFailures: 5,
   windowMs: 15 * 60 * 1000,
@@ -38,13 +41,15 @@ export const THROTTLE = {
   verifyMailsMax: 3,
   /** Reset requests per IP address per window (spec 0003). */
   resetRequestsMax: 5,
-  /** Friend reset links one person can make per window (spec 0003 AC-10). */
-  friendResetsMax: 5,
+  /** New verification links requested per IP address per window (spec 0017 AC-6, AC-7). */
+  resendIpMax: 5,
   /** Sign ups per IP address per hour (spec 0003 AC-2). */
   signupsMax: 5,
   signupWindowMs: 60 * 60 * 1000,
   /** Username lookups per person per window (spec 0005 AC-2). */
   lookupsMax: 30,
+  /** Circle searches per person per window, counted on every request (spec 0016 AC-9). */
+  searchesMax: 150,
   /** New friend requests per person per window (spec 0005 AC-3). */
   friendRequestsMax: 10,
   /** Upload links per person per window (spec 0006 AC-10). */
@@ -62,7 +67,8 @@ export const INVITE_OPEN_MAX = 5;
 export const LIFETIME = {
   verifyTokenMs: 24 * 60 * 60 * 1000,
   resetTokenMs: 60 * 60 * 1000,
-  friendResetTokenMs: 60 * 60 * 1000,
+  /** An account whose email is never confirmed is deleted this long after sign up (spec 0017 AC-9). */
+  pendingAccountMs: 7 * 24 * 60 * 60 * 1000,
   inviteMs: 7 * 24 * 60 * 60 * 1000,
   /** An expired invite row stays this long so the page can still say "expired" (0002 AC-11). */
   inviteGraceSeconds: 30 * 24 * 60 * 60,
@@ -83,7 +89,17 @@ export function isValidEmail(normalized: string): boolean {
   return normalized.length <= EMAIL_MAX && EMAIL_PATTERN.test(normalized);
 }
 
-const USERNAME_PATTERN = /^[a-z0-9_]+$/;
+/**
+ * Spec 0017: the address with the middle hidden, for a screen shown only after the right password.
+ * Keeps the first character of the name and the whole domain: `abhi@gmail.com` becomes `a***@gmail.com`.
+ */
+export function maskEmail(address: string): string {
+  const at = address.lastIndexOf("@");
+  if (at < 1) return "***";
+  return `${address[0]}***${address.slice(at)}`;
+}
+
+export const USERNAME_PATTERN = /^[a-z0-9_]+$/;
 
 /** Lowercase and trim. Does not check the format. */
 export function normalizeUsername(input: string): string {

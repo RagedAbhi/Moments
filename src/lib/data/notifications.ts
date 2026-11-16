@@ -2,6 +2,8 @@ import "server-only";
 import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { Echo } from "@/models/echo";
+import { Friendship } from "@/models/friendship";
+import { Keepsake } from "@/models/keepsake";
 import { Moment } from "@/models/moment";
 import { Notification, type NotificationType } from "@/models/notification";
 import { User } from "@/models/user";
@@ -21,8 +23,14 @@ export type NotificationView = {
   /** Set only when the viewer can still read that Moment (AC-12). */
   momentId?: string;
   momentTitle?: string;
+  /** The Moment's event date, to name an untitled Moment (spec 0014 AC-4). */
+  momentDate?: string;
+  /** The Moment's first photo thumbnail key, set only when the viewer can read the Moment (spec 0016 preview). */
+  thumbKey?: string;
   echoId?: string;
   friendshipId?: string;
+  /** Friend request rows only: true while that request still waits on the viewer to answer. */
+  requestPending?: boolean;
   read: boolean;
   createdAt: Date;
 };
@@ -51,25 +59,39 @@ export async function listNotifications(viewerId: string, cursor?: string | null
   const last = page[page.length - 1];
 
   const momentIds = [...new Map(page.flatMap((r) => (r.momentId ? [[r.momentId.toString(), r.momentId] as const] : []))).values()];
-  const [actors, titles] = await Promise.all([
+  const requestIds = page.flatMap((r) => (r.type === "friend_request" && r.friendshipId ? [r.friendshipId] : []));
+  const [actors, titles, waiting] = await Promise.all([
     User.find({ _id: { $in: [...new Set(page.map((r) => r.actorId.toString()))].map((id) => new Types.ObjectId(id)) } }, { displayName: 1 }).lean(),
     readableTitles(viewer, momentIds),
+    requestIds.length === 0
+      ? []
+      : Friendship.find(
+          { _id: { $in: requestIds }, status: "pending", userIds: viewer, requesterId: { $ne: viewer } },
+          { _id: 1 },
+        ).lean(),
   ]);
   const names = new Map(actors.map((a) => [a._id.toString(), a.displayName]));
+  const waitingIds = new Set(waiting.map((f) => f._id.toString()));
+  const thumbs = await firstThumbs([...titles.keys()].map((id) => new Types.ObjectId(id)));
 
   return {
     notifications: page.map((r) => {
       const momentId = r.momentId?.toString();
-      const title = momentId ? titles.get(momentId) : undefined;
+      const found = momentId ? titles.get(momentId) : undefined;
+      const title = found?.title;
       return {
         id: r._id.toString(),
         type: r.type,
         actor: { id: r.actorId.toString(), displayName: names.get(r.actorId.toString()) ?? "Someone" },
         // A Moment the viewer can no longer read is not named, and not linked.
-        momentId: title === undefined ? undefined : momentId,
+        momentId: found === undefined ? undefined : momentId,
         momentTitle: title,
+        momentDate: found?.eventDate,
+        thumbKey: found && momentId ? thumbs.get(momentId) : undefined,
         echoId: r.echoId?.toString(),
         friendshipId: r.friendshipId?.toString(),
+        requestPending:
+          r.type === "friend_request" ? (r.friendshipId ? waitingIds.has(r.friendshipId.toString()) : false) : undefined,
         read: r.readAt != null,
         createdAt: r.createdAt,
       };
@@ -110,22 +132,33 @@ export async function markAllRead(viewerId: string): Promise<number> {
   return result.modifiedCount;
 }
 
+/** The thumbnail key of each Moment's first own photo (an Echo's photos do not count). Moments without photos are left out. */
+async function firstThumbs(momentIds: Types.ObjectId[]): Promise<Map<string, string>> {
+  const thumbs = new Map<string, string>();
+  if (momentIds.length === 0) return thumbs;
+  const rows = await Keepsake.find({ momentId: { $in: momentIds }, echoId: null }, { momentId: 1, thumbKey: 1 })
+    .sort({ _id: 1 })
+    .lean();
+  for (const k of rows) if (!thumbs.has(k.momentId.toString())) thumbs.set(k.momentId.toString(), k.thumbKey);
+  return thumbs;
+}
+
 /**
  * The titles of those Moments the viewer can read right now: a Companion, or mentioned in one
  * of its Echoes (the same rule as `findReadableMoment`, run for many Moments in few queries).
  */
-async function readableTitles(viewer: Types.ObjectId, momentIds: Types.ObjectId[]): Promise<Map<string, string>> {
+async function readableTitles(viewer: Types.ObjectId, momentIds: Types.ObjectId[]): Promise<Map<string, { title: string; eventDate: string }>> {
   if (momentIds.length === 0) return new Map();
 
-  const asCompanion = await Moment.find({ _id: { $in: momentIds }, companionIds: viewer }, { title: 1 }).lean();
-  const titles = new Map(asCompanion.map((m) => [m._id.toString(), m.title]));
+  const asCompanion = await Moment.find({ _id: { $in: momentIds }, companionIds: viewer }, { title: 1, eventDate: 1 }).lean();
+  const titles = new Map(asCompanion.map((m) => [m._id.toString(), { title: m.title, eventDate: m.eventDate }]));
 
   const rest = momentIds.filter((id) => !titles.has(id.toString()));
   if (rest.length > 0) {
     const mentions = await Echo.find({ momentId: { $in: rest }, mentionIds: viewer }, { momentId: 1 }).lean();
     const mentionedIds = [...new Map(mentions.map((e) => [e.momentId.toString(), e.momentId])).values()];
-    const moments = await Moment.find({ _id: { $in: mentionedIds } }, { title: 1 }).lean();
-    for (const m of moments) titles.set(m._id.toString(), m.title);
+    const moments = await Moment.find({ _id: { $in: mentionedIds } }, { title: 1, eventDate: 1 }).lean();
+    for (const m of moments) titles.set(m._id.toString(), { title: m.title, eventDate: m.eventDate });
   }
   return titles;
 }

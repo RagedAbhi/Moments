@@ -15,6 +15,7 @@ import { getMoment } from "@/lib/data/moments";
 import { repairPendingTags } from "@/lib/data/tags";
 import { toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
+import { momentLabel } from "@/lib/moment-label";
 import { verifySession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Moment" };
@@ -103,7 +104,7 @@ async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
 
         {moment.authorId === viewer.id ? (
           <div className="flex">
-            <DeleteMoment id={moment.id} title={moment.title} />
+            <DeleteMoment id={moment.id} title={momentLabel(moment.title, moment.eventDate)} />
           </div>
         ) : null}
       </MomentPost>

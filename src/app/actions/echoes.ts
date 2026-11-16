@@ -276,3 +276,45 @@ export async function loadMoreMentionedAction(
     throw error;
   }
 }
+
+export type EchoThreadItem = {
+  id: string;
+  author: { id: string; displayName: string };
+  text: string;
+  createdAt: string;
+  photoCount: number;
+};
+
+export type EchoThreadResult =
+  | { status: "ok"; echoes: EchoThreadItem[] }
+  | { status: "error"; message: string }
+  | { status: "gone" }
+  | { status: "signed_out" };
+
+/**
+ * Spec 0013 AC-9. The thread for the Echo panel, oldest first. It reads through `getMoment`, so the same access
+ * rule as the Moment page applies: a stranger, or a former friend who was never a Companion, gets `gone`.
+ * The words of an Echo are returned to the person allowed to read them and are never logged.
+ */
+export async function loadEchoThreadAction(momentId: string): Promise<EchoThreadResult> {
+  const viewer = await getCurrentUser();
+  if (!viewer) return { status: "signed_out" };
+  if (typeof momentId !== "string" || momentId.length === 0 || momentId.length > 40)
+    return { status: "error", message: MESSAGES.generic };
+  try {
+    const moment = await getMoment(viewer.id, momentId);
+    const echoes = [...moment.echoes]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((e) => ({
+        id: e.id,
+        author: { id: e.author.id, displayName: e.author.displayName },
+        text: e.text,
+        createdAt: e.createdAt.toISOString(),
+        photoCount: e.keepsakes.length,
+      }));
+    return { status: "ok", echoes };
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) return { status: "gone" };
+    throw error;
+  }
+}

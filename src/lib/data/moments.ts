@@ -90,7 +90,7 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
   if (!momentId) throw new DataError("INVALID_MOMENT", "Moment id is not valid.");
 
   const title = typeof input.title === "string" ? input.title.trim() : "";
-  if (title.length < 1 || title.length > LIMITS.titleMax) throw new DataError("INVALID_MOMENT", "Title is required.");
+  if (title.length > LIMITS.titleMax) throw new DataError("INVALID_MOMENT", "Title is too long.");
 
   const story = optionalText(input.story, LIMITS.storyMax, "story", "INVALID_MOMENT");
   const place = optionalText(input.place, LIMITS.placeMax, "place", "INVALID_MOMENT");
@@ -101,6 +101,9 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
   const keepsakes = validateKeepsakes(input.keepsakes ?? [], LIMITS.momentKeepsakesMax, (key) =>
     isMomentKeepsakeKey(key, momentId.toString()),
   );
+
+  // Spec 0014 AC-2: a Moment needs a photo, a title or a caption. A date or tagged people alone do not count.
+  if (title === "" && !story && keepsakes.length === 0) throw new DataError("MOMENT_EMPTY", "A Moment needs a photo, a title or a caption.");
 
   await connectDb();
   const { companionIds, pendingCompanionIds } = await resolveTags(authorId, input.companionIds);
@@ -210,7 +213,64 @@ export async function listHearth(
   };
 }
 
-export type LifelineYear = { year: string; moments: MomentView[] };
+export type OnThisDayTile = {
+  id: string;
+  title: string;
+  eventDate: string;
+  /** Four digits, from the event date. */
+  year: string;
+  /** The first Keepsake's thumbnail key, to be signed by the caller. Null when the Moment has no photo. */
+  thumbKey: string | null;
+};
+
+/**
+ * Spec 0013 AC-11: Moments the viewer is a Companion in whose event date is a full date on this month and day
+ * in an earlier year, latest year first, at most 8. Year only and month only dates never match. The month, day
+ * and year are the viewer's own today, sent from the browser. The dates are exact strings built from the checked
+ * integers, so nothing the caller sent reaches the query as a pattern.
+ */
+export async function listOnThisDay(
+  viewerId: string,
+  today: { month: number; day: number; year: number },
+): Promise<OnThisDayTile[]> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) throw new DataError("NOT_FOUND");
+  const { month, day, year } = today;
+  if (![month, day, year].every(Number.isInteger) || month < 1 || month > 12 || day < 1 || day > 31 || year < 1901 || year > 2200) {
+    return [];
+  }
+  const mm = String(month).padStart(2, "0");
+  const dd = String(day).padStart(2, "0");
+  const dates: string[] = [];
+  for (let y = year - 1; y >= 1900; y -= 1) dates.push(`${String(y).padStart(4, "0")}-${mm}-${dd}`);
+
+  await connectDb();
+  const rows = await Moment.find(
+    { companionIds: viewer, eventDate: { $in: dates } },
+    { title: 1, eventDate: 1 },
+  )
+    .sort({ eventSortKey: -1, _id: -1 })
+    .limit(8)
+    .lean();
+  if (rows.length === 0) return [];
+
+  const first = await Keepsake.aggregate<{ _id: Types.ObjectId; thumbKey: string }>([
+    { $match: { momentId: { $in: rows.map((r) => r._id) }, echoId: null } },
+    { $sort: { _id: 1 } },
+    { $group: { _id: "$momentId", thumbKey: { $first: "$thumbKey" } } },
+  ]);
+  const thumbs = new Map(first.map((k) => [k._id.toString(), k.thumbKey]));
+
+  return rows.map((r) => ({
+    id: r._id.toString(),
+    title: r.title,
+    eventDate: r.eventDate,
+    year: r.eventDate.slice(0, 4),
+    thumbKey: thumbs.get(r._id.toString()) ?? null,
+  }));
+}
+
+export type LifelineYear ={ year: string; moments: MomentView[] };
 
 /**
  * AC-9: Moments where both the viewer and the person are Companions, oldest to newest by

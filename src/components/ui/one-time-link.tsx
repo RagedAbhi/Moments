@@ -41,7 +41,7 @@ export function OneTimeLink({
   const shareable = useCanShare();
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-3 rounded-lg bg-raised p-4">
       <p className="text-sm">{intro}</p>
       <Field
         label={label}

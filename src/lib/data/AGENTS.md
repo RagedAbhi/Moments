@@ -29,7 +29,8 @@ This folder is the only place that talks to MongoDB for app rules. Server Action
 - Reach the database through `connectDb()` from `src/lib/db.ts` (one cached connection).
 - Event dates are strings (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`) shown exactly as given. `eventSortKey` is derived here for sorting.
 - Lists use the stable cursor from `cursor.ts`, not page numbers.
-- Limits that count every request (not only failures) use `consumeRate` with a key from `throttle.ts` (`lookupKey`, `requestKey`, `friendResetKey`). Their caps live in `THROTTLE` and `INVITE_OPEN_MAX` in `rules.ts`.
+- Limits that count every request (not only failures) use `consumeRate` with a key from `throttle.ts` (`lookupKey`, `requestKey`, `resendIpKey`). Their caps live in `THROTTLE` and `INVITE_OPEN_MAX` in `rules.ts`.
+- A pending account (`pendingUntil` set, email not confirmed yet) owns nothing and must never show up when one person looks up another. `friends.ts` filters it out in `findUserByUsername`, `requestFriend` and `searchPeople`; do the same in any new lookup of other people. Check a confirmed email with `isEmailConfirmedElsewhere`, never a bare `email` match (the unique index covers confirmed addresses only).
 - Use the Moments words from `docs/scope/scope.md` (Moment, Keepsake, Companion, Echo, Circle) in names and messages.
 
 ## Gotchas
@@ -43,5 +44,6 @@ This folder is the only place that talks to MongoDB for app rules. Server Action
 - [0002 Data model](../../../docs/specs/0002-data-model/index.md)
 - [0003 Sign in](../../../docs/specs/0003-sign-in/index.md)
 - [0005 Friends and invites screens](../../../docs/specs/0005-friends-invites/index.md)
+- [0017 Email required at sign up](../../../docs/specs/0017-email-required-sign-up/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -1,32 +1,58 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { ThemeSwitch } from "@/components/ui/theme-toggle";
 import { Wordmark } from "@/components/ui/wordmark";
+import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
-import { NavLinks } from "./nav-links";
+import { BellLink, NavLinks } from "./nav-links";
+import { ProfileSlot } from "./profile-slot";
 
 /**
- * Spec 0010 AC-1. Sticky at the top at every width and clear of the iPhone top safe area. The wordmark links to
- * the Hearth. From 768px up the destinations and the New Moment button sit beside it. Below that the tab bar
- * (in `AppShell`) holds the destinations, so this bar shows only the wordmark.
+ * Spec 0016 AC-1 to AC-3. Sticky, solid, with a thin bottom edge. Three zones: the logo on the left; in the centre
+ * (from 768px up) Hearth and Circle; on the right the New Moment button (from 768px up), the theme switch (from 768px
+ * up), the bell and your picture. Below 768px the destinations live in the tab bar (in `AppShell`), with New Moment as
+ * its raised middle tab, and the theme switch is only in Settings.
  */
 export function TopBar({
   previewNav = false,
   badges,
+  user,
 }: {
   previewNav?: boolean;
   badges?: Promise<NavBadges>;
+  user?: Promise<CurrentUser | null>;
 }) {
   return (
     <header
       data-top-bar
-      className="sticky top-0 z-30 border-b border-border bg-material pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150"
+      className="sticky top-0 z-30 border-b border-border bg-background pt-[env(safe-area-inset-top)]"
     >
-      <div className="mx-auto flex min-h-14 w-full max-w-gallery items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
-        <Link href="/" aria-label="Moments, home" className="press -mx-1 inline-flex min-h-11 items-center rounded-md px-1">
+      <div className="mx-auto grid h-14 w-full max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:h-16 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
+        <Link
+          href="/"
+          aria-label="Moments, home"
+          className="press -mx-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1"
+        >
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden flex-1 items-center md:flex">
+        <nav aria-label="Main" className="hidden h-full md:block">
           <NavLinks variant="top" preview={previewNav} badges={badges} />
         </nav>
+        {/* Always the third column: below 768px the centre nav is hidden, and without this the group would slide into the middle. */}
+        <div className="col-start-3 flex items-center justify-end gap-1 md:gap-2">
+          <div className="hidden md:block">
+            <NavLinks variant="action" preview={previewNav} />
+          </div>
+          <div className="hidden md:block">
+            <ThemeSwitch />
+          </div>
+          <BellLink badges={badges} />
+          {user ? (
+            <Suspense fallback={<span aria-hidden="true" className="size-11" />}>
+              <ProfileSlot user={user} />
+            </Suspense>
+          ) : null}
+        </div>
       </div>
     </header>
   );

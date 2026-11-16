@@ -205,6 +205,56 @@ describe("the inbox (AC-12, AC-16)", () => {
     expect(n).toMatchObject({ type: "mentioned_echo", momentId: moment.id, momentTitle: "Mention me" });
   });
 
+  it("gives a readable Moment's first own photo thumbnail, never an Echo's or a hidden Moment's (spec 0016 preview)", async () => {
+    const a = await person("aa");
+    const b = await person("bb");
+    await befriend(a, b);
+    const shown = await pin(a, { companionIds: [b], title: "Shown" });
+    const secret = await pin(a, { title: "Secret" });
+    const photo = (momentId: string, key: string, extra: Record<string, unknown> = {}) =>
+      M.Keepsake.create({ momentId, uploaderId: a, key, thumbKey: `${key}-thumb`, width: 10, height: 10, bytes: 1, ...extra });
+    await photo(shown.id, "k/first");
+    await photo(shown.id, "k/second");
+    await photo(secret.id, "k/secret");
+    await M.Notification.create({ recipientId: b, type: "new_echo", actorId: a, momentId: secret.id });
+
+    const { notifications } = await inbox.listNotifications(b);
+    expect(notifications.find((n) => n.momentTitle === "Shown")?.thumbKey).toBe("k/first-thumb");
+    expect(notifications.find((n) => n.type === "new_echo")?.thumbKey).toBeUndefined();
+    expect(JSON.stringify(notifications)).not.toContain("k/secret");
+  });
+
+  it("leaves thumbKey out for a Moment with no photos, or only an Echo's photo", async () => {
+    const a = await person("aa");
+    const b = await person("bb");
+    await befriend(a, b);
+    const moment = await pin(a, { companionIds: [b], title: "Words only" });
+    await M.Keepsake.create({
+      momentId: moment.id,
+      echoId: new mongoose.Types.ObjectId(),
+      uploaderId: b,
+      key: "k/echo",
+      thumbKey: "k/echo-thumb",
+      width: 10,
+      height: 10,
+      bytes: 1,
+    });
+    const { notifications } = await inbox.listNotifications(b);
+    expect(notifications.find((n) => n.momentTitle === "Words only")?.thumbKey).toBeUndefined();
+  });
+
+  it("flags a friend request as pending only while it still waits on the viewer", async () => {
+    const a = await person("aa");
+    const b = await person("bb");
+    await friends.requestFriend(a, b);
+    expect((await inbox.listNotifications(b)).notifications[0]).toMatchObject({ type: "friend_request", requestPending: true });
+
+    await friends.respondFriend(b, a, true);
+    expect((await inbox.listNotifications(b)).notifications[0].requestPending).toBe(false);
+    // Rows that are not requests carry no flag.
+    expect((await inbox.listNotifications(a)).notifications[0].requestPending).toBeUndefined();
+  });
+
   it("counts unread, marks read, and only touches your own", async () => {
     const a = await person("aa");
     const b = await person("bb");

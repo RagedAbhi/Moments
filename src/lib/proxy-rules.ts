@@ -23,10 +23,10 @@ export function bouncesSignedIn(pathname: string, searchParams: URLSearchParams)
  * Spec 0006: these requests check the session themselves and answer a signed out person with data
  * (`signed_out`, or 401 JSON). A redirect to the sign in page would send the form or the upload
  * request an HTML page instead, so the proxy lets them through.
- * - anything under `/api/uploads/`
+ * - anything under `/api/uploads/` or `/api/people/` (Circle search, spec 0016)
  * - a Server Action POST to `/new` (Server Actions carry a `next-action` header)
  */
 export function handlesOwnSession(pathname: string, method: string, isServerAction: boolean): boolean {
-  if (isUnder(pathname, ["/api/uploads"])) return true;
+  if (isUnder(pathname, ["/api/uploads", "/api/people"])) return true;
   return method === "POST" && isServerAction && pathname === "/new";
 }

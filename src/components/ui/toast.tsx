@@ -73,7 +73,7 @@ function ToastItem({
   return (
     <div
       className={cn(
-        "toast-item flex items-start gap-3 rounded-md border bg-raised py-2 pl-3 pr-1 text-sm text-foreground shadow-glow",
+        "toast-item flex items-start gap-3 rounded-md border bg-card py-2 pl-3 pr-1 text-sm text-foreground shadow-elevation-2",
         border,
       )}
       onMouseEnter={() => setHover(true)}

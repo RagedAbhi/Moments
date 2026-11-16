@@ -13,14 +13,20 @@ export const MESSAGES = {
   emailTaken: "That address cannot be used. Try another.",
   emailSendFailed: "We could not send the email, try again.",
   noSendingDomain:
-    "Email cannot be sent to this address yet. Ask a friend for a reset link instead.",
-  forgotReply:
-    "If that account has a verified email, a reset link is on its way. No email on your account? Ask a friend to make a reset link for you.",
+    "Email cannot be sent to this address yet. Moments does not have a sending domain set up.",
+  forgotReply: "If that account has a confirmed email, a reset link is on its way.",
+  // Email required at sign up (spec 0017)
+  checkYourEmail: "Check your email and open the link to finish creating your account.",
+  confirmEmailFirst: "Confirm your email first. We sent a link when you signed up.",
+  emailConfirmed: "Email confirmed. Sign in now.",
+  verifyResendReply: "If that account is waiting for confirmation, a new link is on its way.",
+  alreadyConfirmed: "That account is already confirmed. Sign in instead.",
+  emailTakenAtConfirm:
+    "That address is already used on another account. Sign in, then choose Use a different address.",
   passwordChanged: "Password changed. Please sign in with your new password.",
   passwordUpdated: "Password updated.",
   signedOutOthers: "Every other device has been signed out.",
   verifyMailSent: "Check your inbox and open the link to confirm this address.",
-  couldNotHelp: "You cannot make a reset link for this person.",
   generic: "Something went wrong. Please try again.",
   inviteUsed: "This invite was already used.",
   inviteCancelled: "This invite was cancelled.",
@@ -48,6 +54,9 @@ export const MESSAGES = {
     "One of the people you tagged can't be added any more. Remove them and share again.",
   momentShared: "Moment shared",
   momentDeleted: "Moment deleted",
+  // Hearth cards (spec 0013)
+  linkCopied: "Link copied",
+  linkCopyFailed: "Could not copy the link",
   tooManyCompanions: "A Moment can have up to 30 people.",
   pickerFull: "A Moment can have up to 30 people, including you.",
   pendingNote:
@@ -75,6 +84,7 @@ export const MESSAGES = {
   likeThrottled:
     "You have liked a lot of Moments. Please try again in about 15 minutes.",
   likeSignedOut: "Your session ended. Sign in again, then tap the heart again.",
+  momentEmpty: "Add a photo, a title or a caption to share.",
   momentGone: "This Moment is no longer available.",
   composerNotReady: "Getting ready...",
   prepareFailed: "We could not get the Echo box ready. Please try again.",

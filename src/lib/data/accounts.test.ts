@@ -129,7 +129,8 @@ describe("indexes (AC-16)", () => {
     expect(userIndexes.find((i) => i.name === "username_1")?.unique).toBe(true);
     const email = userIndexes.find((i) => i.name === "email_1");
     expect(email?.unique).toBe(true);
-    expect(email?.partialFilterExpression).toEqual({ email: { $type: "string" } });
+    // Spec 0017 AC-13: unique among CONFIRMED addresses only.
+    expect(email?.partialFilterExpression).toEqual({ emailVerifiedAt: { $type: "date" } });
 
     const attemptIndexes = await models.LoginAttempt.listIndexes();
     expect(attemptIndexes.find((i) => i.name === "at_1")?.expireAfterSeconds).toBe(900);

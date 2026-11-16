@@ -46,6 +46,18 @@ Tagline: Every moment has a story. Every story has people.
 | 13 | Echo photos | Release 2 | planned |
 | 11 | Notifications | Release 2 | in-progress |
 | 9 | Lifeline | Release 2 | planned |
+| 15 | Redesign: design system and navigation | Release 3 | in-progress |
+| 16 | Redesign: Hearth and Moment cards | Release 3 | in-progress |
+| 17 | Redesign: unified composer | Release 3 | in-progress |
+| 18 | Redesign: mobile navigation and layouts | Release 3 | planned |
+| 19 | Redesign: Circle and Notifications | Release 3 | in-progress |
+| 20 | Redesign: Profile and Settings | Release 3 | planned |
+| 21 | Redesign: motion and microinteractions | Release 3 | planned |
+| 22 | Redesign: visual consistency and responsive polish | Release 3 | planned |
+| 23 | Redesign: immersive Moment viewer | Release 3 | planned |
+| 24 | Ink reveal theme change | Release 3 | in-progress |
+| 25 | Profile, Circle search and a minimal look | Release 3 | in-progress |
+| 26 | Email required at sign up | Release 4 | in-progress |
 
 ## Foundations
 
@@ -200,10 +212,137 @@ One person's Moments in the order they happened, grouped by year, so you can scr
 **Done when:** opening a person shows the Moments you share with them (all of yours for yourself), oldest to newest by event date, grouped by year; a Moment dated only by year sorts to the start of that year.
 - [ ] Build it: `/develop lifeline`
 
+## Release 3: A quieter, more refined Moments
+
+A look and usability pass over what already exists. Same product, same features, same data and sign in. Warm minimal style, photos first, Apple like polish with Instagram like ease. The sections run in your priority order, so each one builds on the one before. Nothing here may be replaced by a mock; every screen keeps its real behavior.
+
+Heads up on overlap: features 5, 7, 8, 11 and 14 still have open manual checks at 360, 768 and 1280 wide. Several of those screens are redesigned here, so it is simplest to run their checks once, at the end of the matching redesign row, and then tick them together. The redesign also changes parts of specs 0004 (tokens and palette), 0006 (two step composer, required title) and 0010 (top bar and single column), so each row below starts with a spec that records what it replaces.
+
+### 15. Redesign: design system and navigation · Alpha · in-progress
+The new warm minimal base: the refined dark and light palettes, serif for the brand and big headings with a clean sans for the interface, one set of sizes, radii, spacing and icons, and the shared parts (buttons, inputs, avatars, dropdown menu, dialog, bottom sheet, toast, skeletons, empty states). Also the compact sticky top bar with Hearth, Circle, Notifications and Settings in the centre, New Moment and a profile menu on the right, a thin active marker instead of pill backgrounds, and a quiet unread badge.
+**Done when:** both themes use the new palette with readable contrast, the shared parts exist once and are used by the existing screens, and the desktop top bar is 64 to 72px high with the layout above.
+spec [0012](../specs/0012-redesign-design-system/index.md) (partly replaces the token values, radii and top bar of [0004](../specs/0004-look-and-feel/index.md) and [0010](../specs/0010-social-feed-likes.md)) · code in ../../src/app/globals.css, ../../src/components/ui, ../../src/components/shell
+- [x] Design it (spec): `/architect redesign design system and navigation`
+- [ ] Build it: `/develop redesign design system and navigation`
+  - [x] Tokens, type scale and the contrast test (AC-1 to AC-4, AC-15, AC-17)
+  - [x] Core kit and feedback parts restyled (AC-2, AC-5 to AC-7)
+  - [x] Dropdown menu, dialog and sheet handle (AC-8, AC-9)
+  - [x] Top bar, avatar menu and flat tab bar (AC-10 to AC-14)
+  - [ ] Walk every screen, styleguide and checks at seven widths (AC-16, AC-18, AC-19)
+- [ ] Verify it: `/check verify redesign design system and navigation`
+
+### 16. Redesign: Hearth and Moment cards · Alpha · in-progress
+Make the Hearth the centrepiece: a feed column of about 650 to 700px inside a 1100 to 1200px page, photo first posts with sensible aspect ratios, a compact author line, subtle metadata, a clear title and caption, like and Echo actions, and an options menu. Date groups (Today, Yesterday, This Week, earlier months) and a small On This Day strip above the feed. The feed stays newest first and friends first. Includes the refined like, the clickable Echo count, the Echo panel that opens from the card, and a smooth open into the Moment page. On This Day is the deferred Once Upon Today, brought in as a small first version.
+**Done when:** the Hearth shows grouped, photo first posts with all current actions working, an On This Day strip appears only when earlier years have Moments, and the Moment page opens smoothly from a card.
+spec [0013](../specs/0013-redesign-hearth-and-cards/index.md) (partly replaces the caption, photo shape and inline Echo field of [0010](../specs/0010-social-feed-likes.md)) · code in ../../src/components/post, ../../src/app/(app)/page.tsx, ../../src/lib/hearth.ts, ../../src/components/ui/moment-card.tsx
+- [x] Design it (spec): `/architect redesign hearth and moment cards`
+- [ ] Build it: `/develop redesign hearth and moment cards`
+  - [x] Data and helpers: shared time, Companions, On This Day read, date groups, "with" line (AC-5, AC-10, AC-11)
+  - [x] Reshaped post: header, photo shape, caption, refined like, options menu (AC-2 to AC-7)
+  - [x] Echo panel and date grouped feed (AC-8 to AC-10)
+  - [x] On This Day strip, Hearth page order, skeleton and the open into the Moment (AC-1, AC-11 to AC-13)
+  - [ ] Compact card, styleguide, test updates and the walk at seven widths (AC-14 to AC-17)
+- [ ] Verify it: `/check verify redesign hearth and moment cards`
+
+### 17. Redesign: unified composer · Alpha · in-progress
+Replace the two step New Moment with one screen: a photo area with drag and drop, previews, reorder, remove and progress on the left, and on the right a title, caption, who was there, optional place, date and Share. You can start writing before adding photos, and a Moment with only words is allowed. The title becomes optional if the current rules allow it, so this needs a decision about validation. Clear errors and publish feedback, and a draft that saves itself if it turns out practical. Fields get a lighter look with fewer borders, clearer focus and error states, and the date field explains approximate dates (a year or a month only) in plain words.
+**Done when:** one screen creates a Moment with or without photos, tagging and uploads behave as today, validation messages are clear, and on a phone the stack is single column with Share always reachable.
+spec [0014](../specs/0014-redesign-unified-composer/index.md) (partly replaces the two steps and required title of [0006](../specs/0006-pin-a-moment/index.md)) · code in ../../src/components/moments, ../../src/components/ui/field.tsx, ../../src/lib/data/moments.ts
+- [x] Design it (spec): `/architect redesign unified composer`
+- [ ] Build it: `/develop redesign unified composer`
+  - [x] Optional title end to end and the shared label helper (AC-2 to AC-4)
+  - [x] One screen, sticky Share bar and form lock (AC-1, AC-9 to AC-11)
+  - [x] Photo area with drop zone, Add tile and page drop (AC-5 to AC-7)
+  - [x] Soft fields, inline errors and the date explanation (AC-12 to AC-14)
+  - [ ] Styleguide, test updates and the walk at eight widths (AC-8, AC-15 to AC-18)
+- [ ] Verify it: `/check verify redesign unified composer`
+
+### 18. Redesign: mobile navigation and layouts · Alpha · needs a decision
+A phone first experience: a fixed bottom bar with Hearth, Circle, Create, Notifications and Profile (Create stands out), a compact header, bottom sheets for Echoes and menus, safe area spacing, a responsive photo grid, and no sideways scrolling. Profile needs a decision first, because the app does not yet have a profile screen of its own (Lifeline, feature 9, is the closest idea). Feature 25 now decides the profile and the top left icons, so run it first and let this row follow it.
+**Done when:** the bottom bar works on every main screen, Echoes and menus open as bottom sheets on a phone, safe areas are respected, and nothing scrolls sideways at 375, 390 and 430 wide.
+- [ ] Design it (spec): `/architect redesign mobile navigation and layouts`
+
+### 19. Redesign: Circle and Notifications · Alpha · in-progress
+Circle in three clear parts (Your Circle with bigger avatars, search and a small action menu; Pending Requests with direct Accept and Decline; Invite Someone with a clear explanation, a prominent create button, copy and a success message). Notifications as a calm timeline with avatar, short sentence, relative time, Moment preview, unread dot and clickable rows, friend requests with Accept and Decline, and a quiet Mark all read. Same data and actions as today. Covered by the design system spec, so it can go straight to build.
+**Done when:** both pages use the new look with every current action still working, requests can be answered right on the row, and the unread state is clear.
+code in ../../src/app/(app)/circle, ../../src/components/circle, ../../src/components/notifications, ../../src/lib/inbox.ts, ../../src/lib/data/notifications.ts
+- [x] Build it: `/develop redesign circle and notifications`
+  - Built: three part Circle page with search and an actions menu, Pending requests, Invite someone with a success line; notification rows with avatar, Moment photo preview, and Accept and Decline on pending friend requests.
+  - The manual checks at seven widths run with feature 22, then tick them there.
+
+### 20. Redesign: Profile and Settings · Alpha · needs a decision
+Profile as a photo grid that feels like a memory collection, with photo, name, username, friend count, Moment count and edit access, only for things the app really supports. Settings grouped into Appearance, Account and Email, Change Password, Security and Devices, App Installation and Sign Out, with a side list on desktop, stacked sections on a phone, and the sign out and similar actions set apart. What a profile can show is now decided in feature 25 (your Circle count, your Moments, and a tagged tab), so run 25 first.
+**Done when:** the Settings groups all keep their current behavior in the new layout, and the profile shows only supported information in a responsive grid.
+- [ ] Design it (spec): `/architect redesign profile and settings`
+
+### 21. Redesign: motion and microinteractions · Alpha · needs a decision
+Short, quiet motion: a 180 to 220ms page fade, a 0.98 press scale, soft card hover, a small heart pop, a smooth Echo panel slide up, dialog fade and scale, a smooth active marker, skeleton to photo fade, and smooth photo changes in the gallery. The theme change itself is now its own feature, 24. Respects reduced motion. Framer Motion is named in the brief, so the decision is whether to add it or use plain CSS only.
+**Done when:** every item above works, nothing bounces or moves in the background, and reduced motion turns movement off.
+- [ ] Design it (spec): `/architect redesign motion and microinteractions`
+
+### 22. Redesign: visual consistency and responsive polish · Alpha
+A last pass across every screen in both themes for spacing, type, icons and hover states, and checks at 1440, 1280, 1024, 768, 430, 390 and 375 wide. This is also the point to run the open manual checks from features 5, 7, 8, 11 and 14 together.
+**Done when:** every screen reads the same in light and dark, all seven widths look right with no sideways scrolling, and the open manual checks on the older features are ticked or noted.
+- [ ] Polish and check: `/develop redesign polish`
+
+### 23. Redesign: immersive Moment viewer · Alpha · needs a decision · from the polish brief
+Opening a Moment should feel like opening a personal memory, not a social post. Large photos with gallery navigation and smooth image changes, then the title, caption and date, the companions and the place, like and Echo, and a minimal options menu. Controls are subtle and may use a light translucent layer over the photo (the one place blur is welcome, with overlays). It reuses the existing Moment page, photo viewer, likes and Echoes; nothing about who can see or do what changes.
+**Done when:** a Moment opens into a photo first view with gallery navigation, the details and actions above all work as today, and the controls stay quiet in both themes and at every width.
+- [ ] Design it (spec): `/architect redesign immersive moment viewer`
+
+### 24. Ink reveal theme change · Alpha · in-progress · from feature 21
+When you switch between light and dark, the new theme spreads across the whole screen like ink on paper: irregular, branching, uneven edged shapes that grow until they cover everything, with the new theme showing underneath as they spread. Switching back reverses it naturally. It takes about 1 to 1.5 seconds and should feel smooth and cinematic, not like a fade, a circle or a straight wipe. The ink uses the destination theme's own colors from the existing tokens (no new or hardcoded colors), and every part of the page (backgrounds, text, cards, borders) changes together with no flicker, layout shift or blocked taps. Reduced motion switches the theme instantly. The toggle itself, the palette and the rest of the app stay as they are. This replaces the "smooth theme change" item of feature 21 with something more specific. The decision is how to draw and apply the organic mask (an animated SVG or canvas mask over a snapshot of the old theme, or a browser level transition) and how it behaves on slower phones.
+**Done when:** toggling the theme shows the ink spreading across the full viewport in the destination theme's colors in about 1 to 1.5 seconds, reverses on the way back, never flickers or blocks interaction, and switches instantly when reduced motion is on.
+spec [0015](../specs/0015-ink-reveal-theme-change.md) (replaces the plain color switch of [0004](../specs/0004-look-and-feel/index.md)) · code in ../../src/components/ui/theme-toggle.tsx, ../../src/lib, ../../src/app/globals.css, ../../scripts
+- [x] Design it (spec): `/architect ink reveal theme change`
+- [ ] Build it: `/develop ink reveal theme change`
+  - [x] Ink shape and the sprite strip: field, build script, committed asset (AC-2, AC-3, AC-11, AC-12)
+  - [x] Transition helper, mask styles and the three theme buttons wired (AC-1, AC-3 to AC-5, AC-7)
+  - [x] Edge cases: reduced motion, no support, not loaded, rapid presses, focus (AC-6, AC-8 to AC-10)
+  - [ ] Tune the look against your reference and check by hand on desktop and phone (AC-1, AC-2, AC-5, AC-11)
+- [ ] Verify it: `/check verify ink reveal theme change`
+
+### 25. Profile, Circle search and a minimal look · Alpha · in-progress
+A simpler shape for the app, and it settles the profile question left open in features 18 and 20.
+- **Navigation:** three main places in the nav: Hearth, Add (an icon), and Circle. Notifications (an icon) and your profile picture sit at the top left of the screen.
+- **Your profile:** the profile picture opens your profile page. It shows how many people are in your Circle, then the Moments you shared, with a separate tab for Moments you are tagged in. Settings opens from the top right corner of the profile page, and Invite moves into Settings.
+- **Circle count:** tapping the number opens a page listing everyone in your Circle.
+- **Circle page:** a search bar at the top, with no separate Find button. Results appear as you type, each with an Add as friend action, or "In your Circle" if they already are. Pending requests follow below the search bar.
+- **A friend's profile:** tapping someone already in your Circle opens a profile with the same layout, but it only shows Moments they shared that tag you.
+- **Minimal look:** remove the boxes on the Circle page, on New Moment, and in Settings. Plain, quiet, simple.
+
+The decisions are where Settings and the invite link live now, what search matches (name or exact username, as New Moment people search does today), what a friend's profile shows besides Moments, and how the old top bar items (Settings, New Moment, profile menu) move. This replaces the top bar layout of feature 15 and the Circle layout of feature 19, and answers the Profile decision in 18 and 20. The bottom bar on phones should follow the same three places plus the top left icons.
+**Done when:** the nav shows Hearth, Add and Circle with Notifications and your picture at the top left; your profile shows your Circle count, your Moments and a tagged tab; the count opens the Circle list; Circle search adds friends as you type and shows who is already in; a friend's profile shows only the Moments they shared that tag you; Invite lives in Settings, opened from the top right of your profile; the Circle page, New Moment and Settings no longer use boxes; every current action still works.
+spec [0016](../specs/0016-profile-circle-search-minimal-look.md) (partly replaces the top bar of [0012](../specs/0012-redesign-design-system/index.md), the Circle layout of feature 19 and the Find form of [0005](../specs/0005-friends-invites/index.md)) · code in ../../src/components/shell, ../../src/app/(app)/circle, ../../src/app/(app)/profile, ../../src/app/(app)/people, ../../src/lib/data
+- [x] Design it (spec): `/architect profile, circle search and a minimal look`
+- [ ] Build it: `/develop profile, circle search and a minimal look`
+  - [x] Data: index, Circle count, username search, profile Moments in four scopes, search limit (AC-5, AC-8 to AC-11)
+  - [x] New nav: Hearth, Add, Circle, with logo, theme, bell and picture on the left (AC-1 to AC-3)
+  - [x] Your profile, Circle list and a friend's profile with Unfriend and Help them back in (AC-4 to AC-6, AC-10 to AC-12)
+  - [x] Circle search and pending requests, Invite moved into Settings (AC-7 to AC-9, AC-13)
+  - [ ] Checks by hand at eight widths and both themes, keyboard pass (flattening, tests and build are done) (AC-14 to AC-16)
+- [ ] Verify it: `/check verify profile, circle search and a minimal look`
+
+## Release 4: Every account has an email
+
+### 26. Email required at sign up · Beta · in-progress
+Sign up asks for an email and will not finish without one, so every account can recover its own password by email. Because every account now has an email, the "friend resets your password" help goes away. This changes the accounts of feature 4 (spec [0003](../specs/0003-sign-in/index.md)) and the friend reset part of [0005](../specs/0005-friends-invites/index.md). It must decide what happens to accounts that have no email today, whether the email is verified before you can sign in, whether one email can be used only once, and how invite sign up asks for it. Beta because it touches sign in and existing people's data.
+**Done when:** a new account cannot be made without a valid email; every account has one, including those that existed before; a forgotten password is recovered only by email; no friend can reset another person's password, and nothing in the screens or Circle still offers it.
+spec [0017](../specs/0017-email-required-sign-up/index.md) (amends [0003](../specs/0003-sign-in/index.md) and the friend reset part of [0005](../specs/0005-friends-invites/index.md)) · code in ../../src/lib/data, ../../src/app/actions, ../../src/components/auth, ../../src/models
+**Release gate:** verify a sending domain in Resend and change `EMAIL_FROM` before this goes to family; delete the old test accounts first.
+- [x] Design it (spec): `/architect email required at sign up`
+- [x] Build it: `/develop email required at sign up`
+  - [x] Data: pending fields, confirmed only email index, pending clean up, invite friendship at confirmation (AC-3, AC-9, AC-10, AC-13)
+  - [x] Sign up with email, "Check your email", confirm and sign in with the pending panel, resend and use a different address (AC-1 to AC-8)
+  - [x] Recovery by confirmed email only, and friend reset removed everywhere (AC-11, AC-12)
+  - [x] Old accounts still work, tests and doc notes on 0003, 0005, 0016 (AC-14, AC-15)
+- [ ] Verify it: `/check verify email required at sign up`
+- [x] Test it: `/test email required at sign up`
+
 ## Deferred
 
 Out of scope for the one day build, kept so the plan stays honest.
-- **Once Upon Today**: Moments from this date in earlier years. Cheap to add once Moments have dates, so it is the best first addition after release 2. · needs a decision
+- **Once Upon Today**: Moments from this date in earlier years. Cheap to add once Moments have dates, so it is the best first addition after release 2. A small On This Day strip on the Hearth is enrolled in feature 16; a fuller version stays here. · needs a decision
 - **Crossroads**: every Moment you and one other person share · needs a decision
 - **Vault**: sealed Moments that open on a future date. Needs reveal timing and some care about what stays hidden until then. · needs a decision
 - **Account deletion and data export**: not designed yet. Decide before inviting anyone outside the family. · needs a decision

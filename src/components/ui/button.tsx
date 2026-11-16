@@ -7,8 +7,8 @@ export type ButtonVariant = "primary" | "quiet" | "ghost" | "danger";
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-foreground enabled:hover:bg-accent-hover",
   quiet:
-    "border border-border-strong bg-card text-foreground enabled:hover:bg-border",
-  ghost: "bg-transparent text-foreground enabled:hover:bg-border",
+    "border border-border-strong bg-card text-foreground enabled:hover:bg-raised",
+  ghost: "bg-transparent text-foreground enabled:hover:bg-raised",
   danger: "bg-danger text-danger-foreground enabled:hover:brightness-110",
 };
 
@@ -19,7 +19,7 @@ export function buttonClass(
   className?: string,
 ) {
   return cn(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-md font-semibold",
+    "press inline-flex min-h-11 items-center justify-center gap-2 rounded-md font-medium",
     "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
     "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-border disabled:text-muted",
     "aria-busy:cursor-wait",

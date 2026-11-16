@@ -44,7 +44,7 @@ async function SignUpContent({
   const viewer = rawInvite ? await getCurrentUser() : null;
 
   let invite: string | undefined;
-  let intro = "Add your own account in under a minute.";
+  let intro = "Add your own account. You will confirm your email to finish.";
   let problem: string | null = null;
   let landing: { inviter: { id: string; displayName: string }; status: PersonStatus } | null = null;
   if (rawInvite) {
@@ -57,7 +57,7 @@ async function SignUpContent({
         };
       }
       invite = rawInvite;
-      intro = `${inviter.displayName} invited you. You will be friends as soon as you sign up.`;
+      intro = `${inviter.displayName} invited you. You will be friends as soon as you confirm your email.`;
     } catch (error) {
       if (!isDataError(error) || !(error.code in INVITE_REASONS)) throw error;
       problem = INVITE_REASONS[error.code];
@@ -102,8 +102,8 @@ async function SignUpContent({
             </TextLink>
           </p>
           <p>
-            If you never add an email and have no friends yet, nobody can help
-            you back in after a lost password.
+            We email you a link to confirm your address. It is also how you get
+            back in if you forget your password.
           </p>
         </>
       }

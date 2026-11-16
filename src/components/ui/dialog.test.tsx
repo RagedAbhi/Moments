@@ -33,6 +33,11 @@ function Harness() {
 }
 
 describe("Dialog", () => {
+  it("has a grab handle in its markup for the phone sheet (spec 0012 AC-9)", () => {
+    const { container } = render(<Harness />);
+    expect(container.querySelector("dialog .sheet-handle")).toBeTruthy();
+  });
+
   it("opens as a modal, named by its title", () => {
     const { container } = render(<Harness />);
     expect(container.querySelector("dialog")?.hasAttribute("open")).toBe(false);

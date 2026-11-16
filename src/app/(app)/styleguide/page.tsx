@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { NavLinks } from "@/components/shell/nav-links";
+import { TopBar } from "@/components/shell/top-bar";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
@@ -8,16 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DateField, Field, TextArea } from "@/components/ui/field";
+import { OnThisDayTile } from "@/components/post/on-this-day";
+import { PostMenu } from "@/components/post/post-menu";
 import { MomentCard } from "@/components/ui/moment-card";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
 import { PickerField } from "@/components/ui/picker-field";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { MomentCardSkeleton } from "@/components/ui/skeleton";
+import { MomentCardSkeleton, PostSkeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Wordmark } from "@/components/ui/wordmark";
 import { verifySession } from "@/lib/session";
 import { DateDemo } from "./date-demo";
+import { MenuDemo } from "./menu-demo";
 import { OverlayDemo } from "./overlay-demo";
 
 export const metadata: Metadata = {
@@ -34,7 +38,7 @@ export default function StyleguidePage() {
 }
 
 async function Styleguide() {
-  await verifySession();
+  const user = await verifySession();
   return (
     <PageContainer width="wide" className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
@@ -61,6 +65,18 @@ async function Styleguide() {
           a sheet.
         </p>
         <OverlayDemo />
+        <MenuDemo />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2>Top bar</h2>
+        <p className="text-muted">
+          The desktop bar from 768px wide, with every destination switched on. It is solid with a thin edge, and
+          the account menu opens from the avatar.
+        </p>
+        <div className="rounded-lg border border-border [&_header]:static">
+          <TopBar previewNav user={Promise.resolve(user)} />
+        </div>
       </section>
     </PageContainer>
   );
@@ -132,9 +148,17 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         </ul>
       </Block>
 
+      <Block title="Elevation">
+        <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="rounded-lg border border-border bg-card p-4">Flat</div>
+          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-1">One</div>
+          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-2">Two</div>
+        </div>
+      </Block>
+
       <Block title="Type">
         <p className="font-serif text-display">Display</p>
-        <p className="font-serif text-h1 font-semibold">Heading one</p>
+        <p className="font-serif text-h1 font-medium">Heading one</p>
         <h2>Heading two</h2>
         <h3>Heading three</h3>
         <p>
@@ -142,6 +166,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           in the family.
         </p>
         <p className="text-sm text-muted">Small text, for hints and details.</p>
+        <p className="text-meta text-muted">Meta text, for dates and places.</p>
         <p className="text-xs text-muted">
           Caption, the smallest size allowed.
         </p>
@@ -206,6 +231,19 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         />
       </Block>
 
+      <Block title="Soft fields and photo drop zone">
+        <Field variant="soft" label="Title, optional" name={`sg-${theme}-soft`} defaultValue="Nani's birthday" />
+        <Field variant="soft" label="Place, optional" name={`sg-${theme}-soft-err`} error="Use 120 characters or fewer." defaultValue="Somewhere very long" />
+        <Field variant="soft" label="Disabled" name={`sg-${theme}-soft-off`} disabled defaultValue="Locked while sharing" />
+        <TextArea variant="soft" label="Caption" name={`sg-${theme}-soft-text`} hint="4995 characters left" />
+        <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong p-6 text-center">
+          <p className="text-sm text-muted">Empty: Add photos, or drop photos here. Photos are optional.</p>
+        </div>
+        <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-accent bg-raised p-6 text-center">
+          <p className="text-sm font-medium">Dragging: Drop to add photos</p>
+        </div>
+      </Block>
+
       <Block title="Links and banners">
         <p>
           A sentence with a <TextLink href="/settings">text link</TextLink>{" "}
@@ -221,6 +259,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           <Avatar {...PEOPLE[0]} size={28} />
           <Avatar {...PEOPLE[1]} size={36} />
           <Avatar {...PEOPLE[2]} size={48} />
+          <Avatar {...PEOPLE[3]} size={64} />
           <Avatar id="u7" displayName="🙂🙂" size={36} />
         </div>
         <AvatarStack people={PEOPLE} />
@@ -285,6 +324,28 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         <MomentCardSkeleton />
       </Block>
 
+      <Block title="Hearth card parts">
+        <div className="flex items-center gap-3">
+          <Avatar id="u1" displayName="Ana Ames" size={36} labelled={false} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate">
+              <span className="font-semibold">Ana Ames</span>
+              <span className="text-sm text-muted"> with you and Maya</span>
+            </p>
+            <p className="truncate text-sm text-muted">14 August 2026 · Pune</p>
+          </div>
+          <PostMenu id="m1" title="Nani's birthday" href="/styleguide" isAuthor={false} />
+        </div>
+        <div className="bg-background py-2">
+          <h2 className="text-h3 text-muted">Yesterday</h2>
+        </div>
+        <ul className="flex gap-3 overflow-x-auto">
+          <OnThisDayTile tile={{ id: "t1", title: "Nani's birthday", eventDate: "2024-06-15", year: "2024", photoUrl: "/styleguide-sample.svg" }} />
+          <OnThisDayTile tile={{ id: "t2", title: "First day of school, a very long title", eventDate: "2019-09-02", year: "2019", photoUrl: null }} />
+        </ul>
+        <PostSkeleton />
+      </Block>
+
       <Block title="Feedback">
         <EmptyState
           title="No Moments yet"
@@ -305,8 +366,10 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         <p className="text-sm text-muted">
           The full tab bar, with every destination switched on.
         </p>
-        <Card className="p-0 sm:p-0">
-          <NavLinks variant="tab" preview />
+        <Card className="overflow-x-auto p-0 sm:p-0">
+          <div className="min-w-[22rem]">
+            <NavLinks variant="tab" preview />
+          </div>
         </Card>
       </Block>
     </div>

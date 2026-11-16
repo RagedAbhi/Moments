@@ -1,12 +1,4 @@
-import {
-  BellIcon,
-  ClockIcon,
-  HomeIcon,
-  PlusIcon,
-  SettingsIcon,
-  UsersIcon,
-  type IconComponent,
-} from "@/components/ui/icons";
+import { HomeIcon, PlusIcon, UsersIcon, type IconComponent } from "@/components/ui/icons";
 
 export type NavItem = {
   label: string;
@@ -14,14 +6,16 @@ export type NavItem = {
   icon: IconComponent;
   /** Only destinations that exist are shown. Turning a feature on is a one line change here. */
   enabled: boolean;
-  /** Drawn as an accent filled circle in the middle of the tab bar (New Moment). */
+  /** Drawn as an accent filled circle in the middle of the tab bar (New Moment). The top bar shows it as the New Moment button on the right. */
   primary?: boolean;
 };
 
-/** Every destination in tab bar order. Features not built yet stay `enabled: false` and do not show. */
+/**
+ * The three main places, in tab bar order (spec 0016 AC-1). Notifications and your profile are not here: they are the
+ * bell and the picture at the top left of every screen (`BellLink`, `ProfileLink`).
+ */
 export const NAV: NavItem[] = [
   { label: "Hearth", href: "/", icon: HomeIcon, enabled: true },
-  { label: "Lifeline", href: "/lifeline", icon: ClockIcon, enabled: false },
   {
     label: "New Moment",
     href: "/new",
@@ -30,13 +24,6 @@ export const NAV: NavItem[] = [
     primary: true,
   },
   { label: "Circle", href: "/circle", icon: UsersIcon, enabled: true },
-  {
-    label: "Notifications",
-    href: "/notifications",
-    icon: BellIcon,
-    enabled: true,
-  },
-  { label: "Settings", href: "/settings", icon: SettingsIcon, enabled: true },
 ];
 
 /** Counts shown on nav items, by href. A missing href means no count. */

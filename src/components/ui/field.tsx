@@ -14,9 +14,22 @@ type FieldShellProps = {
 
 const CONTROL =
   "w-full rounded-md border border-border-strong bg-card px-3 text-base text-foreground placeholder:text-muted " +
-  "transition-shadow duration-(--duration-fast) ease-(--ease-soft) focus-visible:shadow-glow " +
+  "transition-shadow duration-(--duration-fast) ease-(--ease-soft) focus-visible:border-accent " +
   "read-only:bg-background disabled:cursor-not-allowed disabled:border-border disabled:bg-border disabled:text-muted " +
   "aria-[invalid=true]:border-danger";
+
+/**
+ * Spec 0014 AC-13: the lighter look the composer uses. A filled surface, no outer border, one line at the
+ * bottom in the strong border token (its contrast against every surface is checked by tokens.test.ts), the
+ * shared 2px accent focus outline, and a danger line and ring when invalid.
+ */
+export const SOFT_CONTROL =
+  "w-full rounded-lg border-0 border-b border-b-border-strong bg-raised px-3 text-base text-foreground placeholder:text-muted " +
+  "transition-shadow duration-(--duration-fast) ease-(--ease-soft) " +
+  "read-only:bg-background disabled:cursor-not-allowed disabled:bg-border disabled:text-muted " +
+  "aria-[invalid=true]:border-b-danger aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger";
+
+export type FieldVariant = "default" | "soft";
 
 function FieldShell({
   id,
@@ -63,8 +76,9 @@ export function Field({
   error,
   hint,
   className,
+  variant = "default",
   ...input
-}: FieldShellProps & Omit<ComponentProps<"input">, "name">) {
+}: FieldShellProps & { variant?: FieldVariant } & Omit<ComponentProps<"input">, "name">) {
   const id = `field-${name}`;
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
@@ -73,7 +87,7 @@ export function Field({
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
-        className={cn(CONTROL, "h-11", className)}
+        className={cn(variant === "soft" ? SOFT_CONTROL : CONTROL, "h-11", className)}
         {...input}
       />
     </FieldShell>
@@ -87,8 +101,9 @@ export function TextArea({
   hint,
   className,
   rows = 4,
+  variant = "default",
   ...input
-}: FieldShellProps & Omit<ComponentProps<"textarea">, "name">) {
+}: FieldShellProps & { variant?: FieldVariant } & Omit<ComponentProps<"textarea">, "name">) {
   const id = `field-${name}`;
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
@@ -98,7 +113,7 @@ export function TextArea({
         rows={rows}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
-        className={cn(CONTROL, "min-h-11 py-2.5 leading-normal", className)}
+        className={cn(variant === "soft" ? SOFT_CONTROL : CONTROL, "min-h-11 py-2.5 leading-normal", className)}
         {...input}
       />
     </FieldShell>

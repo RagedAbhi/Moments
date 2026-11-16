@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { NotificationList } from "@/components/notifications/notification-list";
 import { PageContainer } from "@/components/shell/page-container";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
-import { countUnread, listNotifications } from "@/lib/data/notifications";
-import { toNotificationItem } from "@/lib/notification-text";
+import { countUnread } from "@/lib/data/notifications";
+import { loadInbox } from "@/lib/inbox";
 import { verifySession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -32,10 +32,10 @@ export default function NotificationsPage() {
 
 async function Inbox() {
   const viewer = await verifySession();
-  const [page, unread] = await Promise.all([listNotifications(viewer.id), countUnread(viewer.id)]);
+  const [page, unread] = await Promise.all([loadInbox(viewer.id), countUnread(viewer.id)]);
   return (
     <NotificationList
-      initialItems={page.notifications.map(toNotificationItem)}
+      initialItems={page.items}
       initialCursor={page.nextCursor}
       initialUnread={unread}
     />

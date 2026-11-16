@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stubImageComplete } from "@/test/image-stub";
 import { MomentCard, type MomentCardProps } from "./moment-card";
 
-// AC-9, AC-15a
+// AC-9, AC-15a, and spec 0013 AC-14.
 
 const base: MomentCardProps = {
   id: "m1",
@@ -101,7 +101,20 @@ describe("MomentCard", () => {
 
   it("shows the event date as that calendar day, whatever the viewer's time zone", () => {
     render(<MomentCard {...base} eventDate="2026-08-14" />);
-    expect(screen.getByText("August 14, 2026")).toBeTruthy();
+    expect(screen.getByText("14 August 2026")).toBeTruthy();
+  });
+
+  it("reads a year only or month only date as it was given (spec 0013 AC-14)", () => {
+    const { rerender } = render(<MomentCard {...base} eventDate="1998" />);
+    expect(screen.getByText("1998")).toBeTruthy();
+    rerender(<MomentCard {...base} eventDate="1998-06" />);
+    expect(screen.getByText("June 1998")).toBeTruthy();
+  });
+
+  it("uses the serif title and no gradient overlay on a photo card", () => {
+    const { container } = render(<MomentCard {...base} photoUrl="https://example.test/a.jpg" photoCount={2} />);
+    expect(screen.getByRole("link").closest("h3")?.className).toContain("font-serif");
+    expect(container.innerHTML).not.toContain("bg-gradient");
   });
 
   it("shows four companion circles then the count beyond them", () => {

@@ -3,7 +3,8 @@ import { LIMITS, parseEventDate } from "@/lib/data/rules";
 
 const momentSchema = new Schema(
   {
-    title: { type: String, required: true, trim: true, minlength: 1, maxlength: LIMITS.titleMax },
+    // Optional (spec 0014): an empty string means "no title". Never left out, so readers can treat it as a string.
+    title: { type: String, trim: true, maxlength: LIMITS.titleMax, default: "" },
     story: { type: String, trim: true, maxlength: LIMITS.storyMax },
     // `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, shown exactly as given (AC-3).
     eventDate: { type: String, required: true, validate: (value: string) => parseEventDate(value) !== null },
@@ -40,6 +41,9 @@ const momentSchema = new Schema(
 momentSchema.index({ companionIds: 1, createdAt: -1, _id: -1 });
 // Lifeline: Moments in the order they happened (AC-9, AC-16).
 momentSchema.index({ companionIds: 1, eventSortKey: 1, _id: 1 });
+
+// Profile pages: what a person authored, newest first (spec 0016).
+momentSchema.index({ authorId: 1, createdAt: -1, _id: -1 });
 
 // Finds pending tags when a request is accepted, and counts them for the Circle request line (spec 0006).
 momentSchema.index({ authorId: 1, pendingCompanionIds: 1 });

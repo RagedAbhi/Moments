@@ -7,15 +7,17 @@ import { DataError } from "./errors";
 import { parseObjectId } from "./ids";
 import { markFriendRequestsRead, notify } from "./notify";
 import { countTagsBy, onFriendshipChanged } from "./tags";
-import { friendshipPair, isValidUsername, normalizeUsername } from "./rules";
+import { SEARCH, USERNAME_PATTERN, LIMITS, friendshipPair, isValidUsername, normalizeUsername } from "./rules";
 
 // The Circle is simply a person's accepted friendships. Friendship rows are the only place a
 // link between two people is stored, and the pair key makes a second row for a pair impossible.
 // A request tells the other person; an accept tells the original requester (AC-12).
 
 export type PersonView = { id: string; displayName: string };
-/** A friend in the Circle. `canHelp` is a yes or no only; the email state itself is never returned (spec 0003 AC-10). */
-export type FriendView = PersonView & { username: string; canHelp: boolean };
+export type FriendView = PersonView & { username: string };
+
+/** Spec 0017 AC-9: a pending account (email not confirmed yet) is never found, asked, or listed. */
+const NOT_PENDING = { pendingUntil: { $exists: false } } as const;
 export type FriendStatusWith = "none" | "sent" | "received" | "accepted";
 export type FriendStatus = "pending" | "accepted";
 
@@ -26,7 +28,7 @@ export async function findUserByUsername(viewerId: string, username: string): Pr
   if (!isValidUsername(name)) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  const user = await User.findOne({ username: name }, { displayName: 1 }).lean();
+  const user = await User.findOne({ username: name, ...NOT_PENDING }, { displayName: 1 }).lean();
   if (!user) throw new DataError("NOT_FOUND");
   return { id: user._id.toString(), displayName: user.displayName };
 }
@@ -42,7 +44,7 @@ export async function requestFriend(viewerId: string, otherId: string): Promise<
   if (!viewer || !other || viewer.equals(other)) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  if (!(await User.exists({ _id: other }))) throw new DataError("NOT_FOUND");
+  if (!(await User.exists({ _id: other, ...NOT_PENDING }))) throw new DataError("NOT_FOUND");
 
   const { userIds, pairKey } = friendshipPair(viewer.toString(), other.toString());
   let created: { _id: Types.ObjectId } | null = null;
@@ -136,9 +138,9 @@ export async function listFriends(viewerId: string): Promise<FriendView[]> {
   await connectDb();
   const rows = await Friendship.find({ userIds: viewer, status: "accepted" }, { userIds: 1 }).lean();
   const friendIds = rows.flatMap((r) => r.userIds.filter((id) => !id.equals(viewer)));
-  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, username: 1, emailVerifiedAt: 1 }).lean();
+  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, username: 1 }).lean();
   return users
-    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, username: u.username, canHelp: !u.emailVerifiedAt }))
+    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, username: u.username }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
@@ -199,4 +201,66 @@ export async function acceptedFriendsAmong(personId: Types.ObjectId, candidates:
   const pairKeys = candidates.map((c) => friendshipPair(personId.toString(), c.toString()).pairKey);
   const rows = await Friendship.find({ pairKey: { $in: pairKeys }, status: "accepted" }, { userIds: 1 }).lean();
   return new Set(rows.flatMap((r) => r.userIds.map(String)).filter((id) => id !== personId.toString()));
+}
+
+/** One person in a Circle search (spec 0016 AC-8). `status` is where they stand with the viewer. */
+export type PersonResult = PersonView & { username: string; status: FriendStatusWith };
+
+/**
+ * Spec 0016 AC-8. People whose username starts with what was typed, never the viewer, at most `SEARCH.maxResults`.
+ * Usernames are stored lowercase from a-z, 0-9 and _, so an anchored pattern on the normalized text is safe and the
+ * unique username index serves it. Fewer than `SEARCH.minChars` characters, or any other character, gives no one.
+ */
+export async function searchPeople(viewerId: string, query: string): Promise<PersonResult[]> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) throw new DataError("NOT_FOUND");
+  const text = normalizeUsername(typeof query === "string" ? query : "");
+  if (text.length < SEARCH.minChars || text.length > LIMITS.usernameMax || !USERNAME_PATTERN.test(text)) return [];
+
+  await connectDb();
+  const users = await User.find({ username: { $regex: `^${text}` }, _id: { $ne: viewer }, ...NOT_PENDING }, { displayName: 1, username: 1 })
+    .sort({ username: 1 })
+    .limit(SEARCH.maxResults)
+    .lean();
+  if (users.length === 0) return [];
+
+  const pairs = new Map(users.map((u) => [friendshipPair(viewer.toString(), u._id.toString()).pairKey, u._id.toString()]));
+  const rows = await Friendship.find({ pairKey: { $in: [...pairs.keys()] } }, { pairKey: 1, status: 1, requesterId: 1 }).lean();
+  const status = new Map<string, FriendStatusWith>();
+  for (const row of rows) {
+    const other = pairs.get(row.pairKey);
+    if (!other) continue;
+    status.set(other, row.status === "accepted" ? "accepted" : row.requesterId.equals(viewer) ? "sent" : "received");
+  }
+  return users.map((u) => ({
+    id: u._id.toString(),
+    displayName: u.displayName,
+    username: u.username,
+    status: status.get(u._id.toString()) ?? "none",
+  }));
+}
+
+/** Spec 0016 AC-4. How many people are in the viewer's Circle. */
+export async function countCircle(viewerId: string): Promise<number> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) throw new DataError("NOT_FOUND");
+  await connectDb();
+  return Friendship.countDocuments({ userIds: viewer, status: "accepted" });
+}
+
+/**
+ * Spec 0016 AC-10. One friend, for their profile. Anyone who is not an accepted friend (a stranger, a pending request,
+ * a former friend, yourself, an unknown id) is the same NOT_FOUND, so the answer never says who exists.
+ */
+export async function getFriend(viewerId: string, friendId: string): Promise<FriendView> {
+  const viewer = parseObjectId(viewerId);
+  const friend = parseObjectId(friendId);
+  if (!viewer || !friend || viewer.equals(friend)) throw new DataError("NOT_FOUND");
+  await connectDb();
+  const { pairKey } = friendshipPair(viewer.toString(), friend.toString());
+  const row = await Friendship.findOne({ pairKey, status: "accepted" }, { _id: 1 }).lean();
+  if (!row) throw new DataError("NOT_FOUND");
+  const user = await User.findById(friend, { displayName: 1, username: 1 }).lean();
+  if (!user) throw new DataError("NOT_FOUND");
+  return { id: user._id.toString(), displayName: user.displayName, username: user.username };
 }

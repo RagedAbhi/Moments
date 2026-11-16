@@ -6,14 +6,15 @@ import {
   EmailForm,
   SignOutOthersForm,
 } from "@/components/auth/forms";
+import { CreateInvite, InviteRow } from "@/components/circle/invites";
 import { InstallCard } from "@/components/install/install-card";
 import { PageContainer } from "@/components/shell/page-container";
 import { Banner } from "@/components/ui/banner";
-import { Card } from "@/components/ui/card";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { ThemeEffectToggle } from "@/components/ui/theme-effect-toggle";
 import { getEmailStatus } from "@/lib/data/auth-flows";
+import { listOpenInvites } from "@/lib/data/invites";
 import { verifySession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -35,21 +36,22 @@ export default function SettingsPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+// Spec 0016 AC-14: no boxes. A group is a quiet heading and its content, set apart by space.
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <Card className="flex flex-col gap-4">
+    <section id={id} className="flex scroll-mt-20 flex-col gap-4">
       <h2 className="text-h3 font-sans">{title}</h2>
       {children}
-    </Card>
+    </section>
   );
 }
 
 async function Settings() {
   const viewer = await verifySession();
-  const email = await getEmailStatus(viewer.id);
+  const [email, invites] = await Promise.all([getEmailStatus(viewer.id), listOpenInvites(viewer.id)]);
 
   return (
-    <PageContainer width="feed" className="flex flex-col gap-6">
+    <PageContainer width="feed" className="flex flex-col gap-10">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Settings</h1>
         <p className="text-sm text-muted">Signed in as {viewer.username}</p>
@@ -57,13 +59,40 @@ async function Settings() {
 
       <Section title="Appearance">
         <p className="text-muted">
-          Dark is easy on the eyes in the evening. Light is brighter. Your
-          choice is remembered on this device.
+          Switch between dark and light with the sun and moon button at the top
+          of every page. Choose how the change looks: Ink spreads across the
+          screen, Normal switches at once. Your choice is remembered on this
+          device.
         </p>
-        <ThemeToggle className="self-start" />
+        <ThemeEffectToggle className="self-start" />
       </Section>
 
       <InstallCard />
+
+      <Section id="invite" title="Invite someone">
+        <p className="text-muted">
+          For someone who is not in Moments yet. You make a link and send it by message or email. It works once and
+          stops working after 7 days. You become friends once they confirm their email.
+        </p>
+        <CreateInvite />
+        {invites.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-muted">Open links</h3>
+            <ul className="divide-y divide-border">
+              {invites.map((invite) => (
+                <InviteRow
+                  key={invite.id}
+                  invite={{
+                    id: invite.id,
+                    createdAt: invite.createdAt.toISOString(),
+                    expiresAt: invite.expiresAt.toISOString(),
+                  }}
+                />
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </Section>
 
       <Section title="Email">
         <p className="text-muted">

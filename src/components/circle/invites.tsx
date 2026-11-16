@@ -23,10 +23,11 @@ export function CreateInvite() {
     <div className="flex flex-col gap-3">
       <form action={action} className="flex flex-col gap-3">
         <Banner tone="danger">{state.message && !state.link ? state.message : undefined}</Banner>
-        <SubmitButton variant="quiet" busyLabel="Making a link…">
-          Make an invite link
-        </SubmitButton>
+        <SubmitButton busyLabel="Making a link…">Make an invite link</SubmitButton>
       </form>
+      {link ? (
+        <Banner tone="success">Your invite link is ready. Copy it below and send it.</Banner>
+      ) : null}
       {link ? (
         <OneTimeLink
           name="invite-link"
@@ -37,8 +38,8 @@ export function CreateInvite() {
           intro={
             <>
               Send this link to someone who is not in Moments yet. It works once. It stops working on{" "}
-              {state.expiresAt ? <LocalDate iso={state.expiresAt} /> : "the expiry date"}. When they sign up with it, you
-              are friends straight away.
+              {state.expiresAt ? <LocalDate iso={state.expiresAt} /> : "the expiry date"}. You become friends once they
+              confirm their email.
             </>
           }
           footnote="This link is shown only once. If you lose it, cancel it below and make a new one."

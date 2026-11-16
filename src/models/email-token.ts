@@ -1,7 +1,7 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 
-// `friend_reset` (spec 0003): a reset link a friend made for someone with no verified email.
-export const EMAIL_TOKEN_PURPOSES = ["verify", "reset", "friend_reset"] as const;
+// Spec 0017 removed the old `friend_reset` purpose along with friend reset.
+export const EMAIL_TOKEN_PURPOSES = ["verify", "reset"] as const;
 export type EmailTokenPurpose = (typeof EMAIL_TOKEN_PURPOSES)[number];
 
 const emailTokenSchema = new Schema(
@@ -12,8 +12,6 @@ const emailTokenSchema = new Schema(
     tokenHash: { type: String, required: true },
     // `verify` only: the new address, saved on the user only when the link is confirmed (0003 AC-8).
     email: { type: String, lowercase: true, trim: true },
-    // `friend_reset` only: the friend who made the link, shown in the notice (0003 AC-11).
-    issuedById: { type: Schema.Types.ObjectId, ref: "User" },
     expiresAt: { type: Date, required: true },
   },
   { versionKey: false },

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+﻿import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // AC-2: reads the token values from globals.css and fails if any pair drops below its ratio.
@@ -114,6 +114,25 @@ for (const [name, tokens] of Object.entries(themes)) {
 }
 
 describe("token definitions", () => {
+  it("has no glass or glow tokens any more (spec 0012 AC-1)", () => {
+    for (const tokens of Object.values(themes)) {
+      expect(Object.keys(tokens)).not.toContain("material");
+      expect(Object.keys(tokens)).not.toContain("glow");
+    }
+    expect(css).not.toMatch(/--material|--glow|backdrop-blur/);
+  });
+
+  it("uses the palette from spec 0012", () => {
+    expect(themes.dark.background).toBe("#171220");
+    expect(themes.dark.card).toBe("#201a2b");
+    expect(themes.dark.raised).toBe("#2c2338");
+    expect(themes.dark.accent).toBe("#b99ae0");
+    expect(themes.light.background).toBe("#faf8fd");
+    expect(themes.light.raised).toBe("#f2eef8");
+    expect(themes.light.accent).toBe("#6d4aa8");
+    expect(themes.light["accent-foreground"]).toBe("#ffffff");
+  });
+
   it("defines the same tokens in both themes", () => {
     const keys = (t: Record<string, string>) =>
       Object.keys(t)

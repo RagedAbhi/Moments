@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { loadMoreMentionedAction } from "@/app/actions/echoes";
-import { ResetNotice } from "@/components/auth/reset-notice";
 import { InstallBanner } from "@/components/install/install-banner";
 import { FeedList } from "@/components/post/feed-list";
+import { OnThisDay } from "@/components/post/on-this-day";
 import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
-import { TextLink } from "@/components/ui/text-link";
+import { PostSkeleton, Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { describePosts } from "@/lib/data/feed";
 import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
@@ -28,11 +27,13 @@ export default function HearthPage(props: PageProps<"/">) {
     <Suspense
       fallback={
         <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-6">
-            <SkeletonBlock className="h-9 w-1/2" />
-            <SkeletonBlock className="aspect-[4/3] w-full" />
-            <SkeletonBlock className="h-24 w-full" />
-          </Skeleton>
+          <div className="flex flex-col gap-8">
+            <Skeleton>
+              <SkeletonBlock className="h-9 w-1/2" />
+            </Skeleton>
+            <PostSkeleton />
+            <PostSkeleton />
+          </div>
         </PageContainer>
       }
     >
@@ -54,7 +55,6 @@ async function Hearth({ searchParams }: PageProps<"/">) {
   return (
     <PageContainer width="feed" className="flex flex-col gap-8">
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
-      <ResetNotice userId={viewer.id} />
       <InstallBanner />
       <header className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
@@ -62,12 +62,13 @@ async function Hearth({ searchParams }: PageProps<"/">) {
           <p className="text-muted">The latest Moments from the people you love.</p>
         </div>
       </header>
+      <OnThisDay />
       {hasMentions ? (
         <section
           aria-labelledby="mentioned-heading"
           className="flex flex-col gap-4"
         >
-          <h2 id="mentioned-heading" className="text-h2">
+          <h2 id="mentioned-heading" className="text-h3">
             You were mentioned in
           </h2>
           <FeedList
@@ -79,33 +80,23 @@ async function Hearth({ searchParams }: PageProps<"/">) {
           />
         </section>
       ) : null}
-      {hasMentions && posts.length > 0 ? (
-        <h2 id="moments-heading" className="text-h2">
-          Your Moments
-        </h2>
-      ) : null}
       {posts.length === 0 && !hasMentions ? (
         <EmptyState
           title="The Hearth is empty"
           action={
-            <div className="flex flex-col items-center gap-1">
-              <Link href="/new" className={buttonClass("primary")}>
-                New Moment
-              </Link>
-              <TextLink href="/settings" standalone>
-                Add an email in settings
-              </TextLink>
-            </div>
+            <Link href="/new" className={buttonClass("primary")}>
+              New Moment
+            </Link>
           }
         >
-          Share the first Moment, or add friends to see theirs. An email on your
-          account means you can always reset a lost password yourself.
+          Share the first Moment, or add friends to see theirs.
         </EmptyState>
       ) : posts.length > 0 ? (
         <FeedList
           initialPosts={posts}
           initialCursor={page.nextCursor}
           viewer={me}
+          grouped
         />
       ) : null}
     </PageContainer>

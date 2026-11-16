@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { FormState } from "@/lib/form-state";
 import { ToastProvider } from "@/components/ui/toast";
 import { OneTimeLink } from "@/components/ui/one-time-link";
 
@@ -17,15 +16,15 @@ const actions = vi.hoisted(() => ({
   unfriendAction: vi.fn(),
   createInviteAction: vi.fn(),
   cancelInviteAction: vi.fn(),
-  createFriendResetAction: vi.fn(),
 }));
 vi.mock("@/app/actions/circle", () => actions);
-vi.mock("@/app/actions/auth", () => ({ createFriendResetAction: actions.createFriendResetAction }));
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
-import { AddFriend } from "./add-friend";
-import { FriendList, IncomingRequestRow } from "./friend-lists";
+import { FriendActions } from "@/components/profile/friend-actions";
+import { CircleSearch } from "./circle-search";
+import { IncomingRequestRow } from "./friend-lists";
 import { InviteLanding } from "./invite-landing";
 import { CreateInvite, InviteRow } from "./invites";
 
@@ -44,6 +43,8 @@ beforeAll(() => {
 afterEach(() => {
   for (const fn of Object.values(actions)) fn.mockReset();
   refresh.mockReset();
+  push.mockReset();
+  vi.unstubAllGlobals();
   delete (navigator as { share?: unknown }).share;
 });
 
@@ -55,153 +56,145 @@ const submit = async (element: HTMLElement) => {
 };
 const bob = { id: "b1", displayName: "Bob" };
 
-describe("Add a friend (AC-2)", () => {
-  const look = async (result: FormState) => {
-    actions.lookupPersonAction.mockResolvedValue(result);
-    wrap(<AddFriend />);
-    fireEvent.change(screen.getByLabelText("Their username"), { target: { value: "bob" } });
-    await submit(screen.getByRole("button", { name: "Find" }));
+/** The popover panel of the actions menu on one friend's row. It is the trigger's next sibling. */
+const panelOf = (name: string) =>
+  screen.getByRole("button", { name: `Actions for ${name}` }).nextElementSibling as HTMLElement;
+const menuItem = (name: string, label: string) => within(panelOf(name)).getByRole("menuitem", { name: label, hidden: true });
+
+describe("Circle search (spec 0016 AC-8, AC-9)", () => {
+  const found = (people: unknown[], status = 200) => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: status === 200, status, json: async () => ({ people }) });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
   };
+  const type = (value: string) =>
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find people by username" }), { target: { value } });
+  const person = (status: string, extra: Record<string, unknown> = {}) => ({
+    id: "b1",
+    displayName: "Bob",
+    username: "bobby",
+    status,
+    ...extra,
+  });
 
-  it("offers Send request for someone new, then shows Request sent with Cancel", async () => {
+  it("searches nothing under 2 characters, and has no Find button", async () => {
+    const fetchMock = found([]);
+    wrap(<CircleSearch />);
+    type("b");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Find" })).toBeNull();
+  });
+
+  it("waits for a pause, then asks once for what you typed", async () => {
+    const fetchMock = found([person("none")]);
+    wrap(<CircleSearch />);
+    type("bo");
+    type("bob");
+    await screen.findByText("Bob");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/people/search?q=bob");
+    expect(screen.getByText("@bobby")).toBeTruthy();
+    expect(screen.getByText("1 person found")).toBeTruthy();
+  });
+
+  it("offers Add as friend for someone new, then shows Request sent with Cancel", async () => {
+    found([person("none")]);
     actions.sendRequestAction.mockResolvedValue({ ok: true, status: "sent", message: "Request sent." });
-    await look({ ok: true, person: bob, status: "none" });
-    expect(await screen.findByText("Bob")).toBeTruthy();
-    await submit(screen.getByRole("button", { name: "Send request" }));
+    wrap(<CircleSearch />);
+    type("bob");
+    await screen.findByText("Bob");
+    await submit(screen.getByRole("button", { name: "Add Bob as a friend" }));
     expect(await screen.findByText("Request sent")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel request to Bob" })).toBeTruthy();
   });
 
-  it("shows Cancel for a request already sent, and goes back to Send request after cancelling", async () => {
-    actions.cancelRequestAction.mockResolvedValue({ ok: true, status: "none", message: "Request cancelled." });
-    await look({ ok: true, person: bob, status: "sent" });
-    await submit(await screen.findByRole("button", { name: "Cancel" }));
-    expect(await screen.findByRole("button", { name: "Send request" })).toBeTruthy();
-  });
-
-  it("shows They asked you with Accept", async () => {
-    actions.respondRequestAction.mockResolvedValue({ ok: true, status: "accepted", message: "Request accepted." });
-    await look({ ok: true, person: bob, status: "received" });
+  it("shows Accept when they already asked you, and opens a profile for someone in your Circle", async () => {
+    found([person("received"), person("accepted", { id: "f9", displayName: "Fran", username: "fran" })]);
+    wrap(<CircleSearch />);
+    type("fr");
     expect(await screen.findByText("They asked you")).toBeTruthy();
-    await submit(screen.getByRole("button", { name: "Accept" }));
-    expect(await screen.findByText("Already in your Circle")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Accept Bob" })).toBeTruthy();
+    const link = screen.getByRole("link", { name: /Fran/ });
+    expect(link.getAttribute("href")).toBe("/people/f9");
+    expect(link.textContent).toContain("In your Circle");
+    expect(screen.queryByRole("button", { name: "Add Fran as a friend" })).toBeNull();
   });
 
-  it("shows Already in your Circle without buttons", async () => {
-    await look({ ok: true, person: bob, status: "accepted" });
-    expect(await screen.findByText("Already in your Circle")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send request|Accept|Cancel/ })).toBeNull();
+  it("says no one was found and points to Invite in Settings", async () => {
+    found([]);
+    wrap(<CircleSearch />);
+    type("zz");
+    expect(await screen.findByText(/No one found with that username/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Invite them instead" }).getAttribute("href")).toBe("/settings#invite");
   });
 
-  it("says That is you for your own username", async () => {
-    await look({ person: bob, status: "self" });
-    expect(await screen.findByText("That is you.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+  it("asks you to slow down when the limit is hit", async () => {
+    found([], 429);
+    wrap(<CircleSearch />);
+    type("bo");
+    expect(await screen.findByText("Slow down a little and try again soon.")).toBeTruthy();
   });
 
-  it("shows the not found wording as an alert", async () => {
-    await look({ message: "No one has that username.", values: { username: "bob" } });
-    expect((await screen.findByText("No one has that username.")).closest("[role=alert]")).not.toBeNull();
-  });
-
-  it("shows the limit message as an alert", async () => {
-    await look({ message: "Too many lookups. Please try again later.", values: { username: "bob" } });
-    expect((await screen.findByText(/Too many lookups/)).closest("[role=alert]")).not.toBeNull();
+  it("says so when the search fails, and keeps what you typed", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    wrap(<CircleSearch />);
+    type("bo");
+    expect(await screen.findByText("Could not search. Try again.")).toBeTruthy();
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("bo");
   });
 });
 
-describe("Your Circle and the unfriend dialog (AC-1, AC-5, AC-9, AC-11)", () => {
-  const friends = [
-    { id: "f1", displayName: "Ann", canHelp: false },
-    { id: "f2", displayName: "Zed", canHelp: true },
-  ];
+describe("A friend profile menu (spec 0016 AC-12)", () => {
+  const ann = { id: "f1", displayName: "Ann" };
 
-  it("points an empty Circle to Add a friend and Invite someone", () => {
-    wrap(<FriendList friends={[]} />);
-    expect(screen.getByText("Your Circle is empty")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add a friend" }).getAttribute("href")).toBe("#add-friend");
-    expect(screen.getByRole("link", { name: "Invite someone" }).getAttribute("href")).toBe("#invite");
+  it("offers only Remove from Circle: friend reset is gone (spec 0017 AC-12)", () => {
+    wrap(<FriendActions friend={ann} />);
+    expect(screen.queryByText(/Help them back in/)).toBeNull();
+    expect(screen.queryByText(/reset link/i)).toBeNull();
+    expect(menuItem("Ann", "Remove from Circle")).toBeTruthy();
   });
 
-  it("hides Help them back in until More is pressed, and only offers More where canHelp is true", () => {
-    wrap(<FriendList friends={friends} />);
-    expect(screen.queryByRole("button", { name: "Help them back in" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More options for Ann" })).toBeNull();
-    const more = screen.getByRole("button", { name: "More options for Zed" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(more);
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getAllByRole("button", { name: "Help them back in" })).toHaveLength(1);
-    fireEvent.click(more);
-    expect(screen.queryByRole("button", { name: "Help them back in" })).toBeNull();
-  });
-
-  it("makes no reset link until confirmed, and Cancel changes nothing", async () => {
-    wrap(<FriendList friends={friends} />);
-    fireEvent.click(screen.getByRole("button", { name: "More options for Zed" }));
-    fireEvent.click(screen.getByRole("button", { name: "Help them back in" }));
-    const dialog = screen.getByRole("heading", { name: "Help Zed back in", hidden: true }).closest("dialog")!;
-    expect(dialog.hasAttribute("open")).toBe(true);
-    expect(dialog.textContent).toContain("Make a password reset link for Zed");
-    expect(actions.createFriendResetAction).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" }).find((b) => dialog.contains(b))!);
-    expect(dialog.hasAttribute("open")).toBe(false);
-    expect(actions.createFriendResetAction).not.toHaveBeenCalled();
-  });
-
-  it("asks first, with the promised wording, and cancelling changes nothing", async () => {
-    wrap(<FriendList friends={friends} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Ann from your Circle" }));
+  it("asks first, with the promised wording, and cancelling changes nothing", () => {
+    wrap(<FriendActions friend={ann} />);
+    fireEvent.click(menuItem("Ann", "Remove from Circle"));
     const dialog = document.querySelector("dialog")!;
     expect(dialog.hasAttribute("open")).toBe(true);
     expect(dialog.textContent).toContain("Remove Ann from your Circle? Moments you shared stay as they are.");
-
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(dialog.hasAttribute("open")).toBe(false);
     expect(actions.unfriendAction).not.toHaveBeenCalled();
   });
 
-  it("removes only after confirming, then closes", async () => {
+  it("removes only after confirming, then goes to the Circle page", async () => {
     actions.unfriendAction.mockResolvedValue({ ok: true, status: "none", message: "Removed from your Circle." });
-    wrap(<FriendList friends={friends} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Ann from your Circle" }));
+    wrap(<FriendActions friend={ann} />);
+    fireEvent.click(menuItem("Ann", "Remove from Circle"));
     const dialog = document.querySelector("dialog")!;
     await act(async () => {
       fireEvent.submit(dialog.querySelector("form")!);
     });
     expect(actions.unfriendAction).toHaveBeenCalledTimes(1);
-    const sent = actions.unfriendAction.mock.calls[0][1] as FormData;
-    expect(sent.get("personId")).toBe("f1");
+    expect((actions.unfriendAction.mock.calls[0][1] as FormData).get("personId")).toBe("f1");
     await waitFor(() => expect(dialog.hasAttribute("open")).toBe(false));
+    expect(push).toHaveBeenCalledWith("/circle");
   });
 
   it("keeps the dialog open and shows the failure inside it", async () => {
     actions.unfriendAction.mockResolvedValue({ message: "Something went wrong. Please try again." });
-    wrap(<FriendList friends={friends} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Ann from your Circle" }));
+    wrap(<FriendActions friend={ann} />);
+    fireEvent.click(menuItem("Ann", "Remove from Circle"));
     const dialog = document.querySelector("dialog")!;
     await act(async () => {
       fireEvent.submit(dialog.querySelector("form")!);
     });
     expect(dialog.hasAttribute("open")).toBe(true);
     expect(dialog.textContent).toContain("Something went wrong");
+    expect(push).not.toHaveBeenCalled();
   });
+});
 
-  it("moves focus to the heading when a row goes away", () => {
-    const Heading = ({ list }: { list: typeof friends }) => (
-      <ToastProvider>
-        <h2 id="your-circle-heading" tabIndex={-1}>
-          Your Circle
-        </h2>
-        <FriendList friends={list} />
-      </ToastProvider>
-    );
-    const { rerender } = render(<Heading list={friends} />);
-    rerender(<Heading list={friends.slice(1)} />);
-    expect(document.activeElement?.id).toBe("your-circle-heading");
-  });
-
+describe("Friend requests (AC-5, AC-11)", () => {
   it("refreshes the lists when a request answer comes back stale", async () => {
     actions.respondRequestAction.mockResolvedValue({ message: "That has already changed. Refreshing.", stale: true });
     wrap(

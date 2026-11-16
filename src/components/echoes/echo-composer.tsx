@@ -230,14 +230,14 @@ export function EchoComposer({
         share();
       }}
       className={cn(
-        "flex flex-col gap-2",
+        "flex flex-col gap-1",
         variant === "sticky" &&
-          "sticky bottom-(--tabbar-height) z-20 border-t border-border bg-background px-4 pb-2 pt-3 md:bottom-0 md:rounded-t-lg md:border md:border-b-0",
+          "sticky bottom-(--tabbar-height) z-20 bg-background/95 px-4 pb-3 pt-2 backdrop-blur md:bottom-0 md:px-0",
       )}
     >
       <MentionChips value={mentions} onChange={setMentions} badIds={badIds} />
 
-      <div className="relative flex items-end gap-2">
+      <div className="relative flex items-end gap-2 rounded-3xl bg-raised py-1 pl-4 pr-1 ring-1 ring-border focus-within:ring-2 focus-within:ring-accent">
         <label htmlFor={textId} className="sr-only">
           Add an Echo
         </label>
@@ -291,9 +291,9 @@ export function EchoComposer({
               share();
             }
           }}
-          className="max-h-36 min-h-11 w-full resize-none rounded-md border border-border-strong bg-card px-3 py-2.5 text-base text-foreground placeholder:text-muted focus-visible:shadow-glow aria-invalid:border-danger"
+          className="max-h-36 min-h-11 w-full resize-none bg-transparent py-2.5 text-base text-foreground placeholder:text-muted focus-visible:outline-none"
         />
-        <Button type="submit" busy={pending} disabled={shareBlocked}>
+        <Button type="submit" busy={pending} disabled={shareBlocked} className="min-h-10! shrink-0 rounded-full! px-5">
           {pending ? "Sharing…" : "Share"}
         </Button>
 
@@ -302,7 +302,7 @@ export function EchoComposer({
             id={listId}
             role="listbox"
             aria-label="People to mention"
-            className="absolute bottom-full left-0 right-0 mb-1 flex max-h-60 flex-col overflow-auto rounded-md border border-border-strong bg-raised shadow-lg"
+            className="absolute bottom-full left-0 right-0 mb-1 flex max-h-60 flex-col overflow-auto rounded-md border border-border-strong bg-card shadow-elevation-2"
           >
             {full ? (
               <li role="option" aria-disabled="true" aria-selected="false" className="px-3 py-2 text-muted">
@@ -343,7 +343,7 @@ export function EchoComposer({
         ) : null}
       </div>
 
-      <div id={hintId} className="flex flex-col gap-1 text-sm">
+      <div id={hintId} className="flex flex-col gap-1 px-4 text-sm">
         {left <= 200 ? (
           <p className={tooLong ? "text-danger" : "text-muted"}>
             {tooLong ? `${-left} characters over the limit.` : `${left} characters left.`}
@@ -352,7 +352,7 @@ export function EchoComposer({
         {mentions.length > 0 ? (
           <p className="text-muted">Mentioned people can read this whole Moment, including its photos and Echoes.</p>
         ) : null}
-        <p role="status" className="text-muted">
+        <p role="status" className="text-muted empty:h-0">
           {!tooLong && waiting && prep.state !== "idle" ? waiting : ""}
         </p>
       </div>

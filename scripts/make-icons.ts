@@ -1,4 +1,4 @@
-// Draws every app icon from src/app/icon.svg (spec 0008). Run `pnpm icons:build` after the artwork changes,
+﻿// Draws every app icon from src/app/icon.svg (spec 0008). Run `pnpm icons:build` after the artwork changes,
 // then commit the files it writes. Needs the dev dependencies `sharp` and `png-to-ico`.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -7,7 +7,7 @@ import sharp from "sharp";
 
 const root = process.cwd();
 const svg = readFileSync(path.join(root, "src/app/icon.svg"));
-const BACKGROUND = "#1a1410";
+const BACKGROUND = "#171220";
 
 /** The artwork on its own square, scaled to `size`. Artwork sits in the middle 70 percent already. */
 function png(size: number) {

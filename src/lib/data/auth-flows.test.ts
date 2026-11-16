@@ -2,7 +2,6 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { isDataError } from "./errors";
-import { friendshipPair } from "./rules";
 
 let server: MongoMemoryServer;
 let flows: typeof import("./auth-flows");
@@ -41,11 +40,6 @@ const password = "correct horse battery";
 const signUp = (username: string) => users.createUser({ username, displayName: username.toUpperCase(), password });
 const code = (c: string) => (e: unknown) => isDataError(e, c as never);
 
-async function befriend(a: string, b: string) {
-  const { userIds, pairKey } = friendshipPair(a, b);
-  await M.Friendship.create({ userIds, pairKey, requesterId: a, status: "accepted", respondedAt: new Date() });
-}
-
 describe("sign up limit (AC-2)", () => {
   it("refuses the sixth sign up from one IP address in an hour", async () => {
     for (let i = 0; i < 5; i++) await flows.reserveSignup("9.9.9.9");
@@ -73,91 +67,32 @@ describe("sign up limit (AC-2)", () => {
   });
 });
 
-describe("friend reset (AC-10, AC-11)", () => {
-  it("lets an accepted friend make a link for a person with no verified email, and the notice follows the reset", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
+describe("reset links (0003 AC-9, AC-12) after friend reset was removed (0017 AC-12)", () => {
+  /** An account with a confirmed email, and a reset link mailed to it. */
+  async function linkFor(username: string) {
+    const owner = await signUp(username);
+    const added = await account.setEmail(owner.id, { address: `${username}@example.com`, currentPassword: password });
+    await account.verifyEmail(added.token);
+    const request = await account.requestReset({ identifier: username, ip: "2.2.2.2" });
+    return { owner, token: request!.token };
+  }
 
-    expect(await flows.canHelpReset(friend.id, owner.id)).toBe(true);
-    const { token } = await flows.createFriendReset(friend.id, owner.id);
-    await account.checkResetLink(token); // opening never uses it up
+  it("opening a link never uses it up, and a reset signs out every device", async () => {
+    const { owner, token } = await linkFor("owner");
+    await account.checkResetLink(token);
     await account.checkResetLink(token);
 
     const { userId } = await account.resetPassword({ token, newPassword: "a brand new password" });
     expect(userId).toBe(owner.id);
-
-    const notice = await flows.getResetNotice(owner.id);
-    expect(notice?.byName).toBe("FRIEND");
-    await flows.dismissResetNotice(owner.id);
-    expect(await flows.getResetNotice(owner.id)).toBeNull();
+    expect((await flows.findSessionUser(owner.id))?.sessionVersion).toBe(owner.sessionVersion + 1);
 
     // Single use, and the old password no longer works.
     await expect(account.resetPassword({ token, newPassword: "another new password" })).rejects.toSatisfy(code("TOKEN_INVALID"));
     await expect(users.verifyLogin({ username: "owner", password, ip: "1.1.1.1" })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
   });
 
-  it("signs out every device through the session version", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-    const { token } = await flows.createFriendReset(friend.id, owner.id);
-    await account.resetPassword({ token, newPassword: "a brand new password" });
-    const after = await flows.findSessionUser(owner.id);
-    expect(after?.sessionVersion).toBe(owner.sessionVersion + 1);
-  });
-
-  it("gives the same refusal to a non friend and to a person with a verified email", async () => {
-    const owner = await signUp("owner");
-    const stranger = await signUp("stranger");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-
-    await expect(flows.createFriendReset(stranger.id, owner.id)).rejects.toSatisfy(code("CANNOT_HELP"));
-    expect(await flows.canHelpReset(stranger.id, owner.id)).toBe(false);
-
-    const { token } = await account.setEmail(owner.id, { address: "owner@example.com", currentPassword: password });
-    await account.verifyEmail(token);
-    await expect(flows.createFriendReset(friend.id, owner.id)).rejects.toSatisfy(code("CANNOT_HELP"));
-    expect(await flows.canHelpReset(friend.id, owner.id)).toBe(false);
-    await expect(flows.createFriendReset(owner.id, owner.id)).rejects.toSatisfy(code("CANNOT_HELP"));
-  });
-
-  it("replaces an earlier link and caps links at 5 per 15 minutes", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-
-    const first = await flows.createFriendReset(friend.id, owner.id);
-    const second = await flows.createFriendReset(friend.id, owner.id);
-    await expect(account.checkResetLink(first.token)).rejects.toSatisfy(code("TOKEN_INVALID"));
-    await account.checkResetLink(second.token);
-    expect(await M.EmailToken.countDocuments({ userId: owner.id, purpose: "friend_reset" })).toBe(1);
-
-    for (let i = 0; i < 3; i++) await flows.createFriendReset(friend.id, owner.id);
-    await expect(flows.createFriendReset(friend.id, owner.id)).rejects.toSatisfy(code("THROTTLED"));
-  });
-
-  it("an email reset leaves no notice and clears an old one", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-    const friendLink = await flows.createFriendReset(friend.id, owner.id);
-    await account.resetPassword({ token: friendLink.token, newPassword: "a brand new password" });
-    expect(await flows.getResetNotice(owner.id)).not.toBeNull();
-
-    const added = await account.setEmail(owner.id, { address: "owner@example.com", currentPassword: "a brand new password" });
-    await account.verifyEmail(added.token);
-    const request = await account.requestReset({ identifier: "owner", ip: "2.2.2.2" });
-    await account.resetPassword({ token: request!.token, newPassword: "yet another password" });
-    expect(await flows.getResetNotice(owner.id)).toBeNull();
-  });
-
   it("a bad new password does not use up the link, and two at once work once", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-    const { token } = await flows.createFriendReset(friend.id, owner.id);
+    const { token } = await linkFor("owner");
 
     await expect(account.resetPassword({ token, newPassword: "short" })).rejects.toSatisfy(code("INVALID_PASSWORD"));
     await account.checkResetLink(token);
@@ -170,13 +105,25 @@ describe("friend reset (AC-10, AC-11)", () => {
   });
 
   it("tells an expired link from one that never existed", async () => {
-    const owner = await signUp("owner");
-    const friend = await signUp("friend");
-    await befriend(owner.id, friend.id);
-    const { token } = await flows.createFriendReset(friend.id, owner.id);
+    const { token } = await linkFor("owner");
     await M.EmailToken.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
     await expect(account.checkResetLink(token)).rejects.toSatisfy(code("TOKEN_EXPIRED"));
     await expect(account.checkResetLink("x".repeat(43))).rejects.toSatisfy(code("TOKEN_INVALID"));
+  });
+
+  it("a friend reset link issued before this release is refused as invalid (0017 AC-12)", async () => {
+    const owner = await signUp("owner");
+    const raw = "f".repeat(43);
+    const { hashToken } = await import("./tokens");
+    // Written straight to the collection: the model no longer allows this purpose.
+    await M.EmailToken.collection.insertOne({
+      userId: new mongoose.Types.ObjectId(owner.id),
+      purpose: "friend_reset",
+      tokenHash: hashToken(raw),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await expect(account.checkResetLink(raw)).rejects.toSatisfy(code("TOKEN_INVALID"));
+    await expect(account.resetPassword({ token: raw, newPassword: "a brand new password" })).rejects.toSatisfy(code("TOKEN_INVALID"));
   });
 });
 

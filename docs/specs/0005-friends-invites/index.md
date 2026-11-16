@@ -3,6 +3,8 @@
 **Date**: 2026-11-09
 **Status**: Accepted
 
+> **Amended by [0017](../0017-email-required-sign-up/index.md) on 2026-11-16.** Friend reset is removed, so the story about helping a locked out friend, **AC-9** (the "Help them back in" button and the yes or no flag) and the `createFriendResetAction` row of the API surface no longer apply. An invite's friendship is now made when the new person confirms their email, not when they sign up. The old text below stays as history.
+
 ## Summary
 
 This spec adds one new page, Circle, where you see your friends, answer friend requests, find someone by exact username, and invite someone who is not in the app yet with a one time link. The rules behind all of this already exist in the data layer (specs 0002 and 0003), so the work is mostly screens, Server Actions (the forms' server side functions), and a few small data additions. Two limits keep it safe: 30 username lookups and 10 new requests per 15 minutes, and at most 5 open invite links at a time. Pin a Moment and Echoes both need this page to exist first, because Companions are picked from friends.

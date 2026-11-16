@@ -11,7 +11,7 @@ The shared building blocks for every screen: buttons, fields, cards, dialog, toa
 - Touch targets are at least 44px (`min-h-11`). Meaning never rests on color alone: banners and field errors carry an icon and words.
 - Errors and notices use `Banner` (danger is `role="alert"`, the rest `role="status"`). `Toast` is for short outcomes and is hidden behind an open `Dialog`, so show failures inside the dialog with a `Banner`.
 - `Dialog` is a native `<dialog>` and returns focus to what opened it. Only one is open at a time.
-- `OneTimeLink` shows a link once (read only box, Copy, and Share where the browser has it). Reset links and invite links both use it.
+- `OneTimeLink` shows a link once (read only box, Copy, and Share where the browser has it). Invite links use it.
 - Show a person with `Avatar` (color comes from a hash of their id). Dates that depend on the viewer use `LocalDate` from `src/components/auth`.
 
 ## Tests

@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /*
   Moments design system (spec 0004). Every color, radius, shadow, motion timing and type size lives
@@ -14,58 +14,60 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #1a1410;
-  --card: #251d17;
-  --raised: #2e251d;
-  --foreground: #f3ebe1;
-  --muted: #b3a595;
-  --border: #3d3228;
-  --border-strong: #7d6e5f;
-  --accent: #e08a5f;
-  --accent-foreground: #1a1410;
-  --accent-hover: #f0a07a;
+  --background: #171220;
+  --card: #201a2b;
+  --raised: #2c2338;
+  --foreground: #f1ebf7;
+  --muted: #b3a7c2;
+  --border: #3a3049;
+  --border-strong: #857896;
+  --accent: #b99ae0;
+  --accent-foreground: #171220;
+  --accent-hover: #c8aeea;
   --danger: #ff8c80;
-  --danger-foreground: #1a1410;
-  --success: #7fcf8d;
+  --danger-foreground: #171220;
+  --success: #829782;
   --scrim: rgb(0 0 0 / 0.6);
   --on-scrim: #ffffff;
-  --glow: rgb(224 138 95 / 0.28);
+  --elevation-1: 0 1px 0 rgb(0 0 0 / 0.35);
+  --elevation-2: 0 8px 24px rgb(0 0 0 / 0.45);
   --avatar-1: #8a4b2f;
   --avatar-2: #5d6b3a;
   --avatar-3: #3f6670;
   --avatar-4: #6b4a73;
   --avatar-5: #7a5f2a;
   --avatar-6: #4d5d7d;
-  --avatar-text: #f3ebe1;
+  --avatar-text: #f1ebf7;
 }
 
 /* Light tokens. Same warm family, brighter. */
 :root[data-theme="light"],
 [data-theme="light"] {
   color-scheme: light;
-  --background: #faf6f0;
+  --background: #faf8fd;
   --card: #ffffff;
-  --raised: #ffffff;
-  --foreground: #2b2118;
-  --muted: #6f6256;
-  --border: #e4d9cc;
-  --border-strong: #8a7a6a;
-  --accent: #b4532a;
+  --raised: #f2eef8;
+  --foreground: #241d2e;
+  --muted: #655b73;
+  --border: #e6dff0;
+  --border-strong: #857896;
+  --accent: #6d4aa8;
   --accent-foreground: #ffffff;
-  --accent-hover: #9a4322;
+  --accent-hover: #5a3a91;
   --danger: #a3261b;
   --danger-foreground: #ffffff;
   --success: #2f6b3a;
   --scrim: rgb(0 0 0 / 0.6);
   --on-scrim: #ffffff;
-  --glow: rgb(180 83 42 / 0.22);
+  --elevation-1: 0 1px 2px rgb(36 29 46 / 0.06), 0 2px 8px rgb(36 29 46 / 0.05);
+  --elevation-2: 0 8px 24px rgb(36 29 46 / 0.12);
   --avatar-1: #f0c9b3;
   --avatar-2: #d3dcb0;
   --avatar-3: #bcd8dd;
   --avatar-4: #dcc7e0;
   --avatar-5: #ecdba6;
   --avatar-6: #c6d0e6;
-  --avatar-text: #2b2118;
+  --avatar-text: #241d2e;
 }
 
 /* Motion and layout values that do not change with the theme. */
@@ -75,28 +77,8 @@
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   /* Critically damped feel: fast out, a long quiet settle, no overshoot. */
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
-  /* The floating tab bar: its height plus the gap under it. Toasts sit above this. */
+  /* The tab bar: its height plus the gap under it. Toasts sit above this. */
   --tabbar-height: 5.5rem;
-}
-
-/* The floating layer (tab bar): a translucent material over the page, never stacked on another. */
-:root,
-[data-theme="dark"] {
-  --material: rgb(37 29 23 / 0.72);
-}
-:root[data-theme="light"],
-[data-theme="light"] {
-  --material: rgb(255 255 255 / 0.78);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :root,
-  [data-theme="dark"] {
-    --material: #251d17;
-  }
-  :root[data-theme="light"],
-  [data-theme="light"] {
-    --material: #ffffff;
-  }
 }
 
 @theme inline {
@@ -115,7 +97,6 @@
   --color-success: var(--success);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
-  --color-glow: var(--glow);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-2: var(--avatar-2);
   --color-avatar-3: var(--avatar-3);
@@ -128,31 +109,33 @@
   --font-serif: var(--font-fraunces);
   --font-mono: var(--font-geist-mono);
 
-  --color-material: var(--material);
-
-  --shadow-glow: 0 0 0 1px var(--glow), 0 8px 28px var(--glow);
+  --shadow-elevation-1: var(--elevation-1);
+  --shadow-elevation-2: var(--elevation-2);
 }
 
 @theme {
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
 
   --container-narrow: 28rem;
-  --container-feed: 42rem;
+  --container-feed: 43rem;
   --container-wide: 64rem;
-  --container-gallery: 76rem;
+  --container-page: 72rem;
 
-  /* Type scale. Sizes match Tailwind's defaults (caption is text-xs, small is text-sm, body is text-base). */
+  /* Type scale (spec 0012). Serif for display, h1 and h2; sans for everything else. Weights used: 400, 500, 600. */
   --text-display: 2.25rem;
   --text-display--line-height: 1.15;
-  --text-h1: 1.875rem;
+  --text-h1: 1.75rem;
   --text-h1--line-height: 1.2;
-  --text-h2: 1.5rem;
+  --text-h2: 1.375rem;
   --text-h2--line-height: 1.25;
-  --text-h3: 1.25rem;
+  --text-h3: 1.125rem;
   --text-h3--line-height: 1.35;
+  --text-base--line-height: 1.6;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.4;
 }
 
 @layer base {
@@ -171,7 +154,7 @@
   h1,
   h2 {
     font-family: var(--font-serif), Georgia, serif;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.01em;
   }
   h1 {
@@ -232,11 +215,12 @@
     max-height: 90dvh;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    background: var(--raised);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--elevation-2);
     color: var(--foreground);
     opacity: 0;
-    transform: translateY(8px);
+    transform: scale(0.98);
     transition:
       opacity var(--duration-base) var(--ease-soft),
       transform var(--duration-base) var(--ease-soft),
@@ -250,11 +234,16 @@
   @starting-style {
     .moments-dialog[open] {
       opacity: 0;
-      transform: translateY(8px);
+      transform: scale(0.98);
     }
   }
   .moments-dialog::backdrop {
     background: var(--scrim);
+  }
+
+  /* The grab handle on the phone sheet (spec 0012). Always in the markup, shown only on phones. */
+  .sheet-handle {
+    display: none;
   }
 
   /* The photo viewer: wider on tablets and desktops (spec 0006). */
@@ -266,6 +255,17 @@
 
   /* On phones the same dialog is a bottom sheet. */
   @media (max-width: 767.98px) {
+    .sheet-handle {
+      display: block;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0.5rem auto 0;
+      border-radius: 9999px;
+      background: var(--border-strong);
+    }
+    .moments-dialog[data-wide] .sheet-handle {
+      display: none;
+    }
     .moments-dialog {
       margin: auto 0 0 0;
       width: 100%;
@@ -296,6 +296,13 @@
   :root:has([data-tab-bar]) .toast-region {
     bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 0.5rem);
   }
+  /* Spec 0014 AC-10: New Moment is a focused task, so on phones its Share bar replaces the tab bar. */
+  :root:has([data-hide-tab-bar]) [data-tab-bar] {
+    display: none;
+  }
+  :root:has([data-hide-tab-bar]) .toast-region {
+    bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
+  }
   @media (min-width: 768px) {
     .toast-region,
     :root:has([data-tab-bar]) .toast-region {
@@ -315,7 +322,7 @@
     transition: transform var(--duration-fast) var(--ease-settle);
   }
   .press:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
   .skeleton {
@@ -377,6 +384,52 @@
   }
 }
 
+/* The like heart pops when it fills (spec 0013 AC-7). Reduced motion shortens every animation above. */
+.heart-pop {
+  animation: heart-pop 200ms var(--ease-settle) both;
+}
+@keyframes heart-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The lead photo morphs into the Moment page (spec 0013 AC-12). Off under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/*
+  The ink theme change (spec 0015). src/lib/ink-transition.ts adds .theme-ink for the length of the run and animates
+  a clip-path on the new picture (the shape comes from src/lib/ink-shape.ts). The old page stays put and the new
+  theme shows only inside the ink, so the ink is the new theme itself and no color is named here. Colour
+  transitions are off while it runs so the new picture is never taken mid blend.
+*/
+html.theme-ink *,
+html.theme-ink *::before,
+html.theme-ink *::after {
+  transition: none !important;
+}
+html.theme-ink::view-transition-old(root),
+html.theme-ink::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Hidden until the ink starts, so the new picture never shows whole for a frame before it. */
+html.theme-ink::view-transition-new(root) {
+  clip-path: circle(0);
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -397,7 +450,7 @@
     left: 0;
     z-index: 100;
     height: env(safe-area-inset-top);
-    background: #1a1410;
+    background: #171220;
     pointer-events: none;
   }
 

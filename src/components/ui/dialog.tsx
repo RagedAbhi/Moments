@@ -19,6 +19,7 @@ export function Dialog({
   title,
   children,
   wide = false,
+  returnFocus,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +27,8 @@ export function Dialog({
   children: ReactNode;
   /** Tablets and desktops get a wider dialog (the photo viewer). Phones are always a full width sheet. */
   wide?: boolean;
+  /** Where focus goes on close, when what opened the dialog is gone or hidden (a menu item). Default: the opener. */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
@@ -59,13 +62,15 @@ export function Dialog({
       data-wide={wide || undefined}
       onClose={() => {
         if (openDialog === ref.current) openDialog = null;
-        if (opener.current instanceof HTMLElement) opener.current.focus();
+        const target = returnFocus?.() ?? opener.current;
+        if (target instanceof HTMLElement) target.focus();
         onClose();
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
+      <div className="sheet-handle" aria-hidden="true" />
       <div className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-h2">

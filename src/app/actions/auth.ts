@@ -3,12 +3,30 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { changePassword, discardToken, requestReset, resetPassword, setEmail, verifyEmail } from "@/lib/data/account";
-import { bumpSessionVersion, createFriendReset, dismissResetNotice, releaseSignup, reserveSignup } from "@/lib/data/auth-flows";
+import {
+  changePassword,
+  changePendingEmail,
+  discardToken,
+  requestReset,
+  resendVerification,
+  resetPassword,
+  setEmail,
+  startVerification,
+  verifyEmail,
+} from "@/lib/data/account";
+import { bumpSessionVersion, releaseSignup, reserveSignup } from "@/lib/data/auth-flows";
 import { isDataError, type DataError } from "@/lib/data/errors";
-import { isValidDisplayName, isValidPassword, isValidUsername, normalizeUsername } from "@/lib/data/rules";
-import { createUser, verifyLogin } from "@/lib/data/users";
-import { EmailSendError, resetLink, sendResetEmail, sendVerifyEmail } from "@/lib/email";
+import {
+  isValidDisplayName,
+  isValidEmail,
+  isValidPassword,
+  isValidUsername,
+  maskEmail,
+  normalizeEmail,
+  normalizeUsername,
+} from "@/lib/data/rules";
+import { checkCredentials, createUser, verifyLogin } from "@/lib/data/users";
+import { EmailSendError, sendResetEmail, sendVerifyEmail } from "@/lib/email";
 import type { FormState } from "@/lib/form-state";
 import { clientIp } from "@/lib/ip";
 import { MESSAGES, type LinkReason } from "@/lib/messages";
@@ -53,13 +71,15 @@ function inviteMessage(error: DataError): string | null {
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
   const username = normalizeUsername(text(formData, "username"));
   const displayName = text(formData, "displayName");
+  const email = normalizeEmail(text(formData, "email"));
   const password = text(formData, "password");
   const invite = text(formData, "invite") || undefined;
-  const values = { username: text(formData, "username"), displayName };
+  const values = { username: text(formData, "username"), displayName, email: text(formData, "email") };
 
   const errors: Record<string, string> = {};
   if (!isValidUsername(username)) errors.username = MESSAGES.usernameInvalid;
   if (!isValidDisplayName(displayName)) errors.displayName = MESSAGES.displayNameInvalid;
+  if (!isValidEmail(email)) errors.email = MESSAGES.emailInvalid;
   if (!isValidPassword(password)) errors.password = MESSAGES.passwordInvalid;
   if (Object.keys(errors).length > 0) return { errors, values };
 
@@ -77,10 +97,11 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
 
   let created;
   try {
-    created = await createUser({ username, displayName, password, inviteToken: invite });
+    created = await createUser({ username, displayName, password, email, inviteToken: invite });
   } catch (error) {
     await releaseSignup(reservation); // a failed sign up does not burn the limit
     if (isDataError(error, "USERNAME_TAKEN")) return { errors: { username: MESSAGES.usernameTaken }, values };
+    if (isDataError(error, "EMAIL_TAKEN")) return { errors: { email: MESSAGES.emailTaken }, values };
     if (isDataError(error)) {
       const message = inviteMessage(error);
       if (message) return { message, values };
@@ -88,9 +109,30 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     throw error;
   }
 
-  await createSession(created.id, created.sessionVersion);
+  // Spec 0017 AC-2: the account is pending. No session until the email is confirmed.
   logAuth("sign_up", created.id);
-  redirect("/");
+  try {
+    const { token, address } = await startVerification(created.id);
+    try {
+      await sendVerifyEmail(address, token);
+    } catch (error) {
+      await discardToken(token); // no usable link is left behind (AC-8)
+      return pendingAfterSendFailure(error, username, address);
+    }
+  } catch (error) {
+    if (isDataError(error, "THROTTLED")) return { pending: { username, maskedEmail: maskEmail(email) }, message: MESSAGES.throttled };
+    throw error;
+  }
+  return { ok: true, sentTo: email, message: MESSAGES.checkYourEmail };
+}
+
+/** Spec 0017 AC-8: the account exists, so show the pending panel (resend, change address) instead of a plain error. */
+function pendingAfterSendFailure(error: unknown, username: string, address: string): FormState {
+  const noDomain = error instanceof EmailSendError && error.reason === "NO_DOMAIN";
+  return {
+    pending: { username, maskedEmail: maskEmail(address) },
+    message: noDomain ? MESSAGES.noSendingDomain : MESSAGES.emailSendFailed,
+  };
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -112,6 +154,11 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
       return { message: MESSAGES.wrongCredentials, values: { username } };
     }
     throw error;
+  }
+
+  if (user.pending) {
+    // Spec 0017 AC-4: right password, email not confirmed. No session, and not counted as a failure.
+    return { pending: { username: user.username, maskedEmail: user.maskedEmail }, values: { username } };
   }
 
   await createSession(user.id, user.sessionVersion);
@@ -225,37 +272,85 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
 
 export async function verifyEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const token = text(formData, "token");
+  let firstConfirmation = false;
   try {
-    const { userId } = await verifyEmail(token);
-    logAuth("email_verified", userId);
-    return { ok: true };
+    const result = await verifyEmail(token);
+    firstConfirmation = result.firstConfirmation;
+    logAuth("email_verified", result.userId);
   } catch (error) {
-    if (isDataError(error, "EMAIL_TAKEN")) return { message: MESSAGES.emailTaken };
+    if (isDataError(error, "EMAIL_TAKEN")) return { message: MESSAGES.emailTakenAtConfirm };
     const reason = linkReasonFor(error);
     if (reason) return { linkReason: reason };
     throw error;
   }
+  // Spec 0017 AC-5: the link proves the mailbox, not the password, so it does not sign anyone in.
+  if (firstConfirmation) redirect("/sign-in?verified=1");
+  return { ok: true };
 }
 
-// ---- Friend reset and the notice ---------------------------------------------------------------
+// ---- Pending accounts: a new link, or a different address (spec 0017) ---------------------------
 
-/** For the Friends feature's "Help them back in" button. The link is shown once. */
-export async function createFriendResetAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await verifySession();
-  const friendId = text(formData, "friendId");
+/** AC-6. Same reply whatever happens, so the form never reveals which accounts exist or are pending. */
+export async function resendVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const username = text(formData, "username");
+  const ip = clientIp(await headers());
+  const reply: FormState = { ok: true, message: MESSAGES.verifyResendReply };
+
   try {
-    const { token } = await createFriendReset(viewer.id, friendId);
-    logAuth("friend_reset_created", viewer.id, friendId);
-    return { ok: true, link: resetLink(token) };
+    const request = await resendVerification({ username, ip });
+    if (request) {
+      logAuth("verification_resent", request.userId);
+      try {
+        await sendVerifyEmail(request.address, request.token);
+      } catch (error) {
+        await discardToken(request.token);
+        if (error instanceof EmailSendError && error.reason === "NO_DOMAIN") return { message: MESSAGES.noSendingDomain };
+        return { message: MESSAGES.emailSendFailed };
+      }
+    }
   } catch (error) {
-    if (isDataError(error, "THROTTLED")) return { message: MESSAGES.throttled };
-    if (isDataError(error, "CANNOT_HELP")) return { message: MESSAGES.couldNotHelp };
+    if (!isDataError(error, "THROTTLED")) console.error("[auth] resend failed");
+  }
+  return reply;
+}
+
+/** AC-7. Needs the password, so a stranger cannot redirect someone else's pending account. */
+export async function changePendingEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const username = text(formData, "username");
+  const password = text(formData, "password");
+  const address = normalizeEmail(text(formData, "address"));
+  const ip = clientIp(await headers());
+  const values = { address: text(formData, "address") };
+
+  if (!isValidEmail(address)) return { errors: { address: MESSAGES.emailInvalid }, values };
+
+  let account;
+  try {
+    account = await checkCredentials({ username, password, ip });
+  } catch (error) {
+    if (isDataError(error, "THROTTLED")) return { message: MESSAGES.throttled, values };
+    if (isDataError(error, "INVALID_CREDENTIALS")) return { message: MESSAGES.wrongCredentials, values };
     throw error;
   }
-}
+  if (!account.pending) return { message: MESSAGES.alreadyConfirmed, values };
 
-export async function dismissResetNoticeAction(): Promise<void> {
-  const viewer = await verifySession();
-  await dismissResetNotice(viewer.id);
-  revalidatePath("/");
+  let result;
+  try {
+    result = await changePendingEmail(account.id, { address, ip });
+  } catch (error) {
+    if (isDataError(error, "INVALID_EMAIL")) return { errors: { address: MESSAGES.emailInvalid }, values };
+    if (isDataError(error, "EMAIL_TAKEN")) return { errors: { address: MESSAGES.emailTaken }, values };
+    if (isDataError(error, "THROTTLED")) return { message: MESSAGES.throttled, values };
+    throw error;
+  }
+
+  try {
+    await sendVerifyEmail(result.address, result.token);
+  } catch (error) {
+    await discardToken(result.token);
+    const noDomain = error instanceof EmailSendError && error.reason === "NO_DOMAIN";
+    return { message: noDomain ? MESSAGES.noSendingDomain : MESSAGES.emailSendFailed, values };
+  }
+  logAuth("pending_email_changed", account.id);
+  return { ok: true, sentTo: result.address, message: MESSAGES.checkYourEmail };
 }

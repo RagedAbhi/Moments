@@ -6,6 +6,7 @@ import type { CreateResult } from "@/app/actions/moments";
 import type { FormState } from "@/lib/form-state";
 import { NewMoment } from "./new-moment";
 import { PeoplePicker, type Chosen } from "./people-picker";
+import { isPhotoFile } from "./photo-area";
 import { PhotoTiles } from "./photo-tiles";
 import { reorderTiles, type PhotoTile } from "./use-photo-uploads";
 
@@ -63,54 +64,120 @@ const friends = [
 function renderNew(people = friends) {
   return render(<NewMoment momentId="m1" token="t" me={me} friends={people} />);
 }
-/** Step 1 to step 2 without photos. */
+/** The one screen, with no photos (spec 0014). */
 function compose(people = friends) {
   renderNew(people);
-  fireEvent.click(screen.getByRole("button", { name: "Write without photos" }));
 }
 
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const submit = () => fireEvent.submit(document.querySelector("form")!);
 const dateDialog = () => screen.getByRole("dialog", { name: "When was it?", hidden: true });
 const search = (value: string) => fireEvent.change(screen.getByLabelText(/Search your friends/), { target: { value } });
+/** Waits past the short typing pause, so the automatic exact lookup has run (spec 0006 AC-8). */
+const lookupDone = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 750)); });
 
-describe("NewMoment steps (AC-2)", () => {
-  it("starts with a big Add photos button and a Write without photos link", () => {
+describe("NewMoment one screen (spec 0014 AC-1, AC-5)", () => {
+  it("shows the photo area and every field at once, with no steps", () => {
     renderNew();
-    expect(screen.getByRole("button", { name: /Add photos/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Write without photos" })).toBeTruthy();
-    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add photos" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Write without photos" })).toBeNull();
+    expect(screen.getByLabelText("Title, optional")).toBeTruthy();
+    expect(screen.getByLabelText(/Caption/)).toBeTruthy();
   });
 
-  it("moves to step 2 at once when photos are chosen, and Share waits for them (AC-15)", () => {
+  it("keeps the text when photos are added, and Share waits for them (spec 0006 AC-15)", () => {
     renderNew();
+    type("Title, optional", "Beach day");
     const file = new File(["x"], "a.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Choose photos"), { target: { files: [file] } });
-    expect(screen.getByLabelText("Title")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Add more/ })).toBeTruthy();
-    type("Title", "Beach day");
+    expect((screen.getByLabelText("Title, optional") as HTMLInputElement).value).toBe("Beach day");
+    expect(screen.getByRole("button", { name: "Add photos" })).toBeTruthy();
     expect(screen.getByText("Share is waiting for your photos to finish.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
-describe("NewMoment title, caption and date (AC-4 to AC-6)", () => {
-  it("disables Share with a line saying why until a title is typed", () => {
+describe("drop to add photos (spec 0014 AC-6)", () => {
+  const dropEvent = (type: string, files: File[] = []) => {
+    const event = new Event(type, { cancelable: true, bubbles: true }) as DragEvent;
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files } });
+    return event;
+  };
+
+  it("adds dropped images, cancels the browser's own handling, and says when files were not photos", () => {
+    renderNew();
+    const over = dropEvent("dragenter");
+    act(() => {
+      window.dispatchEvent(over);
+    });
+    expect(over.defaultPrevented).toBe(true);
+    expect(screen.getByText("Drop to add photos")).toBeTruthy();
+    const drop = dropEvent("drop", [new File(["x"], "a.jpg", { type: "image/jpeg" }), new File(["y"], "notes.txt", { type: "text/plain" })]);
+    act(() => {
+      window.dispatchEvent(drop);
+    });
+    expect(drop.defaultPrevented).toBe(true);
+    expect(screen.queryByText("Drop to add photos")).toBeNull();
+    expect(screen.getByRole("list", { name: "Your photos" })).toBeTruthy();
+    expect(screen.getByText("Only photos can be added.")).toBeTruthy();
+  });
+
+  it("treats a typeless .heic file as a photo, and ignores drags that carry no files", () => {
+    expect(isPhotoFile(new File(["x"], "IMG_1.HEIC", { type: "" }))).toBe(true);
+    expect(isPhotoFile(new File(["x"], "doc.pdf", { type: "" }))).toBe(false);
+    renderNew();
+    const text = new Event("drop", { cancelable: true }) as DragEvent;
+    Object.defineProperty(text, "dataTransfer", { value: { types: ["text/plain"], files: [] } });
+    act(() => {
+      window.dispatchEvent(text);
+    });
+    expect(text.defaultPrevented).toBe(false);
+  });
+
+  it("stops listening when the page goes away", () => {
+    const { unmount } = renderNew();
+    unmount();
+    const drop = dropEvent("drop", [new File(["x"], "a.jpg", { type: "image/jpeg" })]);
+    window.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(false);
+  });
+});
+
+describe("minimum content and the optional title (spec 0014 AC-2, AC-3)", () => {
+  it("disables Share with a line saying why until there is a photo, a title or a caption", () => {
     compose();
     expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Add a title to share.")).toBeTruthy();
+    expect(screen.getByText("Add a photo, a title or a caption to share.")).toBeTruthy();
     submit();
     expect(create).not.toHaveBeenCalled();
-    type("Title", "Beach day");
+    type(/Caption/, "  ");
+    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
+    type(/Caption/, "Just words");
+    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(false);
+    type(/Caption/, "");
+    type("Title, optional", "Only a title");
     expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("shows the date hint always, and what a partial date will save", () => {
+    compose();
+    fireEvent.click(screen.getByRole("button", { name: /Date: 9 November 2026/ }));
+    const dialog = dateDialog();
+    expect(within(dialog).getByText(/Not sure of the exact day\? Choose just a year or a month\./)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(/Month/), { target: { value: "" } });
+    expect(within(dialog).getByText("Leave blank if you only know the year.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.getByText(/Year only\. No month or day is saved\./)).toBeTruthy();
+  });
+});
+
+describe("NewMoment title, caption and date (AC-4 to AC-6)", () => {
   it("blocks an over long title and caption without cutting them", () => {
     compose();
-    type("Title", "x".repeat(121));
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toHaveLength(121);
+    type("Title, optional", "x".repeat(121));
+    expect((screen.getByLabelText("Title, optional") as HTMLInputElement).value).toHaveLength(121);
     expect(screen.getByText("Use 120 characters or fewer.")).toBeTruthy();
-    type("Title", "ok");
+    type("Title, optional", "ok");
     type(/Caption/, "y".repeat(5001));
     expect(screen.getByText("Use 5000 characters or fewer.")).toBeTruthy();
     submit();
@@ -151,7 +218,7 @@ describe("NewMoment title, caption and date (AC-4 to AC-6)", () => {
 
   it("blocks Share for a year out of range, and says so", () => {
     compose();
-    type("Title", "Old");
+    type("Title, optional", "Old");
     fireEvent.click(screen.getByRole("button", { name: /Date: 9 November 2026/ }));
     fireEvent.change(within(dateDialog()).getByLabelText("Year"), { target: { value: "1849" } });
     expect(screen.getByText("Enter a year from 1850 to 2100 to share.")).toBeTruthy();
@@ -163,11 +230,11 @@ describe("NewMoment sharing (AC-10, AC-17, AC-18)", () => {
   it("sends the typed values, the date and the tagged people", async () => {
     create.mockResolvedValue(undefined);
     compose();
-    type("Title", "Beach day");
+    type("Title, optional", "Beach day");
     type(/Caption/, "Sunny");
     type(/Place/, "Goa");
     search("pal two");
-    fireEvent.click(screen.getByRole("button", { name: /^Pal Two @/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Pal Two @/ }));
     await act(async () => submit());
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -189,27 +256,60 @@ describe("NewMoment sharing (AC-10, AC-17, AC-18)", () => {
     let finish: (value: CreateResult | undefined) => void = () => undefined;
     create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     compose();
-    type("Title", "Beach day");
+    type("Title, optional", "Beach day");
     await act(async () => submit());
     await act(async () => submit());
     expect(create).toHaveBeenCalledTimes(1);
     await act(async () => finish(undefined));
   });
 
+  it("shares words only with an empty title (spec 0014 AC-2, AC-3)", async () => {
+    create.mockResolvedValue(undefined);
+    compose();
+    type(/Caption/, "Just words");
+    await act(async () => submit());
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: "", story: "Just words", keepsakes: [] }));
+  });
+
+  it("locks the fields and Cancel while sharing, and shows Sharing (spec 0014 AC-11)", async () => {
+    let finish: (value: CreateResult | undefined) => void = () => undefined;
+    create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    compose();
+    type("Title, optional", "Beach day");
+    await act(async () => submit());
+    expect((document.querySelector("fieldset") as HTMLFieldSetElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Sharing/ })).toBeTruthy();
+    await act(async () => finish({ status: "error", message: "Could not share." }));
+    expect((document.querySelector("fieldset") as HTMLFieldSetElement).disabled).toBe(false);
+    expect(screen.getByRole("alert").textContent).toContain("Could not share.");
+  });
+
+  it("shows a field refusal under the field and other refusals in the banner (spec 0014 AC-12)", async () => {
+    create.mockResolvedValue({ status: "error", message: "Please check the form.", fields: { place: "Too long." } });
+    compose();
+    type(/Caption/, "Words");
+    await act(async () => submit());
+    expect(screen.getByText("Too long.")).toBeTruthy();
+    create.mockResolvedValue({ status: "error", message: "Add a photo, a title or a caption to share." });
+    await act(async () => submit());
+    expect(screen.getByRole("alert").textContent).toContain("Add a photo");
+  });
+
   it("keeps the page and shows a sign in link in a new tab when the session ended", async () => {
     create.mockResolvedValue({ status: "signed_out" });
     compose();
-    type("Title", "Beach day");
+    type("Title, optional", "Beach day");
     await act(async () => submit());
     const link = screen.getByRole("link", { name: "Sign in" });
     expect(link.getAttribute("target")).toBe("_blank");
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Beach day");
+    expect((screen.getByLabelText("Title, optional") as HTMLInputElement).value).toBe("Beach day");
   });
 
   it("treats an unexpected HTML reply as signed out", async () => {
     create.mockRejectedValue(new Error("An unexpected response was received from the server."));
     compose();
-    type("Title", "Beach day");
+    type("Title, optional", "Beach day");
     await act(async () => submit());
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
   });
@@ -221,9 +321,9 @@ describe("NewMoment sharing (AC-10, AC-17, AC-18)", () => {
       badPeople: ["u2"],
     });
     compose();
-    type("Title", "Beach day");
+    type("Title, optional", "Beach day");
     search("palone");
-    fireEvent.click(screen.getByRole("button", { name: /^Pal One @/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Pal One @/ }));
     await act(async () => submit());
     expect(screen.getAllByText(/can't be added any more/i).length).toBeGreaterThan(0);
   });
@@ -236,7 +336,7 @@ describe("leave guard (AC-19)", () => {
     window.dispatchEvent(clean);
     expect(clean.defaultPrevented).toBe(false);
 
-    type("Title", "x");
+    type("Title, optional", "x");
     const dirty = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
@@ -257,7 +357,7 @@ describe("leave guard (AC-19)", () => {
     expect(push).toHaveBeenCalledWith("/");
 
     push.mockReset();
-    type("Title", "x");
+    type("Title, optional", "x");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
@@ -272,14 +372,61 @@ function Harness({ initial = [] as Chosen[], people = friends }: { initial?: Cho
   return <PeoplePicker me={me} friends={people} value={value} onChange={setValue} />;
 }
 
+describe("PeoplePicker keyboard (search, pick and add without the mouse)", () => {
+  const searchBox = () => screen.getByLabelText(/Search your friends/);
+
+  it("Enter picks the first match and keeps the focus in the box, without submitting the Moment", () => {
+    compose();
+    search("pal");
+    fireEvent.keyDown(searchBox(), { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Remove Pal One" })).toBeTruthy();
+    expect((searchBox() as HTMLInputElement).value).toBe("");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("the arrows move the highlight, Enter picks it, and Escape clears the search", () => {
+    compose();
+    search("pal");
+    fireEvent.keyDown(searchBox(), { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: /^Pal Two @/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(searchBox(), { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Remove Pal Two" })).toBeTruthy();
+    search("zzz");
+    fireEvent.keyDown(searchBox(), { key: "Escape" });
+    expect((searchBox() as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows an unknown username as a row by itself, and Enter sends the request and tags them", async () => {
+    lookup.mockResolvedValue({ ok: true, status: "none", person: { id: "u9", displayName: "New Person" } });
+    send.mockResolvedValue({ ok: true, status: "sent" });
+    compose();
+    search("newperson");
+    await lookupDone();
+    expect(screen.getByRole("option", { name: /Send request and tag/ }).getAttribute("aria-selected")).toBe("true");
+    await act(async () => {
+      fireEvent.keyDown(searchBox(), { key: "Enter" });
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Pending")).toBeTruthy();
+  });
+
+  it("adds someone who is already a friend in the same step as the lookup", async () => {
+    lookup.mockResolvedValue({ ok: true, status: "accepted", person: { id: "u9", displayName: "Late Friend" } });
+    compose();
+    search("latefriend");
+    await lookupDone();
+    expect(screen.getByRole("button", { name: "Remove Late Friend" })).toBeTruthy();
+  });
+});
+
 describe("PeoplePicker (AC-7 to AC-9)", () => {
   it("filters friends by name or username, ignores case and a leading @", () => {
     render(<Harness />);
     search("@PALTW");
-    expect(screen.getByRole("button", { name: /^Pal Two @/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^Pal Two @/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pal One/ })).toBeNull();
     search("one");
-    expect(screen.getByRole("button", { name: /^Pal One @/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^Pal One @/ })).toBeTruthy();
   });
 
   it("lists nobody until something is typed", () => {
@@ -290,31 +437,36 @@ describe("PeoplePicker (AC-7 to AC-9)", () => {
   it("adds a removable chip, always shows You, and never lists a person twice", () => {
     render(<Harness />);
     search("pal");
-    fireEvent.click(screen.getByRole("button", { name: /^Pal One @/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Pal One @/ }));
     const chips = screen.getByRole("list", { name: "People on this Moment" });
     expect(within(chips).getByText("You")).toBeTruthy();
     expect(within(chips).getByText("Pal One")).toBeTruthy();
     search("pal one");
-    expect((screen.getByRole("button", { name: /^Pal One @/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("option", { name: /^Pal One @/ }).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Remove Pal One" }));
     expect(within(chips).queryByText("Pal One")).toBeNull();
   });
 
-  it("offers Find @name only for a full valid username that is not a friend", () => {
+  it("looks a name up by itself, only for a full valid username that matches none of your friends", async () => {
+    lookup.mockResolvedValue({ message: "No one has that username." });
     render(<Harness />);
     search("ab");
-    expect(screen.queryByRole("button", { name: /Find @/ })).toBeNull();
+    await lookupDone();
     search("palone");
-    expect(screen.queryByRole("button", { name: /Find @/ })).toBeNull();
+    await lookupDone();
+    expect(lookup).not.toHaveBeenCalled();
+    expect(screen.queryByRole("option", { name: /Find @/ })).toBeNull();
     search("@newperson");
-    expect(screen.getByRole("button", { name: "Find @newperson" })).toBeTruthy();
+    await lookupDone();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup.mock.calls[0][1].get("username")).toBe("newperson");
   });
 
   it("says no one has that username when the lookup finds nobody", async () => {
     lookup.mockResolvedValue({ message: "No one has that username." });
     render(<Harness />);
     search("nobody1");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @nobody1" })));
+    await lookupDone();
     expect(screen.getByText("No one has that username.")).toBeTruthy();
     expect(lookup.mock.calls[0][1].get("username")).toBe("nobody1");
   });
@@ -324,8 +476,8 @@ describe("PeoplePicker (AC-7 to AC-9)", () => {
     send.mockResolvedValue({ ok: true, status: "sent", message: "Request sent." });
     render(<Harness />);
     search("newperson");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @newperson" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send request and tag" })));
+    await lookupDone();
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /Send request and tag/ })));
     expect(send.mock.calls[0][1].get("personId")).toBe("u9");
     const chips = screen.getByRole("list", { name: "People on this Moment" });
     expect(within(chips).getByText("Pending")).toBeTruthy();
@@ -337,13 +489,13 @@ describe("PeoplePicker (AC-7 to AC-9)", () => {
     respond.mockResolvedValue({ ok: true, status: "accepted", message: "Request accepted." });
     render(<Harness />);
     search("newperson");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @newperson" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Accept and tag" })));
+    await lookupDone();
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /Accept and tag/ })));
     const chips = screen.getByRole("list", { name: "People on this Moment" });
     expect(within(chips).getByText("New Person")).toBeTruthy();
     expect(within(chips).queryByText("Pending")).toBeNull();
     search("newper");
-    expect(screen.getByRole("button", { name: /^New Person @/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^New Person @/ })).toBeTruthy();
   });
 
   it("adds no chip and shows the Circle message when sending is refused", async () => {
@@ -351,8 +503,8 @@ describe("PeoplePicker (AC-7 to AC-9)", () => {
     send.mockResolvedValue({ message: "You have sent a lot of requests. Please try again later." });
     render(<Harness />);
     search("newperson");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @newperson" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send request and tag" })));
+    await lookupDone();
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /Send request and tag/ })));
     expect(screen.getByText(/sent a lot of requests/)).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "People on this Moment" })).queryByText("New Person")).toBeNull();
   });
@@ -361,20 +513,20 @@ describe("PeoplePicker (AC-7 to AC-9)", () => {
     lookup.mockResolvedValueOnce({ person: { id: "u1", displayName: "Me Myself" }, status: "self" });
     render(<Harness />);
     search("mememe");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @mememe" })));
+    await lookupDone();
     expect(screen.getByText("That is you.")).toBeTruthy();
 
     lookup.mockResolvedValueOnce({ ok: true, person: { id: "u8", displayName: "Sent Person" }, status: "sent" });
     search("sentone");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @sentone" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Request sent, tag until they accept" })));
+    await lookupDone();
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /Request sent, tag until they accept/ })));
     expect(send).not.toHaveBeenCalled();
     expect(within(screen.getByRole("list", { name: "People on this Moment" })).getByText("Pending")).toBeTruthy();
 
     lookup.mockResolvedValueOnce({ ok: true, person: { id: "u7", displayName: "Old Friend" }, status: "accepted" });
     search("oldone");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find @oldone" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
+    await lookupDone();
+    // Already a friend: added in the same step as the lookup.
     expect(within(screen.getByRole("list", { name: "People on this Moment" })).getByText("Old Friend")).toBeTruthy();
   });
 
@@ -499,9 +651,9 @@ describe("PhotoTiles (AC-3, AC-14)", () => {
     expect(screen.queryByText(/Picked up photo/)).toBeNull();
   });
 
-  it("disables Add more at 15 photos", () => {
+  it("disables the Add photos tile at 15 photos (spec 0014 AC-7)", () => {
     renderTiles(Array.from({ length: 15 }, (_, i) => tile({ uid: `p${i}` })));
-    expect((screen.getByRole("button", { name: /Add more/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add photos" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
