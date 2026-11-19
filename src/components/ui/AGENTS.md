@@ -12,6 +12,7 @@ The shared building blocks for every screen: buttons, fields, cards, dialog, toa
 - Errors and notices use `Banner` (danger is `role="alert"`, the rest `role="status"`). `Toast` is for short outcomes and is hidden behind an open `Dialog`, so show failures inside the dialog with a `Banner`.
 - `Dialog` is a native `<dialog>` and returns focus to what opened it. Only one is open at a time.
 - `OneTimeLink` shows a link once (read only box, Copy, and Share where the browser has it). Invite links use it.
+- On phones, a screen can hide the top bar and tab bar by rendering `HideChrome` (`src/components/shell/hide-chrome.tsx`); New Moment and the Moment page do. The top bar's page title and back arrow come from `PAGES` in `src/components/shell/top-bar-title.tsx`.
 - Show a person with `Avatar` (color comes from a hash of their id). Dates that depend on the viewer use `LocalDate` from `src/components/auth`.
 
 ## Tests

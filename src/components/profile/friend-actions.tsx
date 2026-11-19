@@ -49,7 +49,7 @@ export function FriendActions({ friend }: { friend: { id: string; displayName: s
         <Banner tone="danger">{state.ok || state.stale ? undefined : state.message}</Banner>
         <form action={action} className="flex flex-wrap justify-end gap-2">
           <input type="hidden" name="personId" value={friend.id} />
-          <Button variant="quiet" onClick={() => setOpen(false)}>
+          <Button variant="secondary" onClick={() => setOpen(false)}>
             Cancel
           </Button>
           <Button type="submit" variant="danger" busy={pending}>

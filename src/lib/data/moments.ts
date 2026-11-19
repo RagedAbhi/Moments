@@ -425,3 +425,11 @@ export type MomentLean = MomentDoc & { _id: Types.ObjectId };
 function isDuplicateKey(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: number }).code === 11000;
 }
+
+/** Spec 0018 AC-16. How many Moments the person shared (they are the author). Served by the `authorId` index. */
+export async function countAuthoredMoments(userId: string): Promise<number> {
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  await connectDb();
+  return Moment.countDocuments({ authorId: id });
+}

@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BackButton } from "@/components/post/back-button";
+import { CameraIcon } from "@/components/ui/icons";
+import { Wordmark } from "@/components/ui/wordmark";
+
+type Entry = { title: string; back?: string };
+
+// The left of the top bar names the page. A main page shows the camera mark and its name; a page you opened from
+// another shows a back arrow and its name. Any other address keeps the Moments mark.
+const PAGES: Record<string, Entry> = {
+  "/circle": { title: "Circle" },
+  "/notifications": { title: "Notifications", back: "/" },
+  "/settings": { title: "Settings", back: "/profile" },
+  "/settings/appearance": { title: "Appearance", back: "/settings" },
+  "/settings/devices": { title: "Devices", back: "/settings" },
+  "/settings/install": { title: "Install Moments", back: "/settings" },
+  "/settings/email": { title: "Email address", back: "/settings" },
+  "/settings/password": { title: "Change password", back: "/settings" },
+  "/settings/invite": { title: "Invite someone", back: "/settings" },
+  "/settings/profile": { title: "Edit profile", back: "/settings" },
+};
+
+const TITLE = "font-serif text-xl font-semibold tracking-tight";
+
+/** The Moments mark, shown before the address is known and on pages with no name of their own. */
+export function TopBarTitleFallback() {
+  return (
+    <Link
+      href="/"
+      aria-label="Moments, home"
+      className="press -mx-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1"
+    >
+      <Wordmark />
+    </Link>
+  );
+}
+
+export function TopBarTitle() {
+  const pathname = usePathname();
+  const entry = pathname
+    ? PAGES[pathname.replace(/\/$/, "") || "/"]
+    : undefined;
+
+  if (!entry) return <TopBarTitleFallback />;
+
+  if (entry.back) {
+    return (
+      <div className="flex min-w-0 items-center gap-1 justify-self-start">
+        <BackButton fallback={entry.back} />
+        <span className={TITLE}>{entry.title}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex min-h-11 items-center gap-2 justify-self-start">
+      <CameraIcon aria-hidden className="size-6 text-accent" />
+      <span className={TITLE}>{entry.title}</span>
+    </div>
+  );
+}

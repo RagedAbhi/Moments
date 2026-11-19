@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CircleSearch } from "@/components/circle/circle-search";
-import { IncomingRequestRow, OutgoingRequestRow } from "@/components/circle/friend-lists";
+import { FriendRow } from "@/components/circle/friend-row";
+import {
+  IncomingRequestRow,
+  OutgoingRequestRow,
+} from "@/components/circle/friend-lists";
 import { PageContainer } from "@/components/shell/page-container";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
-import { listRequests } from "@/lib/data/friends";
+import { listFriends, listRequests } from "@/lib/data/friends";
 import { repairPendingTagsFor } from "@/lib/data/tags";
 import { verifySession } from "@/lib/session";
 
@@ -36,26 +40,41 @@ async function Circle() {
   await repairPendingTagsFor(viewer.id);
   const requests = await listRequests(viewer.id);
   const waiting = requests.incoming.length + requests.outgoing.length;
+  const friends = await listFriends(viewer.id);
 
   return (
-    <PageContainer width="feed" className="flex flex-col gap-8">
-      <h1 className="text-display">Circle</h1>
+    <PageContainer width="feed" className="flex flex-col gap-6">
+      <h1 className="sr-only">Circle</h1>
 
       <CircleSearch />
 
-      <section id="requests" aria-labelledby="requests-heading" className="flex flex-col gap-4 scroll-mt-20">
-        <h2 id="requests-heading" className="text-h3 font-sans">
-          {waiting > 0 ? `Pending requests (${waiting})` : "Pending requests"}
+      <section
+        id="requests"
+        aria-labelledby="requests-heading"
+        className="flex flex-col gap-4 scroll-mt-20"
+      >
+        <h2
+          id="requests-heading"
+          className="flex items-center gap-2 text-h3 font-sans"
+        >
+          Friend requests{waiting > 0 ? ` (${waiting})` : ""}
         </h2>
         {waiting === 0 ? (
-          <p className="text-muted">No requests are waiting. When someone asks to join your Circle, it shows up here.</p>
+          <p className="text-sm text-muted">
+            No requests are waiting. When someone asks to join your Circle, it
+            shows up here.
+          </p>
         ) : null}
         {requests.incoming.length > 0 ? (
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-medium text-muted">Waiting on you</h3>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border rounded-lg bg-card px-4">
               {requests.incoming.map((person) => (
-                <IncomingRequestRow key={person.id} person={person} taggedCount={person.taggedCount} />
+                <IncomingRequestRow
+                  key={person.id}
+                  person={person}
+                  taggedCount={person.taggedCount}
+                />
               ))}
             </ul>
           </div>
@@ -63,13 +82,30 @@ async function Circle() {
         {requests.outgoing.length > 0 ? (
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-medium text-muted">Waiting on them</h3>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border rounded-lg bg-card px-4">
               {requests.outgoing.map((person) => (
                 <OutgoingRequestRow key={person.id} person={person} />
               ))}
             </ul>
           </div>
         ) : null}
+      </section>
+
+      <section aria-labelledby="circle-heading" className="flex flex-col gap-2">
+        <h2 id="circle-heading" className="font-sans text-h3">
+          Your Circle ({friends.length})
+        </h2>
+        {friends.length === 0 ? (
+          <p className="text-sm text-muted">
+            No one is in your Circle yet. Search above to add someone.
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {friends.map((friend) => (
+              <FriendRow key={friend.id} friend={friend} />
+            ))}
+          </ul>
+        )}
       </section>
     </PageContainer>
   );

@@ -1,17 +1,29 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { addEchoAction, prepareEchoAction } from "@/app/actions/echoes";
 import { Avatar, type Person } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { AtIcon, SendIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { EchoPreview } from "@/lib/data/feed";
 import { LIMITS } from "@/lib/data/rules";
 import { MESSAGES, formerFriendLine } from "@/lib/messages";
 import { useLeaveGuard } from "./leave-guard";
-import { MentionChips, filterMentionable, type MentionFriend } from "./mention-chips";
+import {
+  MentionChips,
+  filterMentionable,
+  type MentionFriend,
+} from "./mention-chips";
 
 export type EchoAdded = { echoCount: number; latestEchoes: EchoPreview[] };
 
@@ -22,7 +34,10 @@ type Prep =
   | { state: "failed" };
 
 /** The "@name" being typed just before the caret, if any (at the start or after a space). */
-export function mentionQuery(text: string, caret: number): { start: number; query: string } | null {
+export function mentionQuery(
+  text: string,
+  caret: number,
+): { start: number; query: string } | null {
   const before = text.slice(0, caret);
   const match = /(^|\s)@([^\s@]*)$/.exec(before);
   if (!match) return null;
@@ -87,7 +102,8 @@ export function EchoComposer({
   // Escape or a click outside closes the list.
   useEffect(() => {
     const close = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setListOpen(false);
+      if (root.current && !root.current.contains(event.target as Node))
+        setListOpen(false);
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
@@ -104,7 +120,11 @@ export function EchoComposer({
     prepareEchoAction(momentId)
       .then((result) => {
         if (result.status === "ok") {
-          setPrep({ state: "ready", echoId: result.echoId, people: result.people });
+          setPrep({
+            state: "ready",
+            echoId: result.echoId,
+            people: result.people,
+          });
         } else if (result.status === "gone") {
           setBlocked(MESSAGES.momentGone);
           onGone?.();
@@ -126,16 +146,23 @@ export function EchoComposer({
   const echoId = prep.state === "ready" ? prep.echoId : null;
   const trigger = mentionQuery(text, caret);
   const showList = trigger !== null && listOpen && prep.state === "ready";
-  const matches = trigger ? filterMentionable(people, trigger.query, mentions) : [];
+  const matches = trigger
+    ? filterMentionable(people, trigger.query, mentions)
+    : [];
   const full = mentions.length >= LIMITS.mentionsMax;
   const activeIndex = Math.min(active, Math.max(0, matches.length - 1));
 
   function choose(person: MentionFriend) {
     if (!trigger || full) return;
-    const next = text.slice(0, trigger.start) + text.slice(trigger.start + 1 + trigger.query.length);
+    const next =
+      text.slice(0, trigger.start) +
+      text.slice(trigger.start + 1 + trigger.query.length);
     setText(next);
     setCaret(trigger.start);
-    setMentions((m) => [...m, { id: person.id, displayName: person.displayName }]);
+    setMentions((m) => [
+      ...m,
+      { id: person.id, displayName: person.displayName },
+    ]);
     setActive(0);
     requestAnimationFrame(() => {
       area.current?.focus();
@@ -188,7 +215,9 @@ export function EchoComposer({
           setMentions([]);
           setCaret(0);
           if (result.nextId) {
-            setPrep((p) => (p.state === "ready" ? { ...p, echoId: result.nextId } : p));
+            setPrep((p) =>
+              p.state === "ready" ? { ...p, echoId: result.nextId } : p,
+            );
           } else {
             // No next id: the Moment just reached its cap, or this person lost the right to add.
             setBlocked(
@@ -197,14 +226,27 @@ export function EchoComposer({
                 : formerFriendLine(authorName),
             );
           }
-          show({ message: MESSAGES.echoAdded, tone: "success", id: "echo-added" });
+          show({
+            message: MESSAGES.echoAdded,
+            tone: "success",
+            id: "echo-added",
+          });
           onAdded(result.preview);
         }
       } catch (error) {
         // Next throws this when the reply was an HTML page, which means the session ended.
-        if (error instanceof Error && /unexpected response/i.test(error.message)) setSignedOut(true);
+        if (
+          error instanceof Error &&
+          /unexpected response/i.test(error.message)
+        )
+          setSignedOut(true);
         else {
-          console.error("echo failed", error instanceof Error ? `${error.name}: ${error.message}` : "unknown");
+          console.error(
+            "echo failed",
+            error instanceof Error
+              ? `${error.name}: ${error.message}`
+              : "unknown",
+          );
           setMessage(MESSAGES.echoShareFailed);
         }
       } finally {
@@ -213,9 +255,28 @@ export function EchoComposer({
     });
   }
 
+  // The @ button: starts a mention at the end of the words, which opens the list of people.
+  function mentionSomeone() {
+    const next = text === "" || /\s$/.test(text) ? `${text}@` : `${text} @`;
+    setText(next);
+    setCaret(next.length);
+    setListOpen(true);
+    setActive(0);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(next.length, next.length);
+    });
+  }
+
   if (blocked) {
     return (
-      <p className={cn("text-sm text-muted", variant === "sticky" && "border-t border-border bg-background px-4 py-3")}>
+      <p
+        className={cn(
+          "text-sm text-muted",
+          variant === "sticky" &&
+            "border-t border-border bg-background px-4 py-3",
+        )}
+      >
         {blocked}
       </p>
     );
@@ -232,12 +293,12 @@ export function EchoComposer({
       className={cn(
         "flex flex-col gap-1",
         variant === "sticky" &&
-          "sticky bottom-(--tabbar-height) z-20 bg-background/95 px-4 pb-3 pt-2 backdrop-blur md:bottom-0 md:px-0",
+          "sticky bottom-0 z-20 mt-auto bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:px-0 md:pb-3",
       )}
     >
       <MentionChips value={mentions} onChange={setMentions} badIds={badIds} />
 
-      <div className="relative flex items-end gap-2 rounded-3xl bg-raised py-1 pl-4 pr-1 ring-1 ring-border focus-within:ring-2 focus-within:ring-accent">
+      <div className="relative flex items-end gap-1 rounded-[26px] bg-raised py-1 pl-4 pr-1 ring-1 ring-border focus-within:ring-2 focus-within:ring-accent">
         <label htmlFor={textId} className="sr-only">
           Add an Echo
         </label>
@@ -251,7 +312,11 @@ export function EchoComposer({
           aria-expanded={showList}
           aria-controls={showList ? listId : undefined}
           aria-autocomplete="list"
-          aria-activedescendant={showList && matches[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={
+            showList && matches[activeIndex]
+              ? `${listId}-${activeIndex}`
+              : undefined
+          }
           aria-describedby={hintId}
           aria-invalid={shownError ? true : undefined}
           onFocus={prepare}
@@ -275,7 +340,13 @@ export function EchoComposer({
                 setActive((activeIndex - 1 + matches.length) % matches.length);
                 return;
               }
-              if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && matches[activeIndex] && !full) {
+              if (
+                event.key === "Enter" &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                matches[activeIndex] &&
+                !full
+              ) {
                 event.preventDefault();
                 choose(matches[activeIndex]);
                 return;
@@ -293,8 +364,26 @@ export function EchoComposer({
           }}
           className="max-h-36 min-h-11 w-full resize-none bg-transparent py-2.5 text-base text-foreground placeholder:text-muted focus-visible:outline-none"
         />
-        <Button type="submit" busy={pending} disabled={shareBlocked} className="min-h-10! shrink-0 rounded-full! px-5">
-          {pending ? "Sharing…" : "Share"}
+        <Button
+          type="button"
+          variant="ghost"
+          iconOnly
+          aria-label="Mention someone"
+          disabled={full || pending}
+          onClick={mentionSomeone}
+          className="shrink-0 rounded-full"
+        >
+          <AtIcon className="size-5" />
+        </Button>
+        <Button
+          type="submit"
+          iconOnly
+          aria-label={pending ? "Sharing…" : "Share"}
+          busy={pending}
+          disabled={shareBlocked}
+          className="shrink-0 rounded-full"
+        >
+          {pending ? null : <SendIcon className="size-5" />}
         </Button>
 
         {showList ? (
@@ -305,15 +394,30 @@ export function EchoComposer({
             className="absolute bottom-full left-0 right-0 mb-1 flex max-h-60 flex-col overflow-auto rounded-md border border-border-strong bg-card shadow-elevation-2"
           >
             {full ? (
-              <li role="option" aria-disabled="true" aria-selected="false" className="px-3 py-2 text-muted">
+              <li
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                className="px-3 py-2 text-muted"
+              >
                 {MESSAGES.echoTooManyMentions}
               </li>
             ) : people.length === 0 ? (
-              <li role="option" aria-disabled="true" aria-selected="false" className="px-3 py-2 text-muted">
+              <li
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                className="px-3 py-2 text-muted"
+              >
                 {MESSAGES.noOneToMention}
               </li>
             ) : matches.length === 0 ? (
-              <li role="option" aria-disabled="true" aria-selected="false" className="px-3 py-2 text-muted">
+              <li
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                className="px-3 py-2 text-muted"
+              >
                 No one matches.
               </li>
             ) : (
@@ -334,7 +438,10 @@ export function EchoComposer({
                 >
                   <Avatar {...friend} size={28} labelled={false} />
                   <span className="min-w-0 flex-1 truncate">
-                    {friend.displayName} <span className="text-sm text-muted">@{friend.username}</span>
+                    {friend.displayName}{" "}
+                    <span className="text-sm text-muted">
+                      @{friend.username}
+                    </span>
                   </span>
                 </li>
               ))
@@ -346,11 +453,16 @@ export function EchoComposer({
       <div id={hintId} className="flex flex-col gap-1 px-4 text-sm">
         {left <= 200 ? (
           <p className={tooLong ? "text-danger" : "text-muted"}>
-            {tooLong ? `${-left} characters over the limit.` : `${left} characters left.`}
+            {tooLong
+              ? `${-left} characters over the limit.`
+              : `${left} characters left.`}
           </p>
         ) : null}
         {mentions.length > 0 ? (
-          <p className="text-muted">Mentioned people can read this whole Moment, including its photos and Echoes.</p>
+          <p className="text-muted">
+            Mentioned people can read this whole Moment, including its photos
+            and Echoes.
+          </p>
         ) : null}
         <p role="status" className="text-muted empty:h-0">
           {!tooLong && waiting && prep.state !== "idle" ? waiting : ""}
@@ -367,7 +479,7 @@ export function EchoComposer({
         <Banner
           tone="danger"
           action={
-            <Button variant="quiet" onClick={prepare}>
+            <Button variant="secondary" onClick={prepare}>
               Try again
             </Button>
           }
@@ -388,7 +500,8 @@ export function EchoComposer({
             </a>
           }
         >
-          You were signed out. Sign in in a new tab, then press Share again. Nothing you typed is lost.
+          You were signed out. Sign in in a new tab, then press Share again.
+          Nothing you typed is lost.
         </Banner>
       ) : message && message !== shownError ? (
         <Banner tone="danger">{message}</Banner>

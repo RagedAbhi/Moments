@@ -96,7 +96,7 @@ describe("InstallBanner (AC-6)", () => {
     banner(state({ platform: "ios" }));
     expect(screen.getByText("Add Moments to your home screen")).toBeTruthy();
     const link = screen.getByRole("link", { name: "How to install" });
-    expect(link.getAttribute("href")).toBe("/settings#install");
+    expect(link.getAttribute("href")).toBe("/settings/install");
   });
 
   it("shows an Install button where the browser has a prompt", () => {
@@ -223,7 +223,7 @@ describe("server markup (AC-5, AC-6)", () => {
         <InstallCard />
       </InstallProvider>,
     );
-    expect(html).toContain("Install Moments");
+    expect(html).toContain("Add Moments to your home screen so it opens like an app");
     expect(html).not.toContain("Tap the Share button");
     expect(html).not.toContain("Add Moments to your home screen</p>");
     expect(html).not.toContain("<button");

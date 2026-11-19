@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default function NotificationsPage() {
   return (
     <PageContainer width="feed" className="flex flex-col gap-6">
-      <h1 className="text-display">Notifications</h1>
+      <h1 className="sr-only">Notifications</h1>
       <Suspense
         fallback={
           <Skeleton className="flex flex-col gap-3">
@@ -32,7 +32,10 @@ export default function NotificationsPage() {
 
 async function Inbox() {
   const viewer = await verifySession();
-  const [page, unread] = await Promise.all([loadInbox(viewer.id), countUnread(viewer.id)]);
+  const [page, unread] = await Promise.all([
+    loadInbox(viewer.id),
+    countUnread(viewer.id),
+  ]);
   return (
     <NotificationList
       initialItems={page.items}

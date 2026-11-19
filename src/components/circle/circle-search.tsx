@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { cancelRequestAction, respondRequestAction, sendRequestAction } from "@/app/actions/circle";
+import {
+  cancelRequestAction,
+  respondRequestAction,
+  sendRequestAction,
+} from "@/app/actions/circle";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SOFT_CONTROL } from "@/components/ui/field";
+import { SearchIcon } from "@/components/ui/icons";
 import type { PersonResult } from "@/lib/data/friends";
 import type { PersonStatus } from "@/lib/form-state";
 import { useCircleAction } from "./use-circle-action";
@@ -16,7 +21,11 @@ import { useCircleAction } from "./use-circle-action";
 const MIN_CHARS = 2;
 const PAUSE_MS = 300;
 
-type Outcome = { q: string; kind: "ok" | "throttled" | "error"; people: PersonResult[] };
+type Outcome = {
+  q: string;
+  kind: "ok" | "throttled" | "error";
+  people: PersonResult[];
+};
 
 export function CircleSearch() {
   const inputId = useId();
@@ -30,13 +39,18 @@ export function CircleSearch() {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/people/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (res.status === 429) return setOutcome({ q, kind: "throttled", people: [] });
+        const res = await fetch(
+          `/api/people/search?q=${encodeURIComponent(q)}`,
+          { signal: controller.signal },
+        );
+        if (res.status === 429)
+          return setOutcome({ q, kind: "throttled", people: [] });
         if (!res.ok) return setOutcome({ q, kind: "error", people: [] });
         const body = (await res.json()) as { people: PersonResult[] };
         setOutcome({ q, kind: "ok", people: body.people });
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (error instanceof DOMException && error.name === "AbortError")
+          return;
         setOutcome({ q, kind: "error", people: [] });
       }
     }, PAUSE_MS);
@@ -52,44 +66,62 @@ export function CircleSearch() {
 
   let status = "";
   if (active && !settled) status = "Searching…";
-  else if (shown?.kind === "throttled") status = "Slow down a little and try again soon.";
+  else if (shown?.kind === "throttled")
+    status = "Slow down a little and try again soon.";
   else if (shown?.kind === "error") status = "Could not search. Try again.";
   else if (shown) {
     const n = shown.people.length;
-    status = n === 0 ? "No one found with that username." : `${n} ${n === 1 ? "person" : "people"} found`;
+    status =
+      n === 0
+        ? "No one found with that username."
+        : `${n} ${n === 1 ? "person" : "people"} found`;
   }
   const none = settled && shown?.kind === "ok" && shown.people.length === 0;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={inputId} className="text-sm font-medium">
+        <label htmlFor={inputId} className="sr-only">
           Find people by username
         </label>
-        <input
-          id={inputId}
-          type="search"
-          role="searchbox"
-          name="q"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={24}
-          placeholder="Start typing a username"
-          aria-describedby={`${inputId}-status`}
-          className={`${SOFT_CONTROL} min-h-12`}
-        />
+        <div className="relative">
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted"
+          />
+          <input
+            id={inputId}
+            type="search"
+            role="searchbox"
+            name="q"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="off"
+            maxLength={24}
+            placeholder="Search by username…"
+            aria-describedby={`${inputId}-status`}
+            className={`${SOFT_CONTROL} min-h-12 pl-11 text-sm`}
+          />
+        </div>
       </div>
 
-      <p id={`${inputId}-status`} role="status" aria-live="polite" className="min-h-5 text-sm text-muted">
+      <p
+        id={`${inputId}-status`}
+        role="status"
+        aria-live="polite"
+        className="min-h-5 text-sm text-muted"
+      >
         {status}
         {none ? (
           <>
             {" "}
-            <Link href="/settings#invite" className="font-medium text-accent underline underline-offset-4">
+            <Link
+              href="/settings/invite"
+              className="font-medium text-accent underline underline-offset-4"
+            >
               Invite them instead
             </Link>
           </>
@@ -115,10 +147,17 @@ function ResultRow({ person }: { person: PersonResult }) {
 
   const who = (
     <span className="flex min-w-0 flex-1 items-center gap-3">
-      <Avatar id={person.id} displayName={person.displayName} size={48} labelled={false} />
+      <Avatar
+        id={person.id}
+        displayName={person.displayName}
+        size={48}
+        labelled={false}
+      />
       <span className="min-w-0">
         <span className="block truncate font-medium">{person.displayName}</span>
-        <span className="block truncate text-sm text-muted">@{person.username}</span>
+        <span className="block truncate text-sm text-muted">
+          @{person.username}
+        </span>
       </span>
     </span>
   );
@@ -155,8 +194,12 @@ function ResultAction({
   onResult: (result: { status?: PersonStatus }) => void;
 }) {
   const [, send, sending] = useCircleAction(sendRequestAction, { onResult });
-  const [, cancel, cancelling] = useCircleAction(cancelRequestAction, { onResult });
-  const [, accept, accepting] = useCircleAction(respondRequestAction, { onResult });
+  const [, cancel, cancelling] = useCircleAction(cancelRequestAction, {
+    onResult,
+  });
+  const [, accept, accepting] = useCircleAction(respondRequestAction, {
+    onResult,
+  });
   const hidden = <input type="hidden" name="personId" value={person.id} />;
 
   switch (status) {
@@ -165,7 +208,12 @@ function ResultAction({
         <form action={cancel} className="flex items-center gap-3">
           {hidden}
           <span className="text-sm text-muted">Request sent</span>
-          <Button type="submit" variant="quiet" busy={cancelling} aria-label={`Cancel request to ${person.displayName}`}>
+          <Button
+            type="submit"
+            variant="secondary"
+            busy={cancelling}
+            aria-label={`Cancel request to ${person.displayName}`}
+          >
             Cancel
           </Button>
         </form>
@@ -176,7 +224,11 @@ function ResultAction({
           {hidden}
           <input type="hidden" name="accept" value="true" />
           <span className="text-sm text-muted">They asked you</span>
-          <Button type="submit" busy={accepting} aria-label={`Accept ${person.displayName}`}>
+          <Button
+            type="submit"
+            busy={accepting}
+            aria-label={`Accept ${person.displayName}`}
+          >
             Accept
           </Button>
         </form>
@@ -185,7 +237,11 @@ function ResultAction({
       return (
         <form action={send}>
           {hidden}
-          <Button type="submit" busy={sending} aria-label={`Add ${person.displayName} as a friend`}>
+          <Button
+            type="submit"
+            busy={sending}
+            aria-label={`Add ${person.displayName} as a friend`}
+          >
             Add as friend
           </Button>
         </form>

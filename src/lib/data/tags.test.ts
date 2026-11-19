@@ -169,6 +169,6 @@ describe("listRequests taggedCount (AC-12)", () => {
     const { incoming } = await friends.listRequests(b);
     expect(incoming.find((r) => r.id === a)?.taggedCount).toBe(2);
     expect(incoming.find((r) => r.id === c)?.taggedCount).toBe(0);
-    expect(Object.keys(incoming[0]).sort()).toEqual(["displayName", "id", "taggedCount"]);
+    expect(Object.keys(incoming[0]).sort()).toEqual(["displayName", "id", "taggedCount", "username"]);
   });
 });

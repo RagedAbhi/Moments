@@ -22,11 +22,17 @@ export function CreateInvite() {
   return (
     <div className="flex flex-col gap-3">
       <form action={action} className="flex flex-col gap-3">
-        <Banner tone="danger">{state.message && !state.link ? state.message : undefined}</Banner>
-        <SubmitButton busyLabel="Making a link…">Make an invite link</SubmitButton>
+        <Banner tone="danger">
+          {state.message && !state.link ? state.message : undefined}
+        </Banner>
+        <SubmitButton busyLabel="Making a link…">
+          Make an invite link
+        </SubmitButton>
       </form>
       {link ? (
-        <Banner tone="success">Your invite link is ready. Copy it below and send it.</Banner>
+        <Banner tone="success">
+          Your invite link is ready. Copy it below and send it.
+        </Banner>
       ) : null}
       {link ? (
         <OneTimeLink
@@ -37,9 +43,14 @@ export function CreateInvite() {
           onDismiss={() => setDismissed(link)}
           intro={
             <>
-              Send this link to someone who is not in Moments yet. It works once. It stops working on{" "}
-              {state.expiresAt ? <LocalDate iso={state.expiresAt} /> : "the expiry date"}. You become friends once they
-              confirm their email.
+              Send this link to someone who is not in Moments yet. It works
+              once. It stops working on{" "}
+              {state.expiresAt ? (
+                <LocalDate iso={state.expiresAt} />
+              ) : (
+                "the expiry date"
+              )}
+              . You become friends once they confirm their email.
             </>
           }
           footnote="This link is shown only once. If you lose it, cancel it below and make a new one."
@@ -49,7 +60,11 @@ export function CreateInvite() {
   );
 }
 
-export type OpenInviteView = { id: string; createdAt: string; expiresAt: string };
+export type OpenInviteView = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+};
 
 /** One open link: when it was made, when it stops working, and Cancel. Never the link itself. */
 export function InviteRow({ invite }: { invite: OpenInviteView }) {
@@ -66,7 +81,12 @@ export function InviteRow({ invite }: { invite: OpenInviteView }) {
       </div>
       <form action={action}>
         <input type="hidden" name="inviteId" value={invite.id} />
-        <Button type="submit" variant="quiet" busy={pending} aria-label="Cancel this invite link">
+        <Button
+          type="submit"
+          variant="secondary"
+          busy={pending}
+          aria-label="Cancel this invite link"
+        >
           Cancel
         </Button>
       </form>

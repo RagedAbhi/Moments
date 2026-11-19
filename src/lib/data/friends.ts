@@ -145,8 +145,8 @@ export async function listFriends(viewerId: string): Promise<FriendView[]> {
 }
 
 /** `taggedCount`: Moments the sender tagged you in while waiting for you to accept (spec 0006 AC-12). Never a title or content. */
-export type IncomingRequest = PersonView & { taggedCount: number };
-export type FriendRequests = { incoming: IncomingRequest[]; outgoing: PersonView[] };
+export type IncomingRequest = FriendView & { taggedCount: number };
+export type FriendRequests = { incoming: IncomingRequest[]; outgoing: FriendView[] };
 
 /** Pending requests in both directions, for the friends screen. */
 export async function listRequests(viewerId: string): Promise<FriendRequests> {
@@ -156,11 +156,12 @@ export async function listRequests(viewerId: string): Promise<FriendRequests> {
   await connectDb();
   const rows = await Friendship.find({ userIds: viewer, status: "pending" }).sort({ createdAt: -1 }).lean();
   const otherOf = (r: (typeof rows)[number]) => r.userIds.find((id) => !id.equals(viewer))!;
-  const users = await User.find({ _id: { $in: rows.map(otherOf) } }, { displayName: 1 }).lean();
-  const names = new Map(users.map((u) => [u._id.toString(), u.displayName]));
-  const view = (r: (typeof rows)[number]): PersonView => ({
+  const users = await User.find({ _id: { $in: rows.map(otherOf) } }, { displayName: 1, username: 1 }).lean();
+  const found = new Map(users.map((u) => [u._id.toString(), u]));
+  const view = (r: (typeof rows)[number]): FriendView => ({
     id: otherOf(r).toString(),
-    displayName: names.get(otherOf(r).toString()) ?? "Someone",
+    displayName: found.get(otherOf(r).toString())?.displayName ?? "Someone",
+    username: found.get(otherOf(r).toString())?.username ?? "",
   });
 
   const tagged = await countTagsBy(viewerId);

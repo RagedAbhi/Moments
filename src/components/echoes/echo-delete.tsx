@@ -82,7 +82,7 @@ export function EchoDelete({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <div className="flex flex-wrap justify-end gap-3">
           <Button
-            variant="quiet"
+            variant="secondary"
             onClick={() => setOpen(false)}
             disabled={pending}
           >

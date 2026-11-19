@@ -45,7 +45,7 @@ describe("sign up form (AC-1, AC-2, AC-8)", () => {
     actions.signUp.mockResolvedValue({ ok: true, sentTo: "sam@example.com", message: "Check your email" });
     const { container } = render(<SignUpForm />);
     await submit(container);
-    expect(await screen.findByText("Check your email", { selector: "h2" })).toBeTruthy();
+    expect(await screen.findByText("Verify your email", { selector: "h1" })).toBeTruthy();
     expect(screen.getByText(/sam@example\.com/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to sign in" })).toBeTruthy();
     expect(container.querySelector("form")).toBeNull();

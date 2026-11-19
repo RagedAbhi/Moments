@@ -6,6 +6,7 @@ export const MESSAGES = {
   tooManySignups: "Too many sign ups from here. Please try again later.",
   usernameTaken: "That username is taken. Try another.",
   usernameInvalid: "Use 3 to 24 letters, numbers or underscores.",
+  slowDown: "Slow down a little and try again soon.",
   displayNameInvalid: "Enter a name between 1 and 40 characters.",
   passwordInvalid: "Use 8 to 128 characters.",
   wrongCurrentPassword: "That is not your current password.",

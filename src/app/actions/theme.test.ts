@@ -45,6 +45,15 @@ describe("setTheme (AC-4)", () => {
     },
   );
 
+  it("saves system (Use device setting)", async () => {
+    await setTheme(form("system"));
+    expect(set).toHaveBeenCalledWith(
+      "moments-theme",
+      "system",
+      expect.any(Object),
+    );
+  });
+
   it("ignores a missing value", async () => {
     await setTheme(form());
     expect(set).not.toHaveBeenCalled();

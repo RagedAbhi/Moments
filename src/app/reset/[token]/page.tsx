@@ -37,6 +37,7 @@ async function ResetContent({
   return (
     <AuthShell
       title="Choose a new password"
+      back="/sign-in"
       intro={
         reason
           ? undefined

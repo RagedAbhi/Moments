@@ -52,7 +52,6 @@ export function InstallCard() {
 
   return (
     <section id="install" className="flex scroll-mt-20 flex-col gap-4">
-      <h2 className="text-h3 font-sans">Install Moments</h2>
       <p className="text-muted">
         Add Moments to your home screen so it opens like an app, full screen and
         one tap away.

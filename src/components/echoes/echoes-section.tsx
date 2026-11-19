@@ -41,7 +41,7 @@ export function EchoesSection({
 
   return (
     <section aria-labelledby="echoes" className="flex flex-col gap-4">
-      <h2 id="echoes" className="text-h3 font-sans scroll-mt-20">
+      <h2 id="echoes" className="sr-only scroll-mt-20">
         Echoes ({echoes.length})
       </h2>
 
@@ -53,7 +53,7 @@ export function EchoesSection({
       ) : null}
 
       {echoes.length === 0 ? (
-        <p className="text-muted">No Echoes yet.</p>
+        <p className="py-10 text-center text-muted">No Echoes yet.</p>
       ) : (
         <ol className="flex flex-col gap-4">
           {echoes.map((echo) => {

@@ -39,6 +39,7 @@ async function VerifyContent({
   return (
     <AuthShell
       title="Confirm your email"
+      back="/sign-in"
       intro={
         reason
           ? undefined

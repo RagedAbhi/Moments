@@ -12,17 +12,17 @@ export function OverlayDemo() {
   const { show } = useToast();
   return (
     <div className="flex flex-wrap gap-3">
-      <Button variant="quiet" onClick={() => setOpen(true)}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
         Open dialog
       </Button>
       <Button
-        variant="quiet"
+        variant="secondary"
         onClick={() => show({ message: "Moment saved.", tone: "success" })}
       >
         Success toast
       </Button>
       <Button
-        variant="quiet"
+        variant="secondary"
         onClick={() =>
           show({
             message: "Here is something to know.",
@@ -34,7 +34,7 @@ export function OverlayDemo() {
         Info toast (replaces itself)
       </Button>
       <Button
-        variant="quiet"
+        variant="secondary"
         onClick={() =>
           show({ message: "That did not work. Try again.", tone: "danger" })
         }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { loadMoreMentionedAction } from "@/app/actions/echoes";
 import { InstallBanner } from "@/components/install/install-banner";
 import { FeedList } from "@/components/post/feed-list";
 import { OnThisDay } from "@/components/post/on-this-day";
@@ -9,11 +8,15 @@ import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PostSkeleton, Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
+import {
+  PostSkeleton,
+  Skeleton,
+  SkeletonBlock,
+} from "@/components/ui/skeleton";
 import { describePosts } from "@/lib/data/feed";
 import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
-import { listMentionedPosts, toFeedPosts } from "@/lib/hearth";
+import { toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
 import { verifySession } from "@/lib/session";
 
@@ -46,41 +49,19 @@ async function Hearth({ searchParams }: PageProps<"/">) {
   const viewer = await verifySession();
   const { deleted } = await searchParams;
   const page = await listHearth(viewer.id, null, LIMITS.feedPageSize);
-  const posts = await toFeedPosts(viewer.id, await describePosts(viewer.id, page.moments));
-  // Moments someone mentioned you in (spec 0009 AC-9), so a mentioned person finds them without an inbox.
-  const mentioned = await listMentionedPosts(viewer.id);
-  const hasMentions = mentioned.posts.length > 0;
+  const posts = await toFeedPosts(
+    viewer.id,
+    await describePosts(viewer.id, page.moments),
+  );
   const me = { id: viewer.id, displayName: viewer.displayName };
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-8">
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
+      <h1 className="sr-only">The Hearth</h1>
       <InstallBanner />
-      <header className="flex items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-display tracking-tight">The Hearth</h1>
-          <p className="text-muted">The latest Moments from the people you love.</p>
-        </div>
-      </header>
       <OnThisDay />
-      {hasMentions ? (
-        <section
-          aria-labelledby="mentioned-heading"
-          className="flex flex-col gap-4"
-        >
-          <h2 id="mentioned-heading" className="text-h3">
-            You were mentioned in
-          </h2>
-          <FeedList
-            initialPosts={mentioned.posts}
-            initialCursor={mentioned.nextCursor}
-            loadMore={loadMoreMentionedAction}
-            viewer={me}
-            mode="button"
-          />
-        </section>
-      ) : null}
-      {posts.length === 0 && !hasMentions ? (
+      {posts.length === 0 ? (
         <EmptyState
           title="The Hearth is empty"
           action={
@@ -96,7 +77,6 @@ async function Hearth({ searchParams }: PageProps<"/">) {
           initialPosts={posts}
           initialCursor={page.nextCursor}
           viewer={me}
-          grouped
         />
       ) : null}
     </PageContainer>

@@ -1,16 +1,17 @@
 import { cn } from "@/lib/cn";
+import { CameraIcon } from "./icons";
 
-/** The word Moments in the serif, with a small accent dot. There is no logo file. */
+/** The camera mark next to the word Moments in Lora (spec 0018 AC-4). There is no logo file. */
 export function Wordmark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-baseline gap-0.5 font-serif text-2xl font-medium tracking-tight",
+        "inline-flex items-center gap-2 font-serif text-2xl font-semibold tracking-tight",
         className,
       )}
     >
-      Moments
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+      <CameraIcon className="size-6 text-accent" />
+      Moments.
     </span>
   );
 }

@@ -23,7 +23,9 @@ export function InviteLanding({
     if (result.status) setStatus(result.status);
   };
   const [, send, sending] = useCircleAction(sendRequestAction, { onResult });
-  const [, accept, accepting] = useCircleAction(respondRequestAction, { onResult });
+  const [, accept, accepting] = useCircleAction(respondRequestAction, {
+    onResult,
+  });
   const hidden = <input type="hidden" name="personId" value={inviter.id} />;
 
   return (

@@ -10,12 +10,17 @@ import {
   THEME_COOKIE,
   THEME_MAX_AGE,
   parseTheme,
+  preferenceFromCookie,
+  resolve,
   type Theme,
+  type ThemePreference,
 } from "@/lib/theme";
-import { MoonIcon, SunIcon } from "./icons";
+import { MoonIcon, PhoneIcon, SunIcon } from "./icons";
 
-// The theme lives on <html data-theme>, so this reads it from there. The server snapshot is dark,
-// which is what the page is before the inline script says otherwise.
+// The resolved theme lives on <html data-theme>; the saved choice (light, dark or system) lives in the cookie.
+// The server snapshots are dark and system, which is what the page is before the inline script says otherwise.
+
+const PREFERENCE_EVENT = "moments-theme-preference";
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
@@ -23,19 +28,34 @@ function subscribe(onChange: () => void) {
     attributes: true,
     attributeFilter: ["data-theme"],
   });
-  return () => observer.disconnect();
+  window.addEventListener(PREFERENCE_EVENT, onChange);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener(PREFERENCE_EVENT, onChange);
+  };
 }
 
 const getSnapshot = (): Theme =>
   parseTheme(document.documentElement.getAttribute("data-theme"));
 const getServerSnapshot = (): Theme => "dark";
+const getPreferenceSnapshot = (): ThemePreference =>
+  preferenceFromCookie(document.cookie);
+const getServerPreference = (): ThemePreference => "system";
 
 /**
- * Changes the theme. Pass the control that was pressed and, when the Ink effect is chosen in Settings, the
- * change plays as ink spreading from it. Without a control, with the Normal effect, or when motion is
- * reduced, it switches at once.
+ * Changes the theme choice. Pass the control that was pressed and, when the Ink effect is chosen in Settings,
+ * the change plays as ink spreading from it, but only when the resolved theme really changes (pressing Light
+ * on a light device plays nothing). Without a control, with the Normal effect, or when motion is reduced, it
+ * switches at once.
  */
-export function applyTheme(theme: Theme, source?: Element | null) {
+export function applyTheme(
+  preference: ThemePreference,
+  source?: Element | null,
+) {
+  const deviceIsDark = window.matchMedia(
+    "(prefers-color-scheme: dark)",
+  ).matches;
+  const theme = resolve(preference, deviceIsDark);
   const changing =
     parseTheme(document.documentElement.getAttribute("data-theme")) !== theme;
   changeThemeWithInk(
@@ -45,10 +65,11 @@ export function applyTheme(theme: Theme, source?: Element | null) {
         .querySelector('meta[name="theme-color"][data-moments]')
         ?.setAttribute("content", THEME_COLORS[theme]);
       try {
-        document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=${THEME_MAX_AGE}; samesite=lax`;
+        document.cookie = `${THEME_COOKIE}=${preference}; path=/; max-age=${THEME_MAX_AGE}; samesite=lax`;
       } catch {
         // Cookies blocked: the page still changes, the choice is just not remembered.
       }
+      window.dispatchEvent(new Event(PREFERENCE_EVENT));
     },
     changing && source && readThemeEffect() === "ink"
       ? originOf(source)
@@ -56,20 +77,34 @@ export function applyTheme(theme: Theme, source?: Element | null) {
   );
   // The server cookie is the one that lasts a year on Safari.
   const data = new FormData();
-  data.set("theme", theme);
+  data.set("theme", preference);
   startTransition(() => {
     void setTheme(data);
   });
 }
 
-const OPTIONS: Array<{ theme: Theme; label: string; Icon: typeof SunIcon }> = [
-  { theme: "dark", label: "Dark", Icon: MoonIcon },
-  { theme: "light", label: "Light", Icon: SunIcon },
+export const PREFERENCE_OPTIONS: Array<{
+  preference: ThemePreference;
+  label: string;
+  Icon: typeof SunIcon;
+}> = [
+  { preference: "light", label: "Light", Icon: SunIcon },
+  { preference: "dark", label: "Dark", Icon: MoonIcon },
+  { preference: "system", label: "Use device setting", Icon: PhoneIcon },
 ];
 
 /** The theme on <html> right now, for parts that show it. */
 export function useCurrentTheme(): Theme {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+/** The saved choice: light, dark or system. */
+export function useThemePreference(): ThemePreference {
+  return useSyncExternalStore(
+    subscribe,
+    getPreferenceSnapshot,
+    getServerPreference,
+  );
 }
 
 export function ThemeToggle({
@@ -79,11 +114,7 @@ export function ThemeToggle({
   compact?: boolean;
   className?: string;
 }) {
-  const current = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
-  );
+  const current = useThemePreference();
   return (
     <div
       role="group"
@@ -93,17 +124,17 @@ export function ThemeToggle({
         className,
       )}
     >
-      {OPTIONS.map(({ theme, label, Icon }) => (
+      {PREFERENCE_OPTIONS.map(({ preference, label, Icon }) => (
         <button
-          key={theme}
+          key={preference}
           type="button"
-          aria-pressed={current === theme}
-          onClick={(event) => applyTheme(theme, event.currentTarget)}
+          aria-pressed={current === preference}
+          onClick={(event) => applyTheme(preference, event.currentTarget)}
           className={cn(
             "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-3 text-sm font-medium",
             "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
             compact ? "min-w-11" : "min-w-24",
-            current === theme
+            current === preference
               ? "bg-accent text-accent-foreground"
               : "text-foreground hover:bg-border",
           )}
@@ -121,13 +152,16 @@ export function ThemeToggle({
  * switches to it when pressed. The choice of effect lives in Settings.
  */
 export function ThemeSwitch({ className }: { className?: string }) {
-  const current = useCurrentTheme();
-  const next: Theme = current === "dark" ? "light" : "dark";
-  const Icon = next === "light" ? SunIcon : MoonIcon;
+  const current = useThemePreference();
+  // Cycles Light, Dark, Use device setting.
+  const next: ThemePreference =
+    current === "light" ? "dark" : current === "dark" ? "system" : "light";
+  const Icon = PREFERENCE_OPTIONS.find((o) => o.preference === next)!.Icon;
+  const name = next === "system" ? "device" : next;
   return (
     <button
       type="button"
-      aria-label={`Switch to ${next} theme`}
+      aria-label={`Switch to ${name} theme`}
       onClick={(event) => applyTheme(next, event.currentTarget)}
       className={cn(
         "press inline-flex size-11 items-center justify-center rounded-full text-foreground",

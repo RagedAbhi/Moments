@@ -30,3 +30,16 @@ export function handlesOwnSession(pathname: string, method: string, isServerActi
   if (isUnder(pathname, ["/api/uploads", "/api/people"])) return true;
   return method === "POST" && isServerAction && pathname === "/new";
 }
+
+/**
+ * Spec 0018 AC-7: a signed out visit to exactly `/` (no query) opens the welcome page.
+ * Every other signed out address still goes to the sign in page with `next`.
+ */
+export function sendsToWelcome(pathname: string, search: string): boolean {
+  return pathname === "/" && search === "";
+}
+
+/** A signed in person never sees the welcome page (spec 0018 AC-7). */
+export function isWelcomePath(pathname: string): boolean {
+  return pathname === "/welcome" || pathname.startsWith("/welcome/");
+}

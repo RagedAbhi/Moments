@@ -49,7 +49,7 @@ Tagline: Every moment has a story. Every story has people.
 | 15 | Redesign: design system and navigation | Release 3 | in-progress |
 | 16 | Redesign: Hearth and Moment cards | Release 3 | in-progress |
 | 17 | Redesign: unified composer | Release 3 | in-progress |
-| 18 | Redesign: mobile navigation and layouts | Release 3 | planned |
+| 18 | Redesign: mobile navigation and layouts | Release 3 | dropped |
 | 19 | Redesign: Circle and Notifications | Release 3 | in-progress |
 | 20 | Redesign: Profile and Settings | Release 3 | planned |
 | 21 | Redesign: motion and microinteractions | Release 3 | planned |
@@ -57,6 +57,7 @@ Tagline: Every moment has a story. Every story has people.
 | 23 | Redesign: immersive Moment viewer | Release 3 | planned |
 | 24 | Ink reveal theme change | Release 3 | in-progress |
 | 25 | Profile, Circle search and a minimal look | Release 3 | in-progress |
+| 27 | Redesign: phone UI from the Figma | Release 3 | in-progress |
 | 26 | Email required at sign up | Release 4 | in-progress |
 
 ## Foundations
@@ -257,7 +258,9 @@ spec [0014](../specs/0014-redesign-unified-composer/index.md) (partly replaces t
   - [ ] Styleguide, test updates and the walk at eight widths (AC-8, AC-15 to AC-18)
 - [ ] Verify it: `/check verify redesign unified composer`
 
-### 18. Redesign: mobile navigation and layouts · Alpha · needs a decision
+### 18. Redesign: mobile navigation and layouts · Alpha · dropped · replaced by feature 27
+Dropped before it was designed: the Figma phone design (feature 27) now defines the bottom bar, sheets and phone layouts. Kept below for history.
+
 A phone first experience: a fixed bottom bar with Hearth, Circle, Create, Notifications and Profile (Create stands out), a compact header, bottom sheets for Echoes and menus, safe area spacing, a responsive photo grid, and no sideways scrolling. Profile needs a decision first, because the app does not yet have a profile screen of its own (Lifeline, feature 9, is the closest idea). Feature 25 now decides the profile and the top left icons, so run it first and let this row follow it.
 **Done when:** the bottom bar works on every main screen, Echoes and menus open as bottom sheets on a phone, safe areas are respected, and nothing scrolls sideways at 375, 390 and 430 wide.
 - [ ] Design it (spec): `/architect redesign mobile navigation and layouts`
@@ -322,6 +325,20 @@ spec [0016](../specs/0016-profile-circle-search-minimal-look.md) (partly replace
   - [x] Circle search and pending requests, Invite moved into Settings (AC-7 to AC-9, AC-13)
   - [ ] Checks by hand at eight widths and both themes, keyboard pass (flattening, tests and build are done) (AC-14 to AC-16)
 - [ ] Verify it: `/check verify profile, circle search and a minimal look`
+
+### 27. Redesign: phone UI from the Figma · Alpha · in-progress
+Give every main screen the look of your Figma on the phone: a terracotta accent on today's backgrounds, Lora headlines with Inter text, soft rounded fields, a welcome page with a gradient, Settings as a list with sub pages, Edit profile for your display name, and a Use device setting theme choice. The bottom bar stays as built (Hearth, raised plus, Circle). Same data, rules and actions as today, and desktop keeps its layouts but takes the new colors and fonts. Left out on purpose: Saved, Drafts, Bio, photo avatars, privacy toggles, blocked people, Google and Apple sign in, notification filters, Hearth chips.
+**Done when:** every screen in the spec is restyled at 360 to 430 wide in light and dark with its real behavior intact, the welcome page, Settings list and Edit profile work, and nothing scrolls sideways.
+spec [0018](../specs/0018-redesign-phone-ui-from-figma/index.md) (replaces the violet palette and fonts of [0004](../specs/0004-look-and-feel/index.md) and [0012](../specs/0012-redesign-design-system/index.md), and the single page Settings of [0016](../specs/0016-profile-circle-search-minimal-look.md)) · design in [docs/design](../design) · code in ../../src/app/globals.css, ../../src/lib/theme.ts, ../../src/proxy.ts, ../../src/app, ../../src/components
+- [x] Design it (spec): `/architect redesign phone UI from the Figma`
+- [ ] Build it: `/develop redesign phone UI from the Figma`
+  - [x] Tokens, fonts, device theme and the contrast test (AC-1 to AC-3, AC-6)
+  - [x] Shared parts and shell: brand mark, soft fields, buttons, icons, bars, styleguide (AC-4, AC-5, AC-11, AC-20)
+  - [x] Welcome page and public pages (AC-7 to AC-9)
+  - [x] Hearth, New Moment, Moment page, Circle, Notifications and profile restyle (AC-10, AC-12 to AC-16)
+  - [x] Settings list with sub pages and Edit profile (AC-17 to AC-19)
+  - [ ] The walk at eight widths in both themes, text zoom, keyboard pass (AC-21, AC-22)
+- [ ] Verify it: `/check verify redesign phone UI from the Figma`
 
 ## Release 4: Every account has an email
 

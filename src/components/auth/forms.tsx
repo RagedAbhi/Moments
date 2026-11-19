@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import {
   changePasswordAction,
   changePendingEmailAction,
@@ -18,75 +18,132 @@ import { LINK_REASONS } from "@/lib/messages";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
 import { Field } from "@/components/ui/field";
+import { EditIcon, InfoIcon, MailIcon, UserIcon } from "@/components/ui/icons";
+import { PasswordField } from "./password-field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextLink } from "@/components/ui/text-link";
+
+// The auth screens (spec 0018 AC-9): filled 52px fields with the label kept for screen readers and shown as the
+// placeholder, a leading icon, and a full width pill button.
+const AUTH = { variant: "auth", hideLabel: true } as const;
+const PILL = "w-full min-h-[52px] rounded-full text-base font-semibold";
+
+/** The Verify your email layout: a mail mark, a headline, the words, and a quiet note. It replaces the page heading. */
+function VerifyPanel({
+  title,
+  children,
+  note,
+}: {
+  title: string;
+  children: ReactNode;
+  note?: string;
+}) {
+  return (
+    <div
+      data-auth-panel
+      className="flex flex-col items-center gap-6 pt-4 text-center"
+    >
+      <span
+        aria-hidden
+        className="inline-flex size-24 items-center justify-center rounded-3xl bg-accent-soft text-accent"
+      >
+        <MailIcon className="size-12" />
+      </span>
+      <h1 className="text-h1">{title}</h1>
+      <div className="flex w-full flex-col items-center gap-4">{children}</div>
+      {note ? (
+        <p className="mt-4 flex items-start gap-2 text-left text-sm text-muted">
+          <InfoIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function SignUpForm({ invite }: { invite?: string }) {
   const [state, action] = useActionState(signUp, initialFormState);
   // Spec 0017 AC-2: the account exists but is not usable until the email is confirmed.
   if (state.ok && state.sentTo) {
     return (
-      <div className="flex flex-col gap-4" role="status">
-        <h2 className="text-h3 font-sans">Check your email</h2>
-        <p className="text-muted">
-          We sent a link to {state.sentTo}. Open it and press Confirm, then sign in. The link works for 24 hours.
+      <VerifyPanel
+        title="Verify your email"
+        note="The link works for 24 hours."
+      >
+        <p role="status" className="text-muted">
+          We sent a confirmation link to
+          <br />
+          <strong className="font-semibold text-foreground">
+            {state.sentTo}
+          </strong>
+          <br />
+          Open it and press Confirm, then sign in.
         </p>
         <TextLink href="/sign-in" standalone>
           Go to sign in
         </TextLink>
-      </div>
+      </VerifyPanel>
     );
   }
-  if (state.pending) return <PendingPanel pending={state.pending} message={state.message} />;
+  if (state.pending)
+    return <PendingPanel pending={state.pending} message={state.message} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {invite ? <input type="hidden" name="invite" value={invite} /> : null}
       <Field
+        {...AUTH}
         label="Username"
         name="username"
+        placeholder="Username"
+        icon={<UserIcon className="size-5" />}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
         defaultValue={state.values?.username}
         error={state.errors?.username}
-        hint="3 to 24 letters, numbers or underscores. Friends find you by this."
+        hint="a-z, 0-9 and _ (3 to 24)"
+        hintEnd
         required
       />
       <Field
+        {...AUTH}
         label="Your name"
         name="displayName"
+        placeholder="Display name"
+        icon={<EditIcon className="size-5" />}
         autoComplete="name"
         defaultValue={state.values?.displayName}
         error={state.errors?.displayName}
-        hint="What your friends see."
         required
       />
       <Field
+        {...AUTH}
         label="Email"
         name="email"
         type="email"
+        placeholder="Email"
+        icon={<MailIcon className="size-5" />}
         autoComplete="email"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
         defaultValue={state.values?.email}
         error={state.errors?.email}
-        hint="We send a link to confirm it. It is also how you get back in if you forget your password."
         required
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         error={state.errors?.password}
         hint="8 to 128 characters."
+        hintEnd
         required
       />
       <Banner tone="danger">{state.message}</Banner>
-      <SubmitButton busyLabel="Creating your account…">
-        Create account
+      <SubmitButton className={PILL} busyLabel="Creating your account…">
+        Sign up
       </SubmitButton>
     </form>
   );
@@ -99,8 +156,11 @@ export function SignInForm({ next }: { next?: string }) {
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field
+        {...AUTH}
         label="Username"
         name="username"
+        placeholder="Username"
+        icon={<UserIcon className="size-5" />}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"
@@ -108,15 +168,21 @@ export function SignInForm({ next }: { next?: string }) {
         defaultValue={state.values?.username}
         required
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
       />
+      <div className="-mt-2 flex justify-end">
+        <TextLink href="/forgot-password" standalone className="text-sm">
+          Forgot password?
+        </TextLink>
+      </div>
       <Banner tone="danger">{state.message}</Banner>
-      <SubmitButton busyLabel="Signing in…">Sign in</SubmitButton>
+      <SubmitButton className={PILL} busyLabel="Signing in…">
+        Sign in
+      </SubmitButton>
     </form>
   );
 }
@@ -126,8 +192,11 @@ export function ForgotPasswordForm() {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <Field
+        {...AUTH}
         label="Username or email"
         name="identifier"
+        placeholder="Username or email"
+        icon={<UserIcon className="size-5" />}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"
@@ -135,7 +204,9 @@ export function ForgotPasswordForm() {
         required
       />
       <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
-      <SubmitButton busyLabel="Sending…">Send reset link</SubmitButton>
+      <SubmitButton className={PILL} busyLabel="Sending…">
+        Send reset link
+      </SubmitButton>
     </form>
   );
 }
@@ -146,17 +217,19 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="token" value={token} />
-      <Field
+      <PasswordField
         label="New password"
         name="password"
-        type="password"
         autoComplete="new-password"
         error={state.errors?.password}
         hint="8 to 128 characters."
+        hintEnd
         required
       />
       <Banner tone="danger">{state.message}</Banner>
-      <SubmitButton busyLabel="Saving…">Set new password</SubmitButton>
+      <SubmitButton className={PILL} busyLabel="Saving…">
+        Set new password
+      </SubmitButton>
     </form>
   );
 }
@@ -169,7 +242,7 @@ export function ConfirmEmailForm({ token }: { token: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Banner tone="success">Your email is confirmed.</Banner>
-        <TextLink href="/settings" standalone>
+        <TextLink href="/settings/email" standalone>
           Back to settings
         </TextLink>
       </div>
@@ -234,7 +307,7 @@ export function SignOutOthersForm() {
   return (
     <form action={action} className="flex flex-col gap-4">
       <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
-      <SubmitButton variant="quiet" busyLabel="Signing out…">
+      <SubmitButton variant="secondary" busyLabel="Signing out…">
         Sign out other devices
       </SubmitButton>
     </form>
@@ -285,8 +358,10 @@ function PendingPanel({
 }) {
   const [changing, setChanging] = useState(false);
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-h3 font-sans">Confirm your email first</h2>
+    <VerifyPanel
+      title="Confirm your email first"
+      note="The link works for 24 hours."
+    >
       <p className="text-muted">
         {message
           ? `We could not send a link to ${pending.maskedEmail}. Press Send a new link to try again.`
@@ -295,31 +370,46 @@ function PendingPanel({
       <Banner tone="danger">{message}</Banner>
       <ResendLinkForm username={pending.username} />
       {changing ? (
-        <ChangePendingEmailForm username={pending.username} onCancel={() => setChanging(false)} />
+        <ChangePendingEmailForm
+          username={pending.username}
+          onCancel={() => setChanging(false)}
+        />
       ) : (
         <Button variant="quiet" onClick={() => setChanging(true)}>
           Use a different address
         </Button>
       )}
-    </div>
+    </VerifyPanel>
   );
 }
 
 function ResendLinkForm({ username }: { username: string }) {
-  const [state, action] = useActionState(resendVerificationAction, initialFormState);
+  const [state, action] = useActionState(
+    resendVerificationAction,
+    initialFormState,
+  );
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="username" value={username} />
       <Banner tone={state.ok ? "success" : "danger"}>{state.message}</Banner>
-      <SubmitButton variant="quiet" busyLabel="Sending…">
+      <SubmitButton className={PILL} busyLabel="Sending…">
         Send a new link
       </SubmitButton>
     </form>
   );
 }
 
-function ChangePendingEmailForm({ username, onCancel }: { username: string; onCancel: () => void }) {
-  const [state, action] = useActionState(changePendingEmailAction, initialFormState);
+function ChangePendingEmailForm({
+  username,
+  onCancel,
+}: {
+  username: string;
+  onCancel: () => void;
+}) {
+  const [state, action] = useActionState(
+    changePendingEmailAction,
+    initialFormState,
+  );
   if (state.ok && state.sentTo) {
     return (
       <div className="flex flex-col gap-2" role="status">
@@ -352,7 +442,7 @@ function ChangePendingEmailForm({ username, onCancel }: { username: string; onCa
       <Banner tone="danger">{state.message}</Banner>
       <div className="flex flex-wrap gap-2">
         <SubmitButton busyLabel="Sending…">Send confirmation link</SubmitButton>
-        <Button variant="quiet" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
       </div>

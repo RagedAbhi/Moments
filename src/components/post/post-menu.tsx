@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { DeleteMomentDialog } from "@/components/moments/delete-moment";
-import { DropdownButton, DropdownLink, DropdownMenu } from "@/components/ui/dropdown-menu";
+import { DropdownButton, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { MoreIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { MESSAGES } from "@/lib/messages";
@@ -26,7 +26,7 @@ function legacyCopy(text: string): boolean {
 }
 
 /**
- * Spec 0013 AC-6. The three dots on a feed post: Open Moment, Copy link, and Delete Moment for the author.
+ * Spec 0013 AC-6. The three dots on a feed post: Copy link, and Delete Moment for the author.
  * Delete opens the same confirm dialog as the Moment page; focus goes back to the three dots when it closes.
  */
 export function PostMenu({
@@ -68,7 +68,6 @@ export function PostMenu({
         triggerClassName="press inline-flex size-11 items-center justify-center rounded-full text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         trigger={<MoreIcon />}
       >
-        <DropdownLink href={href}>Open Moment</DropdownLink>
         <DropdownButton onClick={() => void copy()}>Copy link</DropdownButton>
         {isAuthor ? (
           <DropdownButton tone="danger" onClick={() => setDeleting(true)}>
@@ -82,7 +81,11 @@ export function PostMenu({
           title={title}
           open={deleting}
           onClose={() => setDeleting(false)}
-          returnFocus={() => wrap.current?.querySelector<HTMLElement>("button[aria-haspopup='menu']") ?? null}
+          returnFocus={() =>
+            wrap.current?.querySelector<HTMLElement>(
+              "button[aria-haspopup='menu']",
+            ) ?? null
+          }
         />
       ) : null}
     </span>

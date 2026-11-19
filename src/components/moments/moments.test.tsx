@@ -93,7 +93,7 @@ describe("NewMoment one screen (spec 0014 AC-1, AC-5)", () => {
     expect((screen.getByLabelText("Title, optional") as HTMLInputElement).value).toBe("Beach day");
     expect(screen.getByRole("button", { name: "Add photos" })).toBeTruthy();
     expect(screen.getByText("Share is waiting for your photos to finish.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -146,17 +146,17 @@ describe("drop to add photos (spec 0014 AC-6)", () => {
 describe("minimum content and the optional title (spec 0014 AC-2, AC-3)", () => {
   it("disables Share with a line saying why until there is a photo, a title or a caption", () => {
     compose();
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Add a photo, a title or a caption to share.")).toBeTruthy();
     submit();
     expect(create).not.toHaveBeenCalled();
     type(/Caption/, "  ");
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(true);
     type(/Caption/, "Just words");
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(false);
     type(/Caption/, "");
     type("Title, optional", "Only a title");
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("shows the date hint always, and what a partial date will save", () => {
@@ -222,7 +222,7 @@ describe("NewMoment title, caption and date (AC-4 to AC-6)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Date: 9 November 2026/ }));
     fireEvent.change(within(dateDialog()).getByLabelText("Year"), { target: { value: "1849" } });
     expect(screen.getByText("Enter a year from 1850 to 2100 to share.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Share" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Share Moment" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

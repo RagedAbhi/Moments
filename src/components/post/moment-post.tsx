@@ -29,8 +29,18 @@ export function MomentPost({
 
   return (
     <>
-      <Post post={post} viewer={viewer} variant="page" onExpand={(i) => setOpen(i)} />
-      <PhotoViewer momentId={post.id} photos={post.photos} index={open} onIndex={setOpen} />
+      <Post
+        post={post}
+        viewer={viewer}
+        variant="page"
+        onExpand={(i) => setOpen(i)}
+      />
+      <PhotoViewer
+        momentId={post.id}
+        photos={post.photos}
+        index={open}
+        onIndex={setOpen}
+      />
       {children}
       {post.relation === "friend" && !post.echoFull && !gone ? (
         <EchoComposer
@@ -41,7 +51,9 @@ export function MomentPost({
           onGone={() => setGone(true)}
         />
       ) : null}
-      {gone ? <p className="text-sm text-danger">{MESSAGES.momentGone}</p> : null}
+      {gone ? (
+        <p className="text-sm text-danger">{MESSAGES.momentGone}</p>
+      ) : null}
     </>
   );
 }

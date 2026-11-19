@@ -49,6 +49,7 @@ export const resetIpKey = (ip: string) => `reset:ip:${ip}`;
 // Capped so a flood of junk usernames cannot create unbounded distinct keys.
 export const userKey = (normalizedUsername: string) => `user:${normalizedUsername.slice(0, 64)}`;
 export const lookupKey = (userId: string) => `lookup:${userId}`;
+export const displayNameKey = (userId: string) => `name:${userId}`;
 export const searchKey = (userId: string) => `search:${userId}`;
 export const requestKey = (userId: string) => `friendreq:${userId}`;
 export const resendIpKey = (ip: string) => `resend:ip:${ip}`;

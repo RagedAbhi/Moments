@@ -7,7 +7,7 @@ import sharp from "sharp";
 
 const root = process.cwd();
 const svg = readFileSync(path.join(root, "src/app/icon.svg"));
-const BACKGROUND = "#171220";
+const BACKGROUND = "#121212";
 
 /** The artwork on its own square, scaled to `size`. Artwork sits in the middle 70 percent already. */
 function png(size: number) {

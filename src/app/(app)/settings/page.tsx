@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
-import {
-  ChangePasswordForm,
-  EmailForm,
-  SignOutOthersForm,
-} from "@/components/auth/forms";
-import { CreateInvite, InviteRow } from "@/components/circle/invites";
-import { InstallCard } from "@/components/install/install-card";
 import { PageContainer } from "@/components/shell/page-container";
-import { Banner } from "@/components/ui/banner";
+import { AppearanceLine } from "@/components/settings/appearance";
+import {
+  ChevronRightIcon,
+  LinkIcon,
+  LockIcon,
+  LogoutIcon,
+  MailIcon,
+  PhoneIcon,
+  PlusIcon,
+  SunIcon,
+} from "@/components/ui/icons";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ThemeEffectToggle } from "@/components/ui/theme-effect-toggle";
 import { getEmailStatus } from "@/lib/data/auth-flows";
-import { listOpenInvites } from "@/lib/data/invites";
 import { verifySession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -36,92 +38,113 @@ export default function SettingsPage() {
   );
 }
 
-// Spec 0016 AC-14: no boxes. A group is a quiet heading and its content, set apart by space.
-function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
+function Row({
+  href,
+  icon,
+  title,
+  line,
+  mark,
+}: {
+  href: string;
+  icon: ReactNode;
+  title: string;
+  line: ReactNode;
+  mark?: string;
+}) {
   return (
-    <section id={id} className="flex scroll-mt-20 flex-col gap-4">
-      <h2 className="text-h3 font-sans">{title}</h2>
-      {children}
+    <li>
+      <Link
+        href={href}
+        className="press flex min-h-16 items-center gap-3 rounded-control border border-border bg-card px-4 py-2 hover:bg-raised"
+      >
+        <span
+          aria-hidden
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent"
+        >
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{title}</span>
+          <span className="block truncate text-sm text-muted">{line}</span>
+        </span>
+        {mark ? (
+          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+            {mark}
+          </span>
+        ) : null}
+        <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+      </Link>
+    </li>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-accent">
+        {title}
+      </h2>
+      <ul className="flex flex-col gap-2">{children}</ul>
     </section>
   );
 }
 
+// Spec 0018 AC-17: a short list; each row opens its own page. Only getEmailStatus is read here.
 async function Settings() {
   const viewer = await verifySession();
-  const [email, invites] = await Promise.all([getEmailStatus(viewer.id), listOpenInvites(viewer.id)]);
+  const email = await getEmailStatus(viewer.id);
+  const icon = "size-5";
 
   return (
-    <PageContainer width="feed" className="flex flex-col gap-10">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-h1">Settings</h1>
-        <p className="text-sm text-muted">Signed in as {viewer.username}</p>
-      </header>
+    <PageContainer width="feed" className="flex flex-col gap-6">
+      <h1 className="sr-only">Settings</h1>
 
-      <Section title="Appearance">
-        <p className="text-muted">
-          Switch between dark and light with the sun and moon button at the top
-          of every page. Choose how the change looks: Ink spreads across the
-          screen, Normal switches at once. Your choice is remembered on this
-          device.
-        </p>
-        <ThemeEffectToggle className="self-start" />
-      </Section>
+      <Group title="Your space">
+        <Row
+          href="/settings/appearance"
+          icon={<SunIcon className={icon} />}
+          title="Appearance"
+          line={<AppearanceLine />}
+        />
+        <Row
+          href="/settings/devices"
+          icon={<PhoneIcon className={icon} />}
+          title="Devices"
+          line="Sign out other devices"
+        />
+        <Row
+          href="/settings/install"
+          icon={<PlusIcon className={icon} />}
+          title="Install Moments"
+          line="A home for your memories"
+        />
+      </Group>
 
-      <InstallCard />
+      <Group title="Your account">
+        <Row
+          href="/settings/email"
+          icon={<MailIcon className={icon} />}
+          title="Email address"
+          line={email.email ?? "Not added"}
+          mark={email.email && !email.verified ? "Not verified" : undefined}
+        />
+        <Row
+          href="/settings/password"
+          icon={<LockIcon className={icon} />}
+          title="Change password"
+          line="Keep your account secure"
+        />
+        <Row
+          href="/settings/invite"
+          icon={<LinkIcon className={icon} />}
+          title="Invite someone"
+          line="Make a one time link"
+        />
+      </Group>
 
-      <Section id="invite" title="Invite someone">
-        <p className="text-muted">
-          For someone who is not in Moments yet. You make a link and send it by message or email. It works once and
-          stops working after 7 days. You become friends once they confirm their email.
-        </p>
-        <CreateInvite />
-        {invites.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted">Open links</h3>
-            <ul className="divide-y divide-border">
-              {invites.map((invite) => (
-                <InviteRow
-                  key={invite.id}
-                  invite={{
-                    id: invite.id,
-                    createdAt: invite.createdAt.toISOString(),
-                    expiresAt: invite.expiresAt.toISOString(),
-                  }}
-                />
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </Section>
-
-      <Section title="Email">
-        <p className="text-muted">
-          {email.verified
-            ? `Your email is ${email.email}. It can be used to reset your password.`
-            : "You have no verified email. Add one so you can reset a lost password yourself."}
-        </p>
-        {email.pendingAddress ? (
-          <Banner tone="info">
-            Waiting for you to open the link we sent to {email.pendingAddress}.
-          </Banner>
-        ) : null}
-        <EmailForm />
-      </Section>
-
-      <Section title="Change password">
-        <ChangePasswordForm />
-      </Section>
-
-      <Section title="Devices">
-        <p className="text-muted">
-          Signed in somewhere you no longer use? This signs out every other
-          device and keeps this one.
-        </p>
-        <SignOutOthersForm />
-      </Section>
-
-      <form action={signOut}>
+      <form action={signOut} className="flex justify-center">
         <SubmitButton variant="quiet" busyLabel="Signing out…">
+          <LogoutIcon className="size-4" />
           Sign out
         </SubmitButton>
       </form>

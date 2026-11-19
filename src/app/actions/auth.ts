@@ -225,7 +225,7 @@ export async function requestEmailAction(_prev: FormState, formData: FormData): 
     return { message: noDomain ? MESSAGES.noSendingDomain : MESSAGES.emailSendFailed, values: { address } };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/settings/email");
   return { ok: true, message: MESSAGES.verifyMailSent };
 }
 

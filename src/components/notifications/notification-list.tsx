@@ -34,30 +34,49 @@ function RelativeTime({ iso }: { iso: string }) {
 }
 
 const ROW =
-  "press flex min-h-11 w-full items-start gap-2.5 px-3 py-3 text-left transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised focus-visible:bg-raised focus-visible:outline-offset-[-2px]";
+  "press flex min-h-11 w-full items-start gap-3 rounded-2xl px-1 py-3 text-left transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised focus-visible:bg-raised focus-visible:outline-offset-[-2px]";
 
 function RowBody({ item }: { item: NotificationItem }) {
+  const sentence = notificationSentence(item);
+  const byName = sentence.startsWith(item.actorName);
   return (
     <>
-      <span
-        aria-hidden="true"
-        data-unread-dot={!item.read || undefined}
-        className={cn("mt-4 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-accent")}
+      <Avatar
+        id={item.actorId}
+        displayName={item.actorName}
+        size={48}
+        labelled={false}
       />
-      <Avatar id={item.actorId} displayName={item.actorName} size={36} labelled={false} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn("text-sm", !item.read && "font-semibold")}>
-          {!item.read ? <span className="sr-only">Unread: </span> : null}
-          {notificationSentence(item)}
-          <span className="sr-only">, </span>
+      <span className="min-w-0 flex-1 text-sm leading-snug">
+        {!item.read ? <span className="sr-only">Unread: </span> : null}
+        {byName ? (
+          <>
+            <span className="font-semibold">{item.actorName}</span>
+            {sentence.slice(item.actorName.length)}
+          </>
+        ) : (
+          sentence
+        )}
+        <span className="sr-only">, </span>
+        <span aria-hidden="true" className="text-muted">
+          {" "}
+          ·{" "}
         </span>
-        <span className="text-sm text-muted">
+        <span className="text-muted">
           <RelativeTime iso={item.createdAt} />
         </span>
       </span>
+      <span
+        aria-hidden="true"
+        data-unread-dot={!item.read || undefined}
+        className={cn(
+          "mt-1 size-2.5 shrink-0 rounded-full",
+          item.read ? "bg-transparent" : "bg-accent",
+        )}
+      />
       {item.thumbUrl && item.momentId ? (
         // The sentence already names the Moment, so the picture is decoration (empty alt).
-        <span className="size-12 shrink-0 overflow-hidden rounded-md border border-border">
+        <span className="size-14 shrink-0 overflow-hidden rounded-2xl">
           <Photo src={item.thumbUrl} alt="" fit="fill" seed={item.momentId} />
         </span>
       ) : null}
@@ -71,19 +90,26 @@ type Answer = "accepted" | "declined" | "gone";
  * Accept and Decline right on a friend request row. It sits next to the row's link, not inside it, so no
  * button is nested in a link. The Circle actions do the work, and the answer replaces the buttons.
  */
-function RequestActions({ item, onAnswered }: { item: NotificationItem; onAnswered: () => void }) {
+function RequestActions({
+  item,
+  onAnswered,
+}: {
+  item: NotificationItem;
+  onAnswered: () => void;
+}) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [, action, pending] = useCircleAction(respondRequestAction, {
     onResult: (result) => {
       if (result.stale) setAnswer("gone");
-      else if (result.ok) setAnswer(result.status === "accepted" ? "accepted" : "declined");
+      else if (result.ok)
+        setAnswer(result.status === "accepted" ? "accepted" : "declined");
       else return;
       onAnswered();
     },
   });
 
   return (
-    <div className="pb-3 pl-[4.875rem] pr-3">
+    <div className="pb-3 pl-[4.25rem] pr-1">
       {answer ? (
         <p role="status" className="text-sm text-muted">
           {answer === "accepted"
@@ -95,16 +121,24 @@ function RequestActions({ item, onAnswered }: { item: NotificationItem; onAnswer
       ) : (
         <form action={action} className="flex gap-2">
           <input type="hidden" name="personId" value={item.actorId} />
-          <Button type="submit" name="accept" value="true" busy={pending} aria-label={`Accept ${item.actorName}`}>
+          <Button
+            type="submit"
+            name="accept"
+            value="true"
+            busy={pending}
+            aria-label={`Accept ${item.actorName}`}
+            className="min-h-9 rounded-full px-5 text-sm"
+          >
             Accept
           </Button>
           <Button
             type="submit"
             name="accept"
             value="false"
-            variant="quiet"
+            variant="ghost"
             disabled={pending}
             aria-label={`Decline ${item.actorName}`}
+            className="min-h-9 rounded-full bg-raised px-5 text-sm text-muted"
           >
             Decline
           </Button>
@@ -143,7 +177,9 @@ export function NotificationList({
   /** AC-6: mark one row read here at once, and ask the server without holding up the navigation. */
   const onRead = (item: NotificationItem) => {
     if (item.read) return;
-    setItems((current) => current.map((i) => (i.id === item.id ? { ...i, read: true } : i)));
+    setItems((current) =>
+      current.map((i) => (i.id === item.id ? { ...i, read: true } : i)),
+    );
     setUnread((n) => Math.max(0, n - 1));
     void markReadAction(item.id).catch(() => undefined); // a failure leaves the row unread on the next visit
   };
@@ -190,7 +226,9 @@ export function NotificationList({
         setError(result.message);
         return;
       }
-      setItems((current) => current.map((i) => (i.read ? i : { ...i, read: true })));
+      setItems((current) =>
+        current.map((i) => (i.read ? i : { ...i, read: true })),
+      );
       setUnread(0);
       setAnnounce(MESSAGES.allMarkedRead);
     } catch {
@@ -202,16 +240,24 @@ export function NotificationList({
 
   if (items.length === 0) {
     return (
-      <EmptyState title={MESSAGES.notificationsEmptyTitle}>{MESSAGES.notificationsEmpty}</EmptyState>
+      <EmptyState title={MESSAGES.notificationsEmptyTitle}>
+        {MESSAGES.notificationsEmpty}
+      </EmptyState>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <p className="text-sm text-muted">{unread > 0 ? `${unread} unread` : "All caught up"}</p>
+        <p className="text-sm text-muted">
+          {unread > 0 ? `${unread} unread` : "All caught up"}
+        </p>
         {unread > 0 ? (
-          <Button variant="quiet" busy={marking} onClick={() => void markAll()}>
+          <Button
+            variant="secondary"
+            busy={marking}
+            onClick={() => void markAll()}
+          >
             Mark all read
           </Button>
         ) : null}
@@ -220,7 +266,7 @@ export function NotificationList({
         {announce}
       </p>
 
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+      <ul className="flex flex-col">
         {items.map((item) => {
           const href = notificationHref(item);
           return (
@@ -231,7 +277,11 @@ export function NotificationList({
                 </Link>
               ) : (
                 // AC-5: the Moment cannot be read any more, so there is nowhere to go. The row only marks itself read.
-                <button type="button" onClick={() => onRead(item)} className={ROW}>
+                <button
+                  type="button"
+                  onClick={() => onRead(item)}
+                  className={ROW}
+                >
                   <RowBody item={item} />
                 </button>
               )}
@@ -247,7 +297,10 @@ export function NotificationList({
         <Banner
           tone="danger"
           action={
-            <Button variant="quiet" onClick={() => void (retry === "all" ? markAll() : loadMore())}>
+            <Button
+              variant="secondary"
+              onClick={() => void (retry === "all" ? markAll() : loadMore())}
+            >
               Try again
             </Button>
           }
@@ -257,7 +310,12 @@ export function NotificationList({
       ) : null}
 
       {cursor ? (
-        <Button variant="quiet" busy={loading} onClick={() => void loadMore()} className="self-center">
+        <Button
+          variant="secondary"
+          busy={loading}
+          onClick={() => void loadMore()}
+          className="self-center"
+        >
           Load more
         </Button>
       ) : null}

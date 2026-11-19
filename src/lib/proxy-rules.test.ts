@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bouncesSignedIn } from "./proxy-rules";
+import { bouncesSignedIn, isWelcomePath, sendsToWelcome } from "./proxy-rules";
 
 const bounces = (path: string, query = "") => bouncesSignedIn(path, new URLSearchParams(query));
 
@@ -44,5 +44,20 @@ describe("handlesOwnSession (spec 0006 AC-12)", () => {
     expect(handlesOwnSession("/new", "POST", false)).toBe(false);
     expect(handlesOwnSession("/circle", "POST", true)).toBe(false);
     expect(handlesOwnSession("/api/other", "POST", false)).toBe(false);
+  });
+});
+
+describe("welcome rules (spec 0018 AC-7)", () => {
+  it("sends only the bare address to the welcome page", () => {
+    expect(sendsToWelcome("/", "")).toBe(true);
+    expect(sendsToWelcome("/", "?x=1")).toBe(false);
+    expect(sendsToWelcome("/moments/abc", "")).toBe(false);
+    expect(sendsToWelcome("/circle", "")).toBe(false);
+  });
+
+  it("knows the welcome path", () => {
+    expect(isWelcomePath("/welcome")).toBe(true);
+    expect(isWelcomePath("/welcomes")).toBe(false);
+    expect(isWelcomePath("/")).toBe(false);
   });
 });

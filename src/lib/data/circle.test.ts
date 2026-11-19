@@ -87,8 +87,8 @@ describe("friendships (AC-5)", () => {
     const b = await person("bb");
     expect(await friends.requestFriend(a, b)).toBe("pending");
     expect(await friends.listFriends(a)).toEqual([]);
-    expect((await friends.listRequests(b)).incoming).toEqual([{ id: a, displayName: "AA", taggedCount: 0 }]);
-    expect((await friends.listRequests(a)).outgoing).toEqual([{ id: b, displayName: "BB" }]);
+    expect((await friends.listRequests(b)).incoming).toEqual([{ id: a, displayName: "AA", username: "aa_", taggedCount: 0 }]);
+    expect((await friends.listRequests(a)).outgoing).toEqual([{ id: b, displayName: "BB", username: "bb_" }]);
 
     // The sender cannot accept their own request.
     await expect(friends.respondFriend(a, a, true)).rejects.toSatisfy(code("NO_SUCH_REQUEST"));

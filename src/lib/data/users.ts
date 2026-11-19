@@ -4,6 +4,7 @@ import { Friendship } from "@/models/friendship";
 import { User } from "@/models/user";
 import { isEmailConfirmedElsewhere } from "./account";
 import { DataError } from "./errors";
+import { parseObjectId } from "./ids";
 import { markInviteUsedBy, redeemInvite, releaseInvite } from "./invites";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password";
 import {
@@ -158,4 +159,19 @@ export async function checkCredentials(input: { username: string; password: stri
 
 function isDuplicateKey(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: number }).code === 11000;
+}
+
+/**
+ * Spec 0018 AC-19. Changes the display name. The name is checked by the same rule as sign up (1 to 40
+ * characters after trimming, no control characters). An unknown id is NOT_FOUND. Returns the saved name.
+ */
+export async function changeDisplayName(userId: string, displayName: string): Promise<string> {
+  if (!isValidDisplayName(displayName)) throw new DataError("INVALID_DISPLAY_NAME");
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  await connectDb();
+  const trimmed = displayName.trim();
+  const result = await User.updateOne({ _id: id }, { $set: { displayName: trimmed } });
+  if (result.matchedCount === 0) throw new DataError("NOT_FOUND");
+  return trimmed;
 }

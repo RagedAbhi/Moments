@@ -45,7 +45,7 @@ export function InstallBanner() {
           {canPrompt ? (
             <Button onClick={() => void prompt()}>Install</Button>
           ) : (
-            <Link href="/settings#install" className={buttonClass("quiet")}>
+            <Link href="/settings/install" className={buttonClass("secondary")}>
               How to install
             </Link>
           )}

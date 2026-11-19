@@ -58,10 +58,10 @@ export function PhotoViewer({
         >
           <Photo key={shownUrl} src={shownUrl} alt="" fit="whole" seed={current.id} />
           <div className="flex items-center justify-between gap-3">
-            <Button variant="quiet" onClick={() => go(-1)} disabled={index === 0}>
+            <Button variant="secondary" onClick={() => go(-1)} disabled={index === 0}>
               Previous
             </Button>
-            <Button variant="quiet" onClick={() => go(1)} disabled={index === photos.length - 1}>
+            <Button variant="secondary" onClick={() => go(1)} disabled={index === photos.length - 1}>
               Next
             </Button>
           </div>

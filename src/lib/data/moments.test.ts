@@ -348,3 +348,19 @@ describe("deleteMoment (AC-10)", () => {
     expect(await models.Keepsake.countDocuments({ momentId: b })).toBe(1);
   });
 });
+
+describe("countAuthoredMoments (spec 0018 AC-16)", () => {
+  it("counts only Moments the person authored, not ones they are tagged in", async () => {
+    const abhi = await person("abhi");
+    const other = await person("other");
+    await pin(abhi);
+    await pin(abhi);
+    await pin(other);
+    expect(await data.countAuthoredMoments(abhi)).toBe(2);
+    expect(await data.countAuthoredMoments(other)).toBe(1);
+  });
+
+  it("refuses a bad id", async () => {
+    await expect(data.countAuthoredMoments("nope")).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+  });
+});

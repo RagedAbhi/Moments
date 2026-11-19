@@ -6,12 +6,26 @@ import { createMomentAction, type CreateResult } from "@/app/actions/moments";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { SOFT_CONTROL } from "@/components/ui/field";
-import { ClockIcon, ImageIcon, PinIcon, UsersIcon } from "@/components/ui/icons";
+import { HideChrome } from "@/components/shell/hide-chrome";
+import { Avatar } from "@/components/ui/avatar";
+import {
+  ArrowLeftIcon,
+  CalendarIcon,
+  CloseIcon,
+  LockIcon,
+  PinIcon,
+  PlusIcon,
+  SendIcon,
+} from "@/components/ui/icons";
 import { MomentDateField } from "@/components/ui/moment-date-field";
 import { cn } from "@/lib/cn";
 import { LIMITS } from "@/lib/data/rules";
-import { formatEventDate, precisionNote, toEventDate, type DateParts } from "@/lib/event-date";
+import {
+  formatEventDate,
+  precisionNote,
+  toEventDate,
+  type DateParts,
+} from "@/lib/event-date";
 import { MESSAGES } from "@/lib/messages";
 import { PeoplePicker, type Chosen, type PickerFriend } from "./people-picker";
 import { PhotoArea, splitPhotos, useFileDrop } from "./photo-area";
@@ -22,12 +36,17 @@ import { usePhotoUploads } from "./use-photo-uploads";
 
 type Status = "idle" | "sharing" | "shared";
 
-const sameDate = (a: DateParts, b: DateParts) => a.year === b.year && a.month === b.month && a.day === b.day;
+const sameDate = (a: DateParts, b: DateParts) =>
+  a.year === b.year && a.month === b.month && a.day === b.day;
 
 /** The person's own day, read from the device clock. Never called during the server render. */
 function todayParts(): DateParts {
   const now = new Date();
-  return { year: String(now.getFullYear()), month: String(now.getMonth() + 1), day: String(now.getDate()) };
+  return {
+    year: String(now.getFullYear()),
+    month: String(now.getMonth() + 1),
+    day: String(now.getDate()),
+  };
 }
 
 export function NewMoment({
@@ -44,7 +63,10 @@ export function NewMoment({
   const router = useRouter();
   // The page can re-render with a new id (the Circle actions refresh the tree). This Moment keeps
   // the id and token it started with, so photos already uploaded stay attached to it.
-  const [{ momentId, token }] = useState({ momentId: initialId, token: initialToken });
+  const [{ momentId, token }] = useState({
+    momentId: initialId,
+    token: initialToken,
+  });
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [story, setStory] = useState("");
@@ -55,7 +77,7 @@ export function NewMoment({
   const [date, setDate] = useState<DateParts | null>(null);
   const [startDate, setStartDate] = useState<DateParts | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
-  const [panel, setPanel] = useState<"who" | "place" | null>(null);
+  const [panel, setPanel] = useState<"who" | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -70,10 +92,13 @@ export function NewMoment({
   const sharing = status === "sharing";
 
   // AC-6: a file dropped anywhere on the page is added as a photo and never opened by the browser.
-  const dragging = useFileDrop((files) => {
-    const { photos: picked, rejected } = splitPhotos(files);
-    photos.add(picked, { rejected });
-  }, sharing || dateOpen || confirmCancel);
+  const dragging = useFileDrop(
+    (files) => {
+      const { photos: picked, rejected } = splitPhotos(files);
+      photos.add(picked, { rejected });
+    },
+    sharing || dateOpen || confirmCancel,
+  );
 
   useEffect(() => {
     const today = todayParts();
@@ -108,14 +133,18 @@ export function NewMoment({
 
   // AC-3, AC-12: nothing is cut silently. Over the limit shows a message and blocks Share.
   const errors: Record<string, string> = {};
-  if (title.trim().length > LIMITS.titleMax) errors.title = `Use ${LIMITS.titleMax} characters or fewer.`;
-  if (story.length > LIMITS.storyMax) errors.story = `Use ${LIMITS.storyMax} characters or fewer.`;
-  if (place.trim().length > LIMITS.placeMax) errors.place = `Use ${LIMITS.placeMax} characters or fewer.`;
+  if (title.trim().length > LIMITS.titleMax)
+    errors.title = `Use ${LIMITS.titleMax} characters or fewer.`;
+  if (story.length > LIMITS.storyMax)
+    errors.story = `Use ${LIMITS.storyMax} characters or fewer.`;
+  if (place.trim().length > LIMITS.placeMax)
+    errors.place = `Use ${LIMITS.placeMax} characters or fewer.`;
   const shown = { ...fields, ...errors };
   const eventDate = date ? toEventDate(date) : null;
 
   // AC-2: at least a photo, a title or a caption.
-  const hasContent = photos.tiles.length > 0 || title.trim() !== "" || story.trim() !== "";
+  const hasContent =
+    photos.tiles.length > 0 || title.trim() !== "" || story.trim() !== "";
 
   // The reason Share cannot be pressed yet, in words (AC-9), in this order.
   const waiting = !hasContent
@@ -133,7 +162,14 @@ export function NewMoment({
               : null;
 
   function share() {
-    if (sending.current || status === "sharing" || waiting !== null || eventDate === null || !date) return;
+    if (
+      sending.current ||
+      status === "sharing" ||
+      waiting !== null ||
+      eventDate === null ||
+      !date
+    )
+      return;
     sending.current = true;
     setStatus("sharing");
     setMessage(null);
@@ -173,11 +209,17 @@ export function NewMoment({
           return;
         }
         // Next throws this when the reply was an HTML page, which means the session ended (spec 0006 AC-18).
-        const html = error instanceof Error && /unexpected response/i.test(error.message);
+        const html =
+          error instanceof Error && /unexpected response/i.test(error.message);
         if (html) result = { status: "signed_out" };
         else {
           // Type and message only: never the token, links or what the person typed.
-          console.error("share failed", error instanceof Error ? `${error.name}: ${error.message}` : "unknown");
+          console.error(
+            "share failed",
+            error instanceof Error
+              ? `${error.name}: ${error.message}`
+              : "unknown",
+          );
           setMessage("Could not share. Check your connection and try again.");
           failed = true;
         }
@@ -189,11 +231,17 @@ export function NewMoment({
       } else if (result?.status === "error") {
         setSignedOut(false);
         // A refusal about fields shows under them; the banner carries the rest (AC-12).
-        const fieldRefusal = result.fields && Object.keys(result.fields).length > 0 && result.message === MESSAGES.momentInvalid;
+        const fieldRefusal =
+          result.fields &&
+          Object.keys(result.fields).length > 0 &&
+          result.message === MESSAGES.momentInvalid;
         setMessage(fieldRefusal ? null : result.message);
         setFields(result.fields ?? {});
         setBadIds(result.badPeople ?? []);
-        if (result.photoIndex !== undefined && result.message.startsWith("Photo ")) {
+        if (
+          result.photoIndex !== undefined &&
+          result.message.startsWith("Photo ")
+        ) {
           photos.markMissing(result.photoIndex, result.message);
         }
       }
@@ -216,10 +264,10 @@ export function NewMoment({
         event.preventDefault();
         share();
       }}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-6 max-md:min-h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))]"
     >
       {/* Spec 0014 AC-10: on phones the Share bar replaces the tab bar on this screen. */}
-      <span data-hide-tab-bar hidden />
+      <HideChrome />
       <input
         ref={fileInput}
         type="file"
@@ -234,11 +282,17 @@ export function NewMoment({
         }}
       />
 
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-serif text-h1 font-medium">New Moment</h1>
-        <Button variant="quiet" onClick={leave} disabled={sharing}>
-          Cancel
-        </Button>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="Cancel"
+          onClick={leave}
+          disabled={sharing}
+          className="press -ml-2 inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-raised disabled:opacity-50"
+        >
+          <ArrowLeftIcon className="size-5" />
+        </button>
+        <h1 className="text-h1">New Moment</h1>
       </div>
 
       {signedOut || message ? (
@@ -257,7 +311,8 @@ export function NewMoment({
                 </a>
               }
             >
-              You were signed out. Sign in in a new tab, then press Share again. Nothing you typed is lost.
+              You were signed out. Sign in in a new tab, then press Share again.
+              Nothing you typed is lost.
             </Banner>
           ) : (
             <Banner tone="danger">{message}</Banner>
@@ -265,7 +320,10 @@ export function NewMoment({
         </div>
       ) : null}
 
-      <fieldset disabled={sharing} className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4">
+      <fieldset
+        disabled={sharing}
+        className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4"
+      >
         <legend className="sr-only">Your Moment</legend>
 
         {photos.tiles.length > 0 ? (
@@ -281,13 +339,35 @@ export function NewMoment({
             onRemove={photos.remove}
             onReorder={photos.reorder}
           />
-        ) : dragging || photos.notice ? (
-          <p role="status" className={cn("text-sm", dragging ? "font-medium text-foreground" : "text-muted")}>
-            {dragging ? "Drop to add photos" : photos.notice}
-          </p>
-        ) : null}
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-label="Add photos"
+              onClick={() => fileInput.current?.click()}
+              className="press mx-auto flex h-36 w-11/12 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border-strong bg-card text-sm text-muted hover:bg-raised"
+            >
+              <PlusIcon className="size-6" />
+              Add photos
+            </button>
+            {dragging || photos.notice ? (
+              <p
+                role="status"
+                className={cn(
+                  "text-sm",
+                  dragging ? "font-medium text-foreground" : "text-muted",
+                )}
+              >
+                {dragging ? "Drop to add photos" : photos.notice}
+              </p>
+            ) : null}
+          </>
+        )}
 
-        <div className="flex items-center gap-2 border-b border-border-strong">
+        <div className="flex flex-col gap-1.5">
+          <span aria-hidden className="text-sm font-medium">
+            Title (optional)
+          </span>
           <input
             id="field-title"
             name="title"
@@ -297,21 +377,17 @@ export function NewMoment({
             autoComplete="off"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className="h-12 min-w-0 flex-1 bg-transparent font-serif text-xl text-foreground placeholder:text-muted focus-visible:outline-none"
+            className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger h-12"
           />
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label={photos.tiles.length > 0 ? "Add more photos" : "Add photos"}
-            disabled={photos.tiles.length >= LIMITS.momentKeepsakesMax}
-            onClick={() => fileInput.current?.click()}
-          >
-            <ImageIcon className="size-6" />
-          </Button>
+          {shown.title ? (
+            <p className="text-sm text-danger">{shown.title}</p>
+          ) : null}
         </div>
-        {shown.title ? <p className="-mt-2 text-sm text-danger">{shown.title}</p> : null}
 
         <div className="flex flex-col gap-1">
+          <span aria-hidden className="text-sm font-medium">
+            Caption
+          </span>
           <textarea
             id="field-story"
             name="story"
@@ -321,50 +397,123 @@ export function NewMoment({
             placeholder="Write a caption…"
             value={story}
             onChange={(event) => setStory(event.target.value)}
-            className="min-h-20 w-full resize-none rounded-lg bg-transparent py-2 text-base leading-normal text-foreground placeholder:text-muted focus-visible:outline-none"
+            className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger min-h-28 resize-none py-2.5 leading-normal"
           />
-          {shown.story ? <p className="text-sm text-danger">{shown.story}</p> : null}
+          {shown.story ? (
+            <p className="text-sm text-danger">{shown.story}</p>
+          ) : null}
           {story.length > 0 ? (
-            <p className="text-xs text-muted">{Math.max(LIMITS.storyMax - story.length, 0)} characters left</p>
+            <p className="text-right text-xs text-muted">
+              {Math.max(LIMITS.storyMax - story.length, 0)} characters left
+            </p>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "who", Icon: UsersIcon, label: "Who was there", text: people.length > 0 ? `You + ${people.length}` : "" },
-              { key: "place", Icon: PinIcon, label: "Add place", text: place.trim() },
-            ] as const
-          ).map(({ key, Icon, label, text }) => (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span aria-hidden className="text-sm font-medium">
+              Date
+            </span>
             <button
-              key={key}
               type="button"
-              aria-label={label}
-              aria-expanded={panel === key}
-              onClick={() => setPanel(panel === key ? null : key)}
-              className={cn(
-                "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm hover:bg-raised",
-                panel === key || text ? "bg-raised text-foreground" : "text-muted",
-              )}
+              onClick={() => setDateOpen(true)}
+              aria-label={
+                date
+                  ? `Date: ${eventDate ? formatEventDate(eventDate) : "not set"}. Change`
+                  : "Date, loading"
+              }
+              className="press inline-flex h-12 items-center gap-2 rounded-control border border-border bg-card px-3 text-left text-sm"
             >
-              <Icon className="size-5 shrink-0" />
-              {text ? <span className="max-w-32 truncate">{text}</span> : null}
+              <CalendarIcon className="size-5 shrink-0 text-muted" />
+              <span className="truncate">
+                {date
+                  ? eventDate
+                    ? formatEventDate(eventDate)
+                    : "Pick a date"
+                  : "…"}
+              </span>
             </button>
-          ))}
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span aria-hidden className="text-sm font-medium">
+              Place
+            </span>
+            <div className="relative">
+              <PinIcon
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted"
+              />
+              <input
+                id="field-place"
+                name="place"
+                aria-label="Place, optional"
+                aria-invalid={shown.place ? true : undefined}
+                placeholder="Where?"
+                autoComplete="off"
+                value={place}
+                onChange={(event) => setPlace(event.target.value)}
+                className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger h-12 pl-10 text-sm"
+              />
+            </div>
+          </div>
+        </div>
+        {shown.place ? (
+          <p className="text-sm text-danger">{shown.place}</p>
+        ) : null}
+        <div className="flex items-center justify-between gap-2">
+          <span aria-hidden className="text-sm font-medium">
+            Who was there (Companions)
+          </span>
+          <span aria-hidden className="text-xs text-muted">
+            {people.length + 1} / {LIMITS.companionsMax}
+          </span>
+        </div>
+        <div className="-mt-2 flex flex-wrap items-center gap-2">
+          {panel === "who"
+            ? null
+            : people.map((person) => (
+                <span
+                  key={person.id}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-raised py-1 pl-1 pr-1 text-sm"
+                >
+                  <Avatar
+                    id={person.id}
+                    displayName={person.displayName}
+                    size={28}
+                    labelled={false}
+                  />
+                  {person.displayName}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${person.displayName} from this Moment`}
+                    onClick={() =>
+                      setPeople(people.filter((p) => p.id !== person.id))
+                    }
+                    className="press inline-flex size-7 items-center justify-center rounded-full text-muted hover:text-foreground"
+                  >
+                    <CloseIcon className="size-4" />
+                  </button>
+                </span>
+              ))}
           <button
             type="button"
-            onClick={() => setDateOpen(true)}
-            aria-label={date ? `Date: ${eventDate ? formatEventDate(eventDate) : "not set"}. Change` : "Date, loading"}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-raised px-3 text-sm text-foreground"
+            aria-label="Who was there"
+            aria-expanded={panel === "who"}
+            onClick={() => setPanel(panel === "who" ? null : "who")}
+            className="press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium text-accent hover:bg-accent-soft"
           >
-            <ClockIcon className="size-5 shrink-0" />
-            <span className="max-w-40 truncate">{date ? (eventDate ? formatEventDate(eventDate) : "Pick a date") : "…"}</span>
+            <PlusIcon className="size-4" />
+            {people.length > 0 ? "Add more" : "Add"}
           </button>
         </div>
         {partial ? <p className="text-sm text-muted">{partial}</p> : null}
-        {fields.date ? <p className="text-sm text-danger">{fields.date}</p> : null}
+        {fields.date ? (
+          <p className="text-sm text-danger">{fields.date}</p>
+        ) : null}
 
-        <div className={cn("flex-col gap-2", panel === "who" ? "flex" : "hidden")}>
+        <div
+          className={cn("flex-col gap-2", panel === "who" ? "flex" : "hidden")}
+        >
           <PeoplePicker
             me={me}
             friends={friends}
@@ -375,52 +524,67 @@ export function NewMoment({
             }}
             badIds={badIds}
           />
-          {shown.companions ? <p className="text-sm text-danger">{shown.companions}</p> : null}
+          {shown.companions ? (
+            <p className="text-sm text-danger">{shown.companions}</p>
+          ) : null}
         </div>
 
-        <div className={cn("flex-col gap-1", panel === "place" ? "flex" : "hidden")}>
-          <input
-            id="field-place"
-            name="place"
-            aria-label="Place, optional"
-            aria-invalid={shown.place ? true : undefined}
-            placeholder="Where was this?"
-            autoComplete="off"
-            value={place}
-            onChange={(event) => setPlace(event.target.value)}
-            className={cn(SOFT_CONTROL, "h-11")}
-          />
-          {shown.place ? <p className="text-sm text-danger">{shown.place}</p> : null}
-        </div>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <LockIcon className="size-4 shrink-0" />
+          Only the people you tag can see this
+        </p>
       </fieldset>
 
       {/* AC-10: sticks to the bottom at every width, so Share is always in reach. */}
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
+      <div className="sticky bottom-0 z-20 mt-auto -mx-4 flex flex-col items-stretch gap-2 bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
         {waiting ? (
           <p role="status" className="min-w-0 flex-1 text-sm text-muted">
             {waiting}
           </p>
         ) : null}
-        <Button type="submit" busy={sharing} disabled={waiting !== null}>
-          {sharing ? "Sharing…" : "Share"}
+        <Button
+          type="submit"
+          busy={sharing}
+          disabled={waiting !== null}
+          className="w-full min-h-[52px] rounded-full text-base font-semibold"
+        >
+          {sharing ? null : <SendIcon className="size-5" />}
+          {sharing ? "Sharing…" : "Share Moment"}
         </Button>
       </div>
 
-      <Dialog open={dateOpen} onClose={() => setDateOpen(false)} title="When was it?">
-        {date ? <MomentDateField label="Date" value={date} onChange={setDate} error={fields.date} /> : null}
-        <p className="text-sm text-muted">Not sure of the exact day? Choose just a year or a month.</p>
+      <Dialog
+        open={dateOpen}
+        onClose={() => setDateOpen(false)}
+        title="When was it?"
+      >
+        {date ? (
+          <MomentDateField
+            label="Date"
+            value={date}
+            onChange={setDate}
+            error={fields.date}
+          />
+        ) : null}
+        <p className="text-sm text-muted">
+          Not sure of the exact day? Choose just a year or a month.
+        </p>
         <div className="flex flex-wrap justify-end gap-3">
-          <Button variant="quiet" onClick={() => setDate(todayParts())}>
+          <Button variant="secondary" onClick={() => setDate(todayParts())}>
             Today
           </Button>
           <Button onClick={() => setDateOpen(false)}>Done</Button>
         </div>
       </Dialog>
 
-      <Dialog open={confirmCancel} onClose={() => setConfirmCancel(false)} title="Leave without sharing?">
+      <Dialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title="Leave without sharing?"
+      >
         <p className="text-muted">What you added will be lost.</p>
         <div className="flex flex-wrap justify-end gap-3">
-          <Button variant="quiet" onClick={() => setConfirmCancel(false)}>
+          <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
             Keep editing
           </Button>
           <Button

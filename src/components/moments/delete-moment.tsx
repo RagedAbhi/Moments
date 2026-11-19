@@ -5,6 +5,7 @@ import { deleteMomentAction } from "@/app/actions/moments";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { TrashIcon } from "@/components/ui/icons";
 
 /**
  * The confirm dialog for deleting a Moment (spec 0006 AC-16). Asks first; the Moment and its photos go for
@@ -48,11 +49,12 @@ export function DeleteMomentDialog({
       returnFocus={returnFocus}
     >
       <p className="text-muted">
-        “{title}” and all its photos will be deleted for everyone who was there. This cannot be undone.
+        “{title}” and all its photos will be deleted for everyone who was there.
+        This cannot be undone.
       </p>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <div className="flex flex-wrap justify-end gap-3">
-        <Button variant="quiet" onClick={onClose} disabled={pending}>
+        <Button variant="secondary" onClick={onClose} disabled={pending}>
           Keep it
         </Button>
         <Button variant="danger" onClick={confirm} busy={pending}>
@@ -63,15 +65,25 @@ export function DeleteMomentDialog({
   );
 }
 
-/** Shown to the author only (spec 0006 AC-16). */
+/** Shown to the author only (spec 0006 AC-16): a trash icon at the top right of the Moment page, then the confirm dialog. */
 export function DeleteMoment({ id, title }: { id: string; title: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="quiet" onClick={() => setOpen(true)}>
-        Delete
+      <Button
+        variant="ghost"
+        iconOnly
+        aria-label="Delete this Moment"
+        onClick={() => setOpen(true)}
+      >
+        <TrashIcon className="size-5" />
       </Button>
-      <DeleteMomentDialog id={id} title={title} open={open} onClose={() => setOpen(false)} />
+      <DeleteMomentDialog
+        id={id}
+        title={title}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }

@@ -80,6 +80,7 @@ for (const [name, tokens] of Object.entries(themes)) {
     for (const fg of ["foreground", "muted", "accent", "danger", "success"]) {
       for (const bg of surfaces) text.push([fg, bg]);
     }
+    for (const fg of ["accent", "foreground"]) text.push([fg, "accent-soft"]);
     text.push(
       ["accent-foreground", "accent"],
       ["accent-foreground", "accent-hover"],
@@ -107,6 +108,7 @@ for (const [name, tokens] of Object.entries(themes)) {
     for (const mark of ["border-strong", "accent"]) {
       for (const bg of surfaces) marks.push([mark, bg]);
     }
+    marks.push(["accent", "accent-soft"]);
     it.each(marks)("%s on %s is at least 3:1", (mark, bg) => {
       expect(ratio(color(mark), color(bg))).toBeGreaterThanOrEqual(3);
     });
@@ -122,15 +124,23 @@ describe("token definitions", () => {
     expect(css).not.toMatch(/--material|--glow|backdrop-blur/);
   });
 
-  it("uses the palette from spec 0012", () => {
-    expect(themes.dark.background).toBe("#171220");
-    expect(themes.dark.card).toBe("#201a2b");
-    expect(themes.dark.raised).toBe("#2c2338");
-    expect(themes.dark.accent).toBe("#b99ae0");
-    expect(themes.light.background).toBe("#faf8fd");
-    expect(themes.light.raised).toBe("#f2eef8");
-    expect(themes.light.accent).toBe("#6d4aa8");
+  it("uses the palette from spec 0012 and the accent from spec 0018", () => {
+    expect(themes.dark.background).toBe("#121212");
+    expect(themes.dark.card).toBe("#1c1c1c");
+    expect(themes.dark.raised).toBe("#262626");
+    expect(themes.dark.accent).toBe("#f58a3a");
+    expect(themes.dark["accent-hover"]).toBe("#f9a561");
+    expect(themes.dark["accent-soft"]).toBe("#3b2314");
+    expect(themes.light.background).toBe("#f0f0f0");
+    expect(themes.light.raised).toBe("#ebebeb");
+    expect(themes.light.accent).toBe("#b83c09");
+    expect(themes.light["accent-hover"]).toBe("#9a3412");
+    expect(themes.light["accent-soft"]).toBe("#fef2e6");
     expect(themes.light["accent-foreground"]).toBe("#ffffff");
+  });
+
+  it("has no violet accent left (spec 0018 AC-1)", () => {
+    expect(css).not.toMatch(/#b99ae0|#6d4aa8|#c8aeea|#5a3a91/i);
   });
 
   it("defines the same tokens in both themes", () => {

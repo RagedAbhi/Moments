@@ -68,3 +68,4 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature p
 - [src/lib/data/AGENTS.md](src/lib/data/AGENTS.md) (data layer: rules, errors, tests against in memory MongoDB)
 - [src/components/ui/AGENTS.md](src/components/ui/AGENTS.md) (UI kit: tokens, dialog, toast, component tests)
 - [src/components/circle/AGENTS.md](src/components/circle/AGENTS.md) (Circle screens: actions, nav badge, invite links)
+- [src/components/settings/AGENTS.md](src/components/settings/AGENTS.md) (Settings sub pages and Edit profile: SubPage, top bar titles, theme choices)

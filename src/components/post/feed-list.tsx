@@ -1,8 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { loadMoreHearthAction, type HearthMoreResult } from "@/app/actions/hearth";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  loadMoreHearthAction,
+  type HearthMoreResult,
+} from "@/app/actions/hearth";
 import type { EchoAdded } from "@/components/echoes/echo-composer";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -66,7 +75,12 @@ export function FeedList({
   }
 
   // The Echo panel (spec 0013 AC-9).
-  const [panel, setPanel] = useState<{ id: string; open: boolean; write: boolean; load: number }>({
+  const [panel, setPanel] = useState<{
+    id: string;
+    open: boolean;
+    write: boolean;
+    load: number;
+  }>({
     id: "",
     open: false,
     write: false,
@@ -76,7 +90,10 @@ export function FeedList({
   const [goneIds, setGoneIds] = useState<Set<string>>(new Set());
   const panelPost = posts.find((p) => p.id === panel.id) ?? null;
 
-  const markGone = useCallback((id: string) => setGoneIds((s) => (s.has(id) ? s : new Set(s).add(id))), []);
+  const markGone = useCallback(
+    (id: string) => setGoneIds((s) => (s.has(id) ? s : new Set(s).add(id))),
+    [],
+  );
   const signedOut = useCallback(() => router.replace("/sign-in"), [router]);
 
   const next = useCallback(async () => {
@@ -110,7 +127,13 @@ export function FeedList({
 
   // Scroll mode: watch a marker below the last post. Stops while an error is showing.
   useEffect(() => {
-    if (mode !== "scroll" || !cursor || error || typeof IntersectionObserver === "undefined") return;
+    if (
+      mode !== "scroll" ||
+      !cursor ||
+      error ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
     const el = sentinel.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -124,7 +147,9 @@ export function FeedList({
   }, [mode, cursor, error, next, posts.length]);
 
   // Headings are extra list items with their own keys, so every post keeps its place in the tree.
-  const rows: ({ kind: "heading"; label: string } | { kind: "post"; post: FeedPost })[] = [];
+  const rows: (
+    { kind: "heading"; label: string } | { kind: "post"; post: FeedPost }
+  )[] = [];
   let lastLabel = "";
   for (const post of posts) {
     if (grouped && inBrowser) {
@@ -156,7 +181,12 @@ export function FeedList({
                 echo={echoes[row.post.id]}
                 gone={goneIds.has(row.post.id)}
                 onOpenEchoes={(write) =>
-                  setPanel((p) => ({ id: row.post.id, open: true, write, load: p.load + 1 }))
+                  setPanel((p) => ({
+                    id: row.post.id,
+                    open: true,
+                    write,
+                    load: p.load + 1,
+                  }))
                 }
               />
             </li>
@@ -168,7 +198,7 @@ export function FeedList({
         <Banner
           tone="danger"
           action={
-            <Button variant="quiet" onClick={() => void next()}>
+            <Button variant="secondary" onClick={() => void next()}>
               Try again
             </Button>
           }
@@ -189,7 +219,12 @@ export function FeedList({
           ) : null}
         </>
       ) : cursor ? (
-        <Button variant="quiet" busy={loading} onClick={() => void next()} className="self-center">
+        <Button
+          variant="secondary"
+          busy={loading}
+          onClick={() => void next()}
+          className="self-center"
+        >
           Show more
         </Button>
       ) : null}

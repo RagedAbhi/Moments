@@ -137,3 +137,27 @@ describe("indexes (AC-16)", () => {
     expect(attemptIndexes.some((i) => i.name === "key_1_at_1")).toBe(true);
   });
 });
+
+describe("changeDisplayName (spec 0018 AC-19)", () => {
+  it("saves a trimmed name", async () => {
+    const created = await users.createUser(sample);
+    expect(await users.changeDisplayName(created.id, "  Abhilash  ")).toBe("Abhilash");
+    expect((await models.User.findById(created.id).lean())?.displayName).toBe("Abhilash");
+  });
+
+  it("refuses empty, too long and control character names and saves nothing", async () => {
+    const created = await users.createUser(sample);
+    for (const bad of ["   ", "x".repeat(41), "Ab\u0007hi"]) {
+      await expect(users.changeDisplayName(created.id, bad)).rejects.toSatisfy((e) =>
+        isDataError(e, "INVALID_DISPLAY_NAME"),
+      );
+    }
+    expect((await models.User.findById(created.id).lean())?.displayName).toBe("Abhi");
+  });
+
+  it("answers an unknown id with NOT_FOUND", async () => {
+    await expect(users.changeDisplayName("000000000000000000000000", "Sam")).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
+  });
+});

@@ -132,7 +132,7 @@ export function PhotoArea({
           )}
         >
           <ImageIcon className="size-8 text-muted" />
-          <Button variant="quiet" onClick={onAdd} disabled={disabled}>
+          <Button variant="secondary" onClick={onAdd} disabled={disabled}>
             Add photos
           </Button>
           <p className="text-sm text-muted">

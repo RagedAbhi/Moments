@@ -229,7 +229,7 @@ export function PhotoTiles({
         {selected ? (
           <>
             {selected.status === "failed" ? (
-              <Button variant="quiet" disabled={disabled} onClick={() => onRetry(selected.uid)}>
+              <Button variant="secondary" disabled={disabled} onClick={() => onRetry(selected.uid)}>
                 Retry
               </Button>
             ) : null}

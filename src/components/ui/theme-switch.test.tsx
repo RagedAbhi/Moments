@@ -19,6 +19,7 @@ import { ThemeSwitch } from "./theme-toggle";
 beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
+  document.cookie = "moments-theme=; path=/; max-age=0";
   changeThemeWithInk.mockClear();
 });
 afterEach(cleanup);
@@ -33,6 +34,25 @@ describe("ThemeSwitch and the effect choice (spec 0015)", () => {
     expect(
       await screen.findByRole("button", { name: "Switch to dark theme" }),
     ).toBeTruthy();
+  });
+
+  it("cycles Light, Dark, Use device setting", () => {
+    render(<ThemeSwitch />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(document.cookie).toContain("moments-theme=light");
+    fireEvent.click(screen.getByRole("button"));
+    expect(document.cookie).toContain("moments-theme=dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    fireEvent.click(screen.getByRole("button"));
+    expect(document.cookie).toContain("moments-theme=system");
+  });
+
+  it("plays no ink when the resolved theme does not change", () => {
+    document.documentElement.setAttribute("data-theme", "light");
+    render(<ThemeSwitch />);
+    // system -> light while the page is already light
+    fireEvent.click(screen.getByRole("button"));
+    expect(changeThemeWithInk.mock.calls[0][1]).toBeUndefined();
   });
 
   it("plays the ink from the button by default", () => {

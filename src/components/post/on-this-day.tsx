@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { loadOnThisDayAction } from "@/app/actions/hearth";
+import { ChevronRightIcon, ClockIcon } from "@/components/ui/icons";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
 import type { OnThisDayItem } from "@/lib/hearth";
 import { momentLabel } from "@/lib/moment-label";
@@ -24,7 +25,9 @@ export function OnThisDayTile({ tile }: { tile: OnThisDayItem }) {
           )}
         </span>
         <span className="text-sm text-muted">{tile.year}</span>
-        {tile.title.trim() !== "" ? <span className="line-clamp-2 text-sm font-medium">{tile.title}</span> : null}
+        {tile.title.trim() !== "" ? (
+          <span className="line-clamp-2 text-sm font-medium">{tile.title}</span>
+        ) : null}
       </Link>
     </li>
   );
@@ -37,11 +40,16 @@ export function OnThisDayTile({ tile }: { tile: OnThisDayItem }) {
  */
 export function OnThisDay() {
   const [tiles, setTiles] = useState<OnThisDayItem[]>([]);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
     const today = new Date();
-    loadOnThisDayAction(today.getMonth() + 1, today.getDate(), today.getFullYear())
+    loadOnThisDayAction(
+      today.getMonth() + 1,
+      today.getDate(),
+      today.getFullYear(),
+    )
       .then((result) => {
         if (live && result.status === "ok") setTiles(result.tiles);
       })
@@ -53,16 +61,72 @@ export function OnThisDay() {
 
   if (tiles.length === 0) return null;
 
+  // Tiles only arrive after the browser has loaded them, so the viewer's own date is safe to read here.
+  const dateText = new Date().toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const thumbs = tiles.slice(0, 2);
+
   return (
-    <section aria-labelledby="on-this-day-heading" className="flex flex-col gap-3">
-      <h2 id="on-this-day-heading" className="text-h3">
-        On this day
+    <section
+      aria-labelledby="on-this-day-heading"
+      className="rounded-2xl border border-border bg-card"
+    >
+      <h2 id="on-this-day-heading" className="font-sans text-base">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="on-this-day-list"
+          onClick={() => setOpen((value) => !value)}
+          className="press flex min-h-16 w-full items-center gap-3 rounded-2xl p-3 text-left"
+        >
+          <span
+            aria-hidden
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent"
+          >
+            <ClockIcon className="size-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">
+              On this day{" "}
+              <span className="font-normal text-muted">· {dateText}</span>
+            </span>
+            <span className="block text-sm font-normal text-muted">
+              {tiles.length === 1 ? "1 moment" : `${tiles.length} moments`} from
+              past years
+            </span>
+          </span>
+          <span aria-hidden className="flex shrink-0 -space-x-2">
+            {thumbs.map((tile) => (
+              <span
+                key={tile.id}
+                className="relative block size-10 overflow-hidden rounded-lg border-2 border-card bg-border"
+              >
+                {tile.photoUrl ? (
+                  <Photo src={tile.photoUrl} alt="" seed={tile.id} fit="fill" />
+                ) : (
+                  <PhotoPlaceholder seed={tile.id} className="size-full" />
+                )}
+              </span>
+            ))}
+          </span>
+          <ChevronRightIcon
+            aria-hidden
+            className={`size-5 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}
+          />
+        </button>
       </h2>
-      <ul className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:px-0">
-        {tiles.map((tile) => (
-          <OnThisDayTile key={tile.id} tile={tile} />
-        ))}
-      </ul>
+      {open ? (
+        <ul
+          id="on-this-day-list"
+          className="flex gap-3 overflow-x-auto overscroll-x-contain px-3 pb-3"
+        >
+          {tiles.map((tile) => (
+            <OnThisDayTile key={tile.id} tile={tile} />
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

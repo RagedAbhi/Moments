@@ -66,13 +66,13 @@ async function FriendProfile({ params, searchParams }: Props) {
       <Link href="/profile/circle" className="inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground">
         Back to your Circle
       </Link>
-      <header className="flex items-start gap-4">
-        <Avatar id={friend.id} displayName={friend.displayName} size={64} labelled={false} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-h1">{friend.displayName}</h1>
-          <p className="truncate text-sm text-muted">@{friend.username}</p>
+      <header className="flex flex-col items-center gap-1 text-center">
+        <Avatar id={friend.id} displayName={friend.displayName} size={96} labelled={false} />
+        <h1 className="mt-2 font-serif text-h2 font-medium">{friend.displayName}</h1>
+        <p className="text-sm text-muted">@{friend.username}</p>
+        <div className="mt-2">
+          <FriendActions friend={{ id: friend.id, displayName: friend.displayName }} />
         </div>
-        <FriendActions friend={{ id: friend.id, displayName: friend.displayName }} />
       </header>
 
       <ProfileTabs tabs={TABS} active={tab} basePath={`/people/${friend.id}`} />

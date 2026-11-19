@@ -16,6 +16,7 @@ const SIZE = {
   36: "size-9 text-sm",
   48: "size-12 text-base",
   64: "size-16 text-h3",
+  96: "size-24 text-h1",
 } as const;
 
 export type Person = { id: string; displayName: string };
@@ -27,7 +28,7 @@ export function Avatar({
   size = 36,
   labelled = true,
   className,
-}: Person & { size?: 28 | 36 | 48 | 64; labelled?: boolean; className?: string }) {
+}: Person & { size?: 28 | 36 | 48 | 64 | 96; labelled?: boolean; className?: string }) {
   return (
     <span
       role={labelled ? "img" : undefined}
@@ -52,7 +53,7 @@ export function AvatarStack({
   max = 4,
 }: {
   people: Person[];
-  size?: 28 | 36 | 48 | 64;
+  size?: 28 | 36 | 48 | 64 | 96;
   max?: number;
 }) {
   const shown = people.slice(0, max);

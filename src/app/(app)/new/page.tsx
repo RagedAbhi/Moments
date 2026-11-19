@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HideChrome } from "@/components/shell/hide-chrome";
 import { Suspense } from "react";
 import { NewMoment } from "@/components/moments/new-moment";
 import { PageContainer } from "@/components/shell/page-container";
@@ -16,7 +17,7 @@ export default function NewMomentPage() {
     <Suspense
       fallback={
         <PageContainer width="wide">
-          <span data-hide-tab-bar hidden />
+          <HideChrome />
           <Skeleton className="flex flex-col gap-6">
             <SkeletonBlock className="h-9 w-1/2" />
             <div className="grid gap-6 md:grid-cols-2">
@@ -43,11 +44,18 @@ async function New() {
   // Reloading makes a new id; photos uploaded under the old one are accepted orphans (spec 0001).
   const id = reserveMomentId();
   const token = makeReservation(viewer.id, id);
-  const friends = (await listFriends(viewer.id)).map(({ id, displayName, username }) => ({ id, displayName, username }));
+  const friends = (await listFriends(viewer.id)).map(
+    ({ id, displayName, username }) => ({ id, displayName, username }),
+  );
 
   return (
     <PageContainer width="wide" className="flex flex-col gap-6">
-      <NewMoment momentId={id} token={token} me={{ id: viewer.id, displayName: viewer.displayName }} friends={friends} />
+      <NewMoment
+        momentId={id}
+        token={token}
+        me={{ id: viewer.id, displayName: viewer.displayName }}
+        friends={friends}
+      />
     </PageContainer>
   );
 }

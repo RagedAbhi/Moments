@@ -52,7 +52,7 @@ export function OneTimeLink({
       />
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="quiet"
+          variant="secondary"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(link);
@@ -66,7 +66,7 @@ export function OneTimeLink({
         </Button>
         {shareTitle && shareable ? (
           <Button
-            variant="quiet"
+            variant="secondary"
             onClick={async () => {
               try {
                 await navigator.share({ title: shareTitle, text: link });

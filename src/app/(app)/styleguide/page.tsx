@@ -18,11 +18,79 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { MomentCardSkeleton, PostSkeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  BellIcon,
+  CalendarIcon,
+  CameraIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CloseIcon,
+  EditIcon,
+  EyeIcon,
+  HeartIcon,
+  HomeIcon,
+  ImageIcon,
+  LinkIcon,
+  LockIcon,
+  LogoutIcon,
+  MailIcon,
+  MoonIcon,
+  MoreIcon,
+  PhoneIcon,
+  PinIcon,
+  PlusIcon,
+  SearchIcon,
+  SendIcon,
+  SettingsIcon,
+  ShareIcon,
+  ShieldIcon,
+  SunIcon,
+  UserIcon,
+  UsersIcon,
+  type IconComponent,
+} from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
 import { verifySession } from "@/lib/session";
 import { DateDemo } from "./date-demo";
 import { MenuDemo } from "./menu-demo";
 import { OverlayDemo } from "./overlay-demo";
+
+const ICONS: Array<[string, IconComponent]> = [
+  ["camera", CameraIcon],
+  ["home", HomeIcon],
+  ["circle", UsersIcon],
+  ["plus", PlusIcon],
+  ["back", ArrowLeftIcon],
+  ["chevron", ChevronRightIcon],
+  ["close", CloseIcon],
+  ["check", CheckIcon],
+  ["heart", HeartIcon],
+  ["share", ShareIcon],
+  ["bell", BellIcon],
+  ["search", SearchIcon],
+  ["user", UserIcon],
+  ["settings", SettingsIcon],
+  ["mail", MailIcon],
+  ["lock", LockIcon],
+  ["eye", EyeIcon],
+  ["calendar", CalendarIcon],
+  ["pin", PinIcon],
+  ["image", ImageIcon],
+  ["send", SendIcon],
+  ["link", LinkIcon],
+  ["sun", SunIcon],
+  ["moon", MoonIcon],
+  ["shield", ShieldIcon],
+  ["phone", PhoneIcon],
+  ["edit", EditIcon],
+  ["logout", LogoutIcon],
+  ["more", MoreIcon],
+  ["clock", ClockIcon],
+  ["alert", AlertIcon],
+];
 
 export const metadata: Metadata = {
   title: "Styleguide",
@@ -91,6 +159,7 @@ const SWATCHES = [
   "border",
   "border-strong",
   "accent",
+  "accent-soft",
   "accent-hover",
   "danger",
   "success",
@@ -175,6 +244,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
       <Block title="Buttons">
         <div className="flex flex-wrap gap-3">
           <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
           <Button variant="quiet">Quiet</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="danger">Danger</Button>
@@ -182,13 +252,24 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         <div className="flex flex-wrap gap-3">
           <Button disabled>Disabled</Button>
           <Button busy>Saving…</Button>
-          <Button variant="quiet" disabled>
+          <Button variant="secondary" disabled>
             Disabled
           </Button>
-          <Button variant="quiet" iconOnly aria-label="Add">
+          <Button variant="secondary" iconOnly aria-label="Add">
             +
           </Button>
         </div>
+      </Block>
+
+      <Block title="Icons">
+        <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+          {ICONS.map(([name, Icon]) => (
+            <li key={name} className="flex flex-col items-center gap-1 text-xs text-muted">
+              <Icon className="size-6 text-foreground" />
+              {name}
+            </li>
+          ))}
+        </ul>
       </Block>
 
       <Block title="Fields">
@@ -358,7 +439,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           fileName="IMG_2042.jpg"
           percent={0}
           error="Upload failed. Check your connection."
-          retry={<Button variant="quiet">Retry</Button>}
+          retry={<Button variant="secondary">Retry</Button>}
         />
       </Block>
 

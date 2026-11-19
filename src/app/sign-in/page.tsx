@@ -35,27 +35,26 @@ async function SignInContent({
 
   return (
     <AuthShell
-      title="Sign in"
+      title={
+        <>
+          Welcome back <span aria-hidden>👋</span>
+        </>
+      }
       intro={
         notice ? (
           <p role="status" className="text-foreground">
             {notice}
           </p>
         ) : (
-          "Welcome back."
+          "Continue your journey."
         )
       }
       footer={
         <>
           <p>
-            New here?{" "}
+            Don&rsquo;t have an account?{" "}
             <TextLink href="/sign-up" standalone>
-              Create an account
-            </TextLink>
-          </p>
-          <p>
-            <TextLink href="/forgot-password" standalone>
-              Forgot your password?
+              Sign up
             </TextLink>
           </p>
         </>

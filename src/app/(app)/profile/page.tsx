@@ -2,11 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProfileFeed } from "@/components/profile/profile-feed";
-import { ProfileTabs, pickTab, type ProfileTab } from "@/components/profile/profile-tabs";
+import {
+  ProfileTabs,
+  pickTab,
+  type ProfileTab,
+} from "@/components/profile/profile-tabs";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { countCircle } from "@/lib/data/friends";
+import { countAuthoredMoments } from "@/lib/data/moments";
+import { buttonClass } from "@/components/ui/button";
+import { EditIcon } from "@/components/ui/icons";
 import { loadProfilePosts } from "@/lib/profile";
 import { verifySession } from "@/lib/session";
 
@@ -37,29 +44,58 @@ export default function ProfilePage(props: Props) {
   );
 }
 
-const circleLine = (count: number) =>
-  count === 0 ? "No one in your Circle yet" : count === 1 ? "1 person in your Circle" : `${count} people in your Circle`;
-
 async function Profile({ searchParams }: Props) {
   const viewer = await verifySession();
   const tab = pickTab(TABS, (await searchParams).tab);
   const scope = tab === "tagged" ? "tagged" : "mine";
-  const [count, page] = await Promise.all([countCircle(viewer.id), loadProfilePosts(viewer.id, scope)]);
+  const [count, moments, page] = await Promise.all([
+    countCircle(viewer.id),
+    countAuthoredMoments(viewer.id),
+    loadProfilePosts(viewer.id, scope),
+  ]);
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-6">
-      <header className="flex items-start gap-4">
-        <Avatar id={viewer.id} displayName={viewer.displayName} size={64} labelled={false} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-h1">{viewer.displayName}</h1>
-          <p className="truncate text-sm text-muted">@{viewer.username}</p>
+      <header className="relative flex flex-col items-center gap-1 text-center">
+        <h1 className="sr-only">Your profile</h1>
+        <Link
+          href="/settings/profile"
+          className={buttonClass(
+            "secondary",
+            false,
+            "absolute right-0 top-0 min-h-9 gap-1.5 px-3 text-sm before:absolute before:-inset-1 before:content-['']",
+          )}
+        >
+          <EditIcon className="size-4" />
+          Edit
+        </Link>
+        <Avatar
+          id={viewer.id}
+          displayName={viewer.displayName}
+          size={96}
+          labelled={false}
+        />
+        <p className="mt-2 font-serif text-h2 font-medium">
+          {viewer.displayName}
+        </p>
+        <p className="text-sm text-muted">@{viewer.username}</p>
+        <dl className="mt-4 grid w-full max-w-xs grid-cols-[1fr_auto_1fr] items-center">
+          <div className="flex flex-col items-center">
+            <dd className="text-xl font-semibold">{moments}</dd>
+            <dt className="text-sm text-muted">
+              {moments === 1 ? "Moment" : "Moments"}
+            </dt>
+          </div>
+          <span aria-hidden className="h-10 w-px bg-border" />
           <Link
             href="/profile/circle"
-            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline"
+            aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
+            className="press flex min-h-11 flex-col items-center"
           >
-            {circleLine(count)}
+            <dd className="text-xl font-semibold">{count}</dd>
+            <dt className="text-sm text-muted">Circle</dt>
           </Link>
-        </div>
+        </dl>
       </header>
 
       <ProfileTabs tabs={TABS} active={tab} basePath="/profile" />

@@ -44,7 +44,7 @@ async function SignUpContent({
   const viewer = rawInvite ? await getCurrentUser() : null;
 
   let invite: string | undefined;
-  let intro = "Add your own account. You will confirm your email to finish.";
+  let intro = "Join your close circle on Moments.";
   let problem: string | null = null;
   let landing: { inviter: { id: string; displayName: string }; status: PersonStatus } | null = null;
   if (rawInvite) {
@@ -101,9 +101,8 @@ async function SignUpContent({
               Sign in
             </TextLink>
           </p>
-          <p>
-            We email you a link to confirm your address. It is also how you get
-            back in if you forget your password.
+          <p className="max-w-xs">
+            We email you a link to confirm your address. It is also how you get back in if you forget your password.
           </p>
         </>
       }

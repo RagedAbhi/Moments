@@ -4,9 +4,17 @@ import { cn } from "@/lib/cn";
 export type ProfileTab = { key: string; label: string };
 
 /** Spec 0016 AC-5, AC-11. Tabs are plain links with `?tab=`, so a refresh or a shared link keeps the tab. */
-export function ProfileTabs({ tabs, active, basePath }: { tabs: ProfileTab[]; active: string; basePath: string }) {
+export function ProfileTabs({
+  tabs,
+  active,
+  basePath,
+}: {
+  tabs: ProfileTab[];
+  active: string;
+  basePath: string;
+}) {
   return (
-    <nav aria-label="Moments" className="flex gap-6 border-b border-border">
+    <nav aria-label="Moments" className="flex border-b border-border">
       {tabs.map((tab) => {
         const current = tab.key === active;
         return (
@@ -17,8 +25,10 @@ export function ProfileTabs({ tabs, active, basePath }: { tabs: ProfileTab[]; ac
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "press -mb-px inline-flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--ease-soft)",
-              current ? "border-accent text-foreground" : "border-transparent text-muted hover:text-foreground",
+              "press -mb-px inline-flex min-h-11 flex-1 items-center justify-center border-b-2 text-sm transition-colors duration-(--duration-fast) ease-(--ease-soft)",
+              current
+                ? "border-accent font-semibold text-foreground"
+                : "border-transparent font-medium text-muted hover:text-foreground",
             )}
           >
             {tab.label}
@@ -30,7 +40,10 @@ export function ProfileTabs({ tabs, active, basePath }: { tabs: ProfileTab[]; ac
 }
 
 /** The tab named by `?tab=`; anything else falls back to the first tab. */
-export function pickTab(tabs: ProfileTab[], raw: string | string[] | undefined): string {
+export function pickTab(
+  tabs: ProfileTab[],
+  raw: string | string[] | undefined,
+): string {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return tabs.find((t) => t.key === value)?.key ?? tabs[0]!.key;
 }

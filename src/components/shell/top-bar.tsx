@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { ThemeSwitch } from "@/components/ui/theme-toggle";
-import { Wordmark } from "@/components/ui/wordmark";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
 import { BellLink, NavLinks } from "./nav-links";
 import { ProfileSlot } from "./profile-slot";
+import { TopBarTitle, TopBarTitleFallback } from "./top-bar-title";
 
 /**
  * Spec 0016 AC-1 to AC-3. Sticky, solid, with a thin bottom edge. Three zones: the logo on the left; in the centre
@@ -25,16 +24,13 @@ export function TopBar({
   return (
     <header
       data-top-bar
-      className="sticky top-0 z-30 border-b border-border bg-background pt-[env(safe-area-inset-top)]"
+      className="sticky top-0 z-30 bg-background pt-[env(safe-area-inset-top)]"
     >
       <div className="mx-auto grid h-14 w-full max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:h-16 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
-        <Link
-          href="/"
-          aria-label="Moments, home"
-          className="press -mx-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1"
-        >
-          <Wordmark />
-        </Link>
+        {/* The page name needs the address, so it loads inside Suspense; until then the Moments mark shows. */}
+        <Suspense fallback={<TopBarTitleFallback />}>
+          <TopBarTitle />
+        </Suspense>
         <nav aria-label="Main" className="hidden h-full md:block">
           <NavLinks variant="top" preview={previewNav} badges={badges} />
         </nav>
@@ -48,7 +44,9 @@ export function TopBar({
           </div>
           <BellLink badges={badges} />
           {user ? (
-            <Suspense fallback={<span aria-hidden="true" className="size-11" />}>
+            <Suspense
+              fallback={<span aria-hidden="true" className="size-11" />}
+            >
               <ProfileSlot user={user} />
             </Suspense>
           ) : null}

@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { loadEchoThreadAction, type EchoThreadItem } from "@/app/actions/echoes";
+import {
+  loadEchoThreadAction,
+  type EchoThreadItem,
+} from "@/app/actions/echoes";
 import { LocalDate } from "@/components/auth/local-date";
-import { EchoComposer, type EchoAdded } from "@/components/echoes/echo-composer";
+import {
+  EchoComposer,
+  type EchoAdded,
+} from "@/components/echoes/echo-composer";
 import { Avatar } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -45,11 +51,13 @@ function Thread({
     loadEchoThreadAction(momentId)
       .then((result) => {
         if (!live) return;
-        if (result.status === "ok") setThread({ status: "ok", echoes: result.echoes });
+        if (result.status === "ok")
+          setThread({ status: "ok", echoes: result.echoes });
         else if (result.status === "gone") {
           setThread({ status: "gone" });
           callbacks.current.onGone();
-        } else if (result.status === "signed_out") callbacks.current.onSignedOut();
+        } else if (result.status === "signed_out")
+          callbacks.current.onSignedOut();
         else setThread({ status: "error", message: result.message });
       })
       .catch(() => {
@@ -69,14 +77,15 @@ function Thread({
       </Skeleton>
     );
   }
-  if (thread.status === "gone") return <p className="text-muted">{MESSAGES.momentGone}</p>;
+  if (thread.status === "gone")
+    return <p className="text-muted">{MESSAGES.momentGone}</p>;
   if (thread.status === "error") {
     return (
       <Banner
         tone="danger"
         action={
           <Button
-            variant="quiet"
+            variant="secondary"
             onClick={() => {
               setThread({ status: "loading" });
               setAttempt((n) => n + 1);
@@ -90,7 +99,8 @@ function Thread({
       </Banner>
     );
   }
-  if (thread.echoes.length === 0) return <p className="text-muted">No Echoes yet.</p>;
+  if (thread.echoes.length === 0)
+    return <p className="py-10 text-center text-muted">No Echoes yet.</p>;
   return (
     <ul className="flex max-h-[45dvh] flex-col gap-4 overflow-y-auto overscroll-contain">
       {thread.echoes.map((echo) => (
@@ -106,8 +116,8 @@ function Thread({
             <p className="whitespace-pre-line break-words">{echo.text}</p>
             {echo.photoCount > 0 ? (
               <p className="text-sm text-muted">
-                {echo.photoCount} {echo.photoCount === 1 ? "photo" : "photos"}, open the Moment to see{" "}
-                {echo.photoCount === 1 ? "it" : "them"}
+                {echo.photoCount} {echo.photoCount === 1 ? "photo" : "photos"},
+                open the Moment to see {echo.photoCount === 1 ? "it" : "them"}
               </p>
             ) : null}
           </div>
@@ -148,10 +158,15 @@ export function EchoPanel({
 
   // The Dialog opens in its own effect, which runs before this one, so the field is visible here.
   useEffect(() => {
-    if (open && focusField) body.current?.querySelector<HTMLElement>("textarea")?.focus();
+    if (open && focusField)
+      body.current?.querySelector<HTMLElement>("textarea")?.focus();
   }, [open, focusField, loadKey]);
 
-  const mayAdd = post !== null && post.relation === "friend" && !post.echoFull && !fullIds.has(post.id);
+  const mayAdd =
+    post !== null &&
+    post.relation === "friend" &&
+    !post.echoFull &&
+    !fullIds.has(post.id);
 
   return (
     <Dialog open={open && post !== null} onClose={onClose} title="Echoes">
@@ -173,13 +188,16 @@ export function EchoPanel({
                 authorName={post.author.displayName}
                 variant="inline"
                 onAdded={(preview) => {
-                  if (preview.echoCount >= LIMITS.echoesPerMomentMax) setFullIds((s) => new Set(s).add(post.id));
+                  if (preview.echoCount >= LIMITS.echoesPerMomentMax)
+                    setFullIds((s) => new Set(s).add(post.id));
                   onAdded(post.id, preview);
                 }}
                 onGone={() => onGone(post.id)}
               />
             ) : post.relation === "former_friend" ? (
-              <p className="text-sm text-muted">{formerFriendLine(post.author.displayName)}</p>
+              <p className="text-sm text-muted">
+                {formerFriendLine(post.author.displayName)}
+              </p>
             ) : post.relation === "friend" ? (
               <p className="text-sm text-muted">{MESSAGES.echoFull}</p>
             ) : null}

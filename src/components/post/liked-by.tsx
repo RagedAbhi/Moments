@@ -14,7 +14,13 @@ export function orderLikers(likedBy: Person[], viewerId: string): Person[] {
 /**
  * "Liked by You, Ana and 3 others". "3 others" opens a dialog with everyone. With no likes nothing shows.
  */
-export function LikedBy({ likedBy, viewerId }: { likedBy: Person[]; viewerId: string }) {
+export function LikedBy({
+  likedBy,
+  viewerId,
+}: {
+  likedBy: Person[];
+  viewerId: string;
+}) {
   const [open, setOpen] = useState(false);
   if (likedBy.length === 0) return null;
 
@@ -22,7 +28,9 @@ export function LikedBy({ likedBy, viewerId }: { likedBy: Person[]; viewerId: st
   const name = (p: Person) => (p.id === viewerId ? "You" : p.displayName);
 
   if (ordered.length <= 2) {
-    return <p className="text-sm">Liked by {ordered.map(name).join(" and ")}</p>;
+    return (
+      <p className="text-sm">Liked by {ordered.map(name).join(" and ")}</p>
+    );
   }
 
   const shown = ordered.slice(0, 2).map(name).join(", ");
@@ -39,7 +47,11 @@ export function LikedBy({ likedBy, viewerId }: { likedBy: Person[]; viewerId: st
           {rest} {rest === 1 ? "other" : "others"}
         </button>
       </p>
-      <Dialog open={open} onClose={() => setOpen(false)} title={MESSAGES.likersTitle}>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={MESSAGES.likersTitle}
+      >
         <ul className="flex flex-col">
           {ordered.map((person) => (
             <li key={person.id} className="flex min-h-11 items-center gap-3">

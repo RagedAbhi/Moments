@@ -2,12 +2,20 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { SpinnerIcon } from "./icons";
 
-export type ButtonVariant = "primary" | "quiet" | "ghost" | "danger";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "quiet"
+  | "ghost"
+  | "danger";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-foreground enabled:hover:bg-accent-hover",
-  quiet:
-    "border border-border-strong bg-card text-foreground enabled:hover:bg-raised",
+  // Outlined, with accent text (the kit's second button).
+  secondary:
+    "border border-border-strong bg-card text-accent enabled:hover:bg-raised",
+  // Text only, in the accent (the kit's third button).
+  quiet: "bg-transparent text-accent enabled:hover:bg-accent-soft",
   ghost: "bg-transparent text-foreground enabled:hover:bg-raised",
   danger: "bg-danger text-danger-foreground enabled:hover:brightness-110",
 };
@@ -19,7 +27,8 @@ export function buttonClass(
   className?: string,
 ) {
   return cn(
-    "press inline-flex min-h-11 items-center justify-center gap-2 rounded-md font-medium",
+    "press inline-flex min-h-11 items-center justify-center gap-2 font-medium",
+    className?.includes("rounded-") ? false : "rounded-control",
     "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
     "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-border disabled:text-muted",
     "aria-busy:cursor-wait",

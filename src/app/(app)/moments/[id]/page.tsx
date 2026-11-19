@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { HideChrome } from "@/components/shell/hide-chrome";
+import { BackButton } from "@/components/post/back-button";
+import { MomentTabs } from "@/components/post/moment-tabs";
 import { EchoesSection } from "@/components/echoes/echoes-section";
 import { DeleteMoment } from "@/components/moments/delete-moment";
 import { MomentPost } from "@/components/post/moment-post";
@@ -70,43 +73,68 @@ async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
   const me = { id: viewer.id, displayName: viewer.displayName };
 
   return (
-    <PageContainer width="feed" className="flex flex-col gap-6">
+    <PageContainer
+      width="feed"
+      className="flex flex-col gap-6 max-md:min-h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))]"
+    >
+      <HideChrome />
+      <div className="flex items-center justify-between">
+        <BackButton />
+        {moment.authorId === viewer.id ? (
+          <DeleteMoment
+            id={moment.id}
+            title={momentLabel(moment.title, moment.eventDate)}
+          />
+        ) : null}
+      </div>
       {shared === "1" ? <UrlToast message={MESSAGES.momentShared} /> : null}
 
       <MomentPost post={post} viewer={me}>
-        <EchoesSection
-          momentId={moment.id}
-          momentAuthorId={moment.authorId}
-          authorName={authorName}
-          echoes={moment.echoes}
-          viewerId={viewer.id}
-          access={access}
+        <MomentTabs
+          echoCount={moment.echoes.length}
+          companionCount={moment.companions.length}
+          echoes={
+            <EchoesSection
+              momentId={moment.id}
+              momentAuthorId={moment.authorId}
+              authorName={authorName}
+              echoes={moment.echoes}
+              viewerId={viewer.id}
+              access={access}
+            />
+          }
+          companions={
+            <section
+              aria-labelledby="who-heading"
+              className="flex flex-col gap-2"
+            >
+              <h2 id="who-heading" className="sr-only">
+                Who was there
+              </h2>
+              <ul className="flex flex-col">
+                {moment.companions.map((person) => (
+                  <li
+                    key={person.id}
+                    className="flex min-h-14 items-center gap-3"
+                  >
+                    <Avatar {...person} size={36} labelled={false} />
+                    <span className="font-medium">
+                      {person.id === viewer.id ? "You" : person.displayName}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {moment.pendingPeople.length > 0 ? (
+                <p className="text-sm text-muted">
+                  Waiting to join:{" "}
+                  {moment.pendingPeople
+                    .map((person) => person.displayName)
+                    .join(", ")}
+                </p>
+              ) : null}
+            </section>
+          }
         />
-
-        <section aria-labelledby="who-heading" className="flex flex-col gap-2">
-          <h2 id="who-heading" className="text-h3 font-sans">
-            Who was there
-          </h2>
-          <ul className="flex flex-wrap gap-x-4 gap-y-2">
-            {moment.companions.map((person) => (
-              <li key={person.id} className="flex min-h-11 items-center gap-2">
-                <Avatar {...person} size={28} labelled={false} />
-                <span>{person.id === viewer.id ? "You" : person.displayName}</span>
-              </li>
-            ))}
-          </ul>
-          {moment.pendingPeople.length > 0 ? (
-            <p className="text-sm text-muted">
-              Waiting to join: {moment.pendingPeople.map((person) => person.displayName).join(", ")}
-            </p>
-          ) : null}
-        </section>
-
-        {moment.authorId === viewer.id ? (
-          <div className="flex">
-            <DeleteMoment id={moment.id} title={momentLabel(moment.title, moment.eventDate)} />
-          </div>
-        ) : null}
       </MomentPost>
     </PageContainer>
   );

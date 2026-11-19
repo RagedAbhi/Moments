@@ -7,7 +7,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
 import { BellIcon, SettingsIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { BADGED_HREFS, NAV, badgeText, navLabel, type NavBadges, type NavItem } from "./nav";
+import {
+  BADGED_HREFS,
+  NAV,
+  badgeText,
+  navLabel,
+  type NavBadges,
+  type NavItem,
+} from "./nav";
 
 // Reads the nav list itself: icons are components, which cannot be passed from a server component.
 
@@ -15,8 +22,8 @@ const isActive = (pathname: string | null, href: string) =>
   pathname === null
     ? false
     : href === "/"
-    ? pathname === "/"
-    : pathname === href || pathname.startsWith(`${href}/`);
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(`${href}/`);
 
 /** The count bubble. Hidden from screen readers: the link's own label carries the number. */
 function Badge({ count, className }: { count: number; className?: string }) {
@@ -115,10 +122,16 @@ function NavList({
         href={primary.href}
         aria-label={primary.label}
         aria-current={isActive(pathname, primary.href) ? "page" : undefined}
-        className={buttonClass("primary", false, "whitespace-nowrap px-3 lg:px-4")}
+        className={buttonClass(
+          "primary",
+          false,
+          "whitespace-nowrap px-3 lg:px-4",
+        )}
       >
         <primary.icon className="size-5" />
-        <span className="hidden whitespace-nowrap lg:inline">{primary.label}</span>
+        <span className="hidden whitespace-nowrap lg:inline">
+          {primary.label}
+        </span>
       </Link>
     );
   }
@@ -126,11 +139,13 @@ function NavList({
   // Top bar centre: Hearth and Circle (spec 0016 AC-1).
   return (
     <ul className="flex h-full items-stretch gap-1">
-      {items.filter((i) => i !== primary).map((item) => (
-        <li key={item.href} className="flex">
-          {renderRow(item)}
-        </li>
-      ))}
+      {items
+        .filter((i) => i !== primary)
+        .map((item) => (
+          <li key={item.href} className="flex">
+            {renderRow(item)}
+          </li>
+        ))}
     </ul>
   );
 }
@@ -199,13 +214,22 @@ function TabItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "press flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium",
+        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium",
         active ? "text-accent" : "text-muted",
       )}
     >
+      {active && !primary ? (
+        <span
+          aria-hidden="true"
+          data-active-line
+          className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent"
+        />
+      ) : null}
       {primary ? (
-        <span className="inline-flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <Icon className="size-6" />
+        // The raised plus: a 56px circle that rises past the bar's top line, with a ring in the page color so it
+        // reads as cut out of the bar. Negative margins keep the bar the same height as without it.
+        <span className="-mb-2 -mt-6 inline-flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-elevation-2 ring-4 ring-background">
+          <Icon className="size-7" />
         </span>
       ) : (
         <span className="relative inline-flex">
@@ -234,14 +258,24 @@ function PathAwareBell({ badges }: { badges?: Promise<NavBadges> }) {
   const pathname = usePathname();
   return badges ? (
     <Suspense fallback={<BellBody pathname={pathname} count={0} />}>
-      <Counted promise={badges} href="/notifications" render={(count) => <BellBody pathname={pathname} count={count} />} />
+      <Counted
+        promise={badges}
+        href="/notifications"
+        render={(count) => <BellBody pathname={pathname} count={count} />}
+      />
     </Suspense>
   ) : (
     <BellBody pathname={pathname} count={0} />
   );
 }
 
-function BellBody({ pathname, count }: { pathname: string | null; count: number }) {
+function BellBody({
+  pathname,
+  count,
+}: {
+  pathname: string | null;
+  count: number;
+}) {
   const active = isActive(pathname, "/notifications");
   return (
     <Link
@@ -264,7 +298,11 @@ function BellBody({ pathname, count }: { pathname: string | null; count: number 
 }
 
 /** Spec 0016 AC-2, AC-4. Your picture, top right, opens your profile. On the profile page itself it becomes the Settings gear. */
-export function ProfileLink({ user }: { user: { id: string; displayName: string } }) {
+export function ProfileLink({
+  user,
+}: {
+  user: { id: string; displayName: string };
+}) {
   return (
     <Suspense fallback={<ProfileBody user={user} active={false} />}>
       <PathAwareProfile user={user} />
@@ -272,12 +310,29 @@ export function ProfileLink({ user }: { user: { id: string; displayName: string 
   );
 }
 
-function PathAwareProfile({ user }: { user: { id: string; displayName: string } }) {
+function PathAwareProfile({
+  user,
+}: {
+  user: { id: string; displayName: string };
+}) {
   const pathname = usePathname();
-  return <ProfileBody user={user} active={pathname === "/profile"} />;
+  return (
+    <ProfileBody
+      user={user}
+      active={
+        pathname === "/profile" || (pathname?.startsWith("/settings") ?? false)
+      }
+    />
+  );
 }
 
-function ProfileBody({ user, active }: { user: { id: string; displayName: string }; active: boolean }) {
+function ProfileBody({
+  user,
+  active,
+}: {
+  user: { id: string; displayName: string };
+  active: boolean;
+}) {
   if (active) {
     return (
       <Link
@@ -297,7 +352,12 @@ function ProfileBody({ user, active }: { user: { id: string; displayName: string
       title="Your profile"
       className="press inline-flex size-11 items-center justify-center rounded-full transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised"
     >
-      <Avatar id={user.id} displayName={user.displayName} size={36} labelled={false} />
+      <Avatar
+        id={user.id}
+        displayName={user.displayName}
+        size={36}
+        labelled={false}
+      />
     </Link>
   );
 }
