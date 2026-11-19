@@ -2,7 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { setTabOverride, tabIndex, useTabIndex } from "./tab-store";
+import {
+  setTabOverride,
+  setTabPending,
+  tabIndex,
+  useTabIndex,
+} from "./tab-store";
 
 const PATHS = ["/", "/circle"] as const;
 
@@ -158,6 +163,7 @@ export function TabPager({
         return;
       }
       setTabOverride(to);
+      setTabPending(null);
       window.history.replaceState(window.history.state, "", PATHS[to]);
     };
 
@@ -165,9 +171,12 @@ export function TabPager({
       const width = el.offsetWidth;
       const from = indexRef.current;
       if (to === from) {
+        setTabPending(null);
         spring(0, v0, rest);
         return;
       }
+      // The tab bar and the title start changing now, in step with the slide, not when it ends.
+      setTabPending(to);
       spring(to > from ? -width : width, v0, () => land(to));
     };
 
@@ -194,7 +203,7 @@ export function TabPager({
       mode = "idle";
       if (!phone.matches || event.touches.length !== 1) return;
       const target = event.target as Element;
-      if (!target.closest("[data-app-main]")) return;
+      if (!target.closest("[data-app-main], [data-edge]")) return;
       if (blocked(target)) return;
       const t = event.touches[0];
       startX = t.clientX;

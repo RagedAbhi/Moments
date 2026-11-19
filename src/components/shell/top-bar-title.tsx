@@ -32,7 +32,7 @@ export function TopBarTitleFallback() {
     <Link
       href="/"
       aria-label="Moments, home"
-      className="press -mx-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1"
+      className="title-in press -mx-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1"
     >
       <Wordmark />
     </Link>
@@ -49,7 +49,7 @@ export function TopBarTitle() {
 
   if (entry.back) {
     return (
-      <div className="flex min-w-0 items-center gap-1 justify-self-start">
+      <div className="title-in flex min-w-0 items-center gap-1 justify-self-start">
         <BackButton fallback={entry.back} />
         <span className={TITLE}>{entry.title}</span>
       </div>
@@ -57,7 +57,7 @@ export function TopBarTitle() {
   }
 
   return (
-    <div className="inline-flex min-h-11 items-center gap-2 justify-self-start">
+    <div className="title-in inline-flex min-h-11 items-center gap-2 justify-self-start">
       <CameraIcon aria-hidden className="size-6 text-accent" />
       <span className={TITLE}>{entry.title}</span>
     </div>

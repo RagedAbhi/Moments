@@ -235,7 +235,7 @@ function TabItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium",
+        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium transition-colors duration-200 ease-out",
         active ? "text-accent" : "text-muted",
       )}
     >
@@ -243,7 +243,7 @@ function TabItem({
         <span
           aria-hidden="true"
           data-active-line
-          className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent"
+          className="tab-line-in absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent"
         />
       ) : null}
       {primary ? (

@@ -26,6 +26,7 @@ export function SwipePages({
 }) {
   const main = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const forward = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -96,11 +97,18 @@ export function SwipePages({
       window.setTimeout(reset, 450);
     };
 
+    // The right edge is only held so iPhone's own forward swipe cannot open an old page while you swipe to Circle.
+    const right = forward.current;
+    const hold = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    right?.addEventListener("touchstart", hold, { passive: false });
     edge.addEventListener("touchstart", onStart, { passive: false });
     edge.addEventListener("touchmove", onMove, { passive: false });
     edge.addEventListener("touchend", onEnd);
     edge.addEventListener("touchcancel", onEnd);
     return () => {
+      right?.removeEventListener("touchstart", hold);
       edge.removeEventListener("touchstart", onStart);
       edge.removeEventListener("touchmove", onMove);
       edge.removeEventListener("touchend", onEnd);
@@ -117,7 +125,14 @@ export function SwipePages({
       <div
         ref={strip}
         aria-hidden
+        data-edge
         className="fixed bottom-24 left-0 top-20 z-40 w-5 touch-none md:hidden"
+      />
+      <div
+        ref={forward}
+        aria-hidden
+        data-edge
+        className="fixed bottom-24 right-0 top-20 z-40 w-5 touch-none md:hidden"
       />
     </>
   );
