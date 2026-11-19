@@ -27,11 +27,11 @@ const lora = Lora({
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
-  // iPhone home screen app (spec 0008 AC-3): own title, full screen, status bar drawn over the page.
+  // iPhone home screen app (spec 0008 AC-3): own title, full screen, with the system status bar above the page (not drawn over it, which blurred the top bar).
   appleWebApp: {
     capable: true,
     title: APP_NAME,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   // Next only writes the newer `mobile-web-app-capable`; older iOS versions look for this one.
   other: { "apple-mobile-web-app-capable": "yes" },

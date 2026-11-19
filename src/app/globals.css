@@ -281,13 +281,13 @@
       display: none;
     }
     .moments-dialog {
-      /* --kb-inset (src/components/ui/keyboard-inset.tsx) lifts the sheet above the on screen keyboard. */
-      margin: auto 0 var(--kb-inset, 0px) 0;
-      max-height: calc(90dvh - var(--kb-inset, 0px));
+      margin: auto 0 0 0;
       width: 100%;
       border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       border-bottom-width: 0;
-      padding-bottom: env(safe-area-inset-bottom);
+      /* The sheet stays at the bottom and its own background runs down under the on screen keyboard (--kb-inset, from
+         src/components/ui/keyboard-inset.tsx), so the content sits above the keyboard with no gap. */
+      padding-bottom: max(env(safe-area-inset-bottom), var(--kb-inset, 0px));
       transform: translateY(100%);
     }
     @starting-style {

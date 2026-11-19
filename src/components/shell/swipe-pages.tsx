@@ -3,23 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
-const EDGE = 24; // px from the left edge where a swipe means "back"
 const MS = 200;
 
-function normal(path: string): string {
-  return path.replace(/\/$/, "") || "/";
-}
-
-/** The two pages that slide side by side live in tab-pager.tsx; this one does not handle them. */
-function isTabPage(path: string): boolean {
-  const p = normal(path);
+function isTabPage(): boolean {
+  const p = window.location.pathname.replace(/\/$/, "") || "/";
   return p === "/" || p === "/circle";
 }
 
 /**
- * The signed in page area (spec 0018). On phones a swipe from the left edge goes back. The top bar and the tab bar
- * never move, and the page area only follows the finger and fades the next page in, so the old page and its tab
- * bar are never drawn twice (iPhone's own back swipe does that, so the edge touch is taken here instead).
+ * The signed in page area (spec 0018). On phones a swipe from the left edge goes back. The edge is a thin strip that
+ * takes those touches itself, which stops iPhone drawing its own back swipe (it shows the old page and its tab bar
+ * twice). Only the strip listens with a blocking handler, so ordinary touches and scrolling are never held up. The page
+ * area follows the finger a little and dims, then the earlier page fades in; the top bar and tab bar never move.
  * Hearth and Circle slide between each other in `tab-pager.tsx`.
  */
 export function SwipePages({
@@ -29,29 +24,35 @@ export function SwipePages({
   children: ReactNode;
   className?: string;
 }) {
-  const ref = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const waiting = useRef(false);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const phone = window.matchMedia("(max-width: 767.98px)");
+    const el = main.current;
+    const edge = strip.current;
+    if (!el || !edge) return;
     let startX = 0;
     let startY = 0;
     let mode: "idle" | "undecided" | "drag" = "idle";
     let dx = 0;
 
+    const reset = () => {
+      el.style.transition = `transform ${MS}ms ease-out, opacity ${MS}ms ease-out`;
+      el.style.transform = "";
+      el.style.opacity = "";
+      window.setTimeout(() => (el.style.transition = ""), MS);
+    };
+
     const onStart = (event: TouchEvent) => {
-      mode = "idle";
-      if (!phone.matches || event.touches.length !== 1) return;
-      const t = event.touches[0];
-      if (t.clientX >= EDGE) return;
-      // Taking the edge here stops iPhone drawing its own back swipe, which shows the old page and tab bar twice.
+      // Taking the touch here stops iPhone's own back swipe.
       if (event.cancelable) event.preventDefault();
-      if (isTabPage(window.location.pathname)) return;
-      startX = t.clientX;
-      startY = t.clientY;
+      if (event.touches.length !== 1 || isTabPage()) {
+        mode = "idle";
+        return;
+      }
+      startX = event.touches[0].clientX;
+      startY = event.touches[0].clientY;
       dx = 0;
       mode = "undecided";
     };
@@ -68,27 +69,20 @@ export function SwipePages({
           return;
         }
         mode = "drag";
+        el.style.willChange = "transform, opacity";
       }
       if (event.cancelable) event.preventDefault();
       dx = Math.max(0, mx);
       el.style.transition = "none";
-      el.style.transform = `translateX(${dx * 0.5}px)`;
+      el.style.transform = `translate3d(${dx * 0.5}px,0,0)`;
       el.style.opacity = String(1 - Math.min(0.4, dx / window.innerWidth));
     };
 
-    const reset = () => {
-      el.style.transition = `transform ${MS}ms ease-out, opacity ${MS}ms ease-out`;
-      el.style.transform = "";
-      el.style.opacity = "";
-      window.setTimeout(() => (el.style.transition = ""), MS);
-    };
-
     const onEnd = () => {
-      if (mode !== "drag") {
-        mode = "idle";
-        return;
-      }
+      const was = mode;
       mode = "idle";
+      if (was !== "drag") return;
+      el.style.willChange = "";
       if (dx < window.innerWidth * 0.3) {
         reset();
         return;
@@ -97,31 +91,34 @@ export function SwipePages({
       el.style.transition = "none";
       el.style.transform = "";
       el.style.opacity = "0.5";
-      waiting.current = true;
       if (window.history.length > 1) router.back();
       else router.push("/");
-      // The earlier page is usually already here within a moment; if not, do not stay dimmed.
-      window.setTimeout(() => {
-        waiting.current = false;
-        reset();
-      }, 450);
+      window.setTimeout(reset, 450);
     };
 
-    document.addEventListener("touchstart", onStart, { passive: false });
-    document.addEventListener("touchmove", onMove, { passive: false });
-    document.addEventListener("touchend", onEnd);
-    document.addEventListener("touchcancel", onEnd);
+    edge.addEventListener("touchstart", onStart, { passive: false });
+    edge.addEventListener("touchmove", onMove, { passive: false });
+    edge.addEventListener("touchend", onEnd);
+    edge.addEventListener("touchcancel", onEnd);
     return () => {
-      document.removeEventListener("touchstart", onStart);
-      document.removeEventListener("touchmove", onMove);
-      document.removeEventListener("touchend", onEnd);
-      document.removeEventListener("touchcancel", onEnd);
+      edge.removeEventListener("touchstart", onStart);
+      edge.removeEventListener("touchmove", onMove);
+      edge.removeEventListener("touchend", onEnd);
+      edge.removeEventListener("touchcancel", onEnd);
     };
   }, [router]);
 
   return (
-    <main ref={ref} data-app-main className={className}>
-      {children}
-    </main>
+    <>
+      <main ref={main} data-app-main className={className}>
+        {children}
+      </main>
+      {/* The edge: phones only, clear of the top bar and tab bar so their buttons still work. */}
+      <div
+        ref={strip}
+        aria-hidden
+        className="fixed bottom-24 left-0 top-20 z-40 w-5 touch-none md:hidden"
+      />
+    </>
   );
 }

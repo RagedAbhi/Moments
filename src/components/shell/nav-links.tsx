@@ -1,6 +1,7 @@
 "use client";
 
 import { TAB_EVENT } from "./tab-pager";
+import { useTabPath } from "./tab-store";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
@@ -68,7 +69,7 @@ export function NavLinks(props: NavLinksProps) {
 }
 
 function PathAwareNavList(props: NavLinksProps) {
-  return <NavList {...props} pathname={usePathname()} />;
+  return <NavList {...props} pathname={useTabPath(usePathname())} />;
 }
 
 function NavList({

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BackButton } from "@/components/post/back-button";
 import { CameraIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
+import { useTabPath } from "./tab-store";
 
 type Entry = { title: string; back?: string };
 
@@ -39,7 +40,7 @@ export function TopBarTitleFallback() {
 }
 
 export function TopBarTitle() {
-  const pathname = usePathname();
+  const pathname = useTabPath(usePathname());
   const entry = pathname
     ? PAGES[pathname.replace(/\/$/, "") || "/"]
     : undefined;
