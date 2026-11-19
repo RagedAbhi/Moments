@@ -536,7 +536,7 @@ export function NewMoment({
       </fieldset>
 
       {/* AC-10: sticks to the bottom at every width, so Share is always in reach. */}
-      <div className="sticky bottom-0 z-20 mt-auto -mx-4 flex flex-col items-stretch gap-2 bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
+      <div className="sticky bottom-[var(--kb-inset,0px)] z-20 mt-auto -mx-4 flex flex-col items-stretch gap-2 bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
         {waiting ? (
           <p role="status" className="min-w-0 flex-1 text-sm text-muted">
             {waiting}

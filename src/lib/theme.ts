@@ -46,8 +46,8 @@ export function preferenceFromCookie(cookie: string): ThemePreference {
 /**
  * Runs in <head> before the page paints. It always sets `data-theme` to the resolved `light` or `dark`.
  * With no script the page is dark (the CSS default). It makes its own theme-color tag rather than depend on
- * Next's streamed viewport tags. The installed app always gets the dark color, so its desktop title bar and
- * the iPhone status bar match (spec 0008).
+ * Next's streamed viewport tags. The installed app follows the theme too, so the iPhone status strip matches the page
+ * (it was always dark, which showed as a gray band over the light theme).
  */
 export const themeScript = `(function(){try{
 var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);
@@ -60,6 +60,5 @@ var root=document.documentElement;
 root.setAttribute("data-theme",dark?"dark":"light");
 var meta=document.querySelector('meta[name="theme-color"][data-moments]');
 if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");meta.setAttribute("data-moments","");document.head.appendChild(meta);}
-var standalone=typeof window!=="undefined"&&(!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||(typeof navigator!=="undefined"&&navigator.standalone===true));
-meta.setAttribute("content",!dark&&!standalone?colors.light:colors.dark);
+meta.setAttribute("content",dark?colors.dark:colors.light);
 }catch(e){}})();`;

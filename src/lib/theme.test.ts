@@ -114,7 +114,7 @@ describe("theme script with the device setting", () => {
   });
 });
 
-// Spec 0008 AC-7: the installed app keeps the dark browser color on the light theme.
+// Spec 0008 AC-7: the installed app follows the theme color too (changed 2026-11-19).
 describe("theme script in the installed app", () => {
   function runStandalone(cookie: string, standalone: boolean) {
     const metas: Array<{ attrs: Record<string, string> }> = [];
@@ -138,8 +138,8 @@ describe("theme script in the installed app", () => {
     return metas[0]?.attrs.content;
   }
 
-  it("uses the dark color when running as the installed app, even on the light theme", () => {
-    expect(runStandalone("moments-theme=light", true)).toBe(THEME_COLORS.dark);
+  it("uses the light color in the installed app on the light theme", () => {
+    expect(runStandalone("moments-theme=light", true)).toBe(THEME_COLORS.light);
   });
 
   it("still follows the light theme in a normal browser tab", () => {

@@ -281,7 +281,9 @@
       display: none;
     }
     .moments-dialog {
-      margin: auto 0 0 0;
+      /* --kb-inset (src/components/ui/keyboard-inset.tsx) lifts the sheet above the on screen keyboard. */
+      margin: auto 0 var(--kb-inset, 0px) 0;
+      max-height: calc(90dvh - var(--kb-inset, 0px));
       width: 100%;
       border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       border-bottom-width: 0;
@@ -346,6 +348,14 @@
   }
   .press:active {
     transform: scale(0.98);
+  }
+
+  /* The top bar stays crisp: a scale transform makes iOS draw the logo and icons as a bitmap, which can stay soft after a tap. */
+  [data-top-bar] .press {
+    transition: none;
+  }
+  [data-top-bar] .press:active {
+    transform: none;
   }
 
   .skeleton {

@@ -5,7 +5,10 @@ import { badgeText, navLabel } from "./nav";
 import { BellLink, NavLinks, ProfileLink } from "./nav-links";
 
 let currentPath = "/";
-vi.mock("next/navigation", () => ({ usePathname: () => currentPath }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => currentPath,
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+}));
 vi.mock("@/app/actions/theme", () => ({ setTheme: vi.fn() }));
 
 // Spec 0005 AC-1, AC-4

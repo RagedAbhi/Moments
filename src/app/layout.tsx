@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Lora } from "next/font/google";
 import { InstallProvider } from "@/components/install/install-provider";
+import { KeyboardInset } from "@/components/ui/keyboard-inset";
 import { ThemeSync } from "@/components/ui/theme-sync";
 import { ToastProvider } from "@/components/ui/toast";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/app-info";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InstallProvider>
           <ToastProvider>{children}</ToastProvider>
           <ThemeSync />
+          <KeyboardInset />
         </InstallProvider>
       </body>
     </html>

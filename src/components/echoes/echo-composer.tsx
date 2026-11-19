@@ -293,7 +293,7 @@ export function EchoComposer({
       className={cn(
         "flex flex-col gap-1",
         variant === "sticky" &&
-          "sticky bottom-0 z-20 mt-auto bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:px-0 md:pb-3",
+          "sticky bottom-[var(--kb-inset,0px)] z-20 mt-auto bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:px-0 md:pb-3",
       )}
     >
       <MentionChips value={mentions} onChange={setMentions} badIds={badIds} />

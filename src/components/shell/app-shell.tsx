@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
 import { NavLinks } from "./nav-links";
+import { SwipePages } from "./swipe-pages";
 import { TopBar } from "./top-bar";
 
 /**
@@ -25,12 +26,10 @@ export function AppShell({
   user?: Promise<CurrentUser | null>;
 }) {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col">
+    <div className="flex min-h-dvh flex-1 flex-col overflow-x-clip">
       <TopBar previewNav={previewNav} badges={badges} user={user} />
 
-      <main data-app-main className="flex-1 py-4 md:py-8">
-        {children}
-      </main>
+      <SwipePages className="flex-1 py-4 md:py-8">{children}</SwipePages>
 
       <nav
         aria-label="Main"
