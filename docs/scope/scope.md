@@ -337,6 +337,8 @@ spec [0018](../specs/0018-redesign-phone-ui-from-figma/index.md) (replaces the v
   - [x] Welcome page and public pages (AC-7 to AC-9)
   - [x] Hearth, New Moment, Moment page, Circle, Notifications and profile restyle (AC-10, AC-12 to AC-16)
   - [x] Settings list with sub pages and Edit profile (AC-17 to AC-19)
+  - [x] Phone polish: status bar, keyboard inset, Hearth and Circle pager, eased changes (AC-25 to AC-29, 2026-11-20)
+  - [x] Pager hardening from the cross check (AC-30)
   - [ ] The walk at eight widths in both themes, text zoom, keyboard pass (AC-21, AC-22)
 - [ ] Verify it: `/check verify redesign phone UI from the Figma`
 

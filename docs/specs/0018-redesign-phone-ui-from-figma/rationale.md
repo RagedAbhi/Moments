@@ -91,3 +91,19 @@ The light theme moved to soft grays (background `#f0f0f0`, card `#fafafa`, raise
 | Light accent hover `#9a3412` on background | 6.41 |
 
 The engineer chose the layout changes of this update (plain Hearth, hidden bars, page titles in the top bar, trimmed profile and Settings, rounder corners). The earlier table above is kept as history and its light rows are replaced by this one.
+
+### Update 2026-11-20: phone polish
+
+You tested the installed app on an iPhone and reported a blurred top bar, a keyboard covering the Echo field, a laggy and wrong swipe between Hearth and Circle, and a tab bar that changed late. The calls made:
+
+- **Pager over route changes.** The first swipe navigated after the drag ended, so the next page was not there yet. Rendering both tab pages together is the only way to show them side by side. Runner up: a snapshot of the other page, which cannot work because there is nothing to snapshot before it loads.
+- **Passive touch with `touch-action: pan-y`.** A blocking touch handler on the whole page made iOS wait for our code on every touch, which was a main cause of lag. Only the two thin edge strips block.
+- **Apple fluid interface rules.** One to one tracking, rubber band, release speed projection, a critically damped spring starting at the finger's speed, and catching the motion mid flight (WWDC "Designing Fluid Interfaces").
+- **Shared tab store.** Next's pathname lagged behind the page on screen after `replaceState`, so the tab bar and title read the pager's own choice. The store also holds the tab being headed to so they change during the slide.
+- **Status bar style `default`.** The `black-translucent` style drew a gray blurred band over the light page that reached the top bar's icons. The cost is that the strip follows the phone's setting, not the app's theme. Runner up: keep `black-translucent` and add more top padding, which leaves the gray band.
+- **Sheet padding under the keyboard.** Lifting the sheet left a gap showing the page; padding the sheet's own bottom by the keyboard height fills it.
+- **Build check.** The first pager commit called `usePathname` in a component wrapping dynamic routes and failed the production build, so no fix reached your phone. Tests did not catch it.
+
+### Update 2026-11-21: speed
+
+Pages felt slow on a phone in India. Findings: the Vercel functions ran in Washington while the Atlas cluster is in Mumbai (each database call paid about 200 ms, and a page makes five or six), now moved to `bom1`; the photo bucket is in B2 US East and B2 has no Asia region, so photos are far (open, see Follow up); and the 180 ms page fade added in the 2026-11-20 update delayed every page change, so it was removed. Not done on purpose: running the Hearth queries in parallel and loading Circle only on demand, because with the database in the same region they would save under about 100 ms and complicate working code.

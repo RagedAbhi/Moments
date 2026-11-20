@@ -3,6 +3,13 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
+  directionOf,
+  dragOffset,
+  landingTab,
+  nearerTab,
+  releaseVelocity,
+} from "@/lib/pager";
+import {
   setTabOverride,
   setTabPending,
   tabIndex,
@@ -14,19 +21,12 @@ const PATHS = ["/", "/circle"] as const;
 /** The event the tab bar sends so a tap on Hearth or Circle slides instead of reloading (see `tabClick`). */
 export const TAB_EVENT = "moments:tab";
 
-/** Apple's momentum projection (WWDC "Designing Fluid Interfaces"): where a flick at `v` px/s would come to rest. */
-function project(v: number, rate = 0.995): number {
-  return ((v / 1000) * rate) / (1 - rate);
-}
+/** Set just before the pager changes the address itself, so the page counter does not count it as a new page. */
+export const TAB_SWAP_FLAG = "__momentsTabSwap";
 
-/** Soft resistance for a drag toward a side with nothing there. */
-function rubberband(overshoot: number, dimension: number): number {
-  const c = 0.55;
-  return (
-    (Math.sign(overshoot) * (Math.abs(overshoot) * dimension * c)) /
-    (dimension + c * Math.abs(overshoot))
-  );
-}
+/** Anything open on top of the page: a swipe must not start under it. */
+const OVERLAY =
+  "dialog[open], [role='dialog'], [aria-modal='true'], [role='menu'], [aria-haspopup][aria-expanded='true']";
 
 /** True when the touch started in something that scrolls sideways, takes typing, or is a dialog. */
 function blocked(target: EventTarget | null): boolean {
@@ -43,16 +43,32 @@ function blocked(target: EventTarget | null): boolean {
   return false;
 }
 
+/** Typing, the keyboard up, or something open on top: not a moment for a page swipe (spec 0018 AC-30 b). */
+function interrupted(): boolean {
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    (active.matches("input, textarea, select") || active.isContentEditable)
+  )
+    return true;
+  const inset = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--kb-inset"),
+  );
+  if (inset > 0) return true;
+  return document.querySelector(OVERLAY) !== null;
+}
+
 /**
- * Hearth and Circle side by side (spec 0018), built on the rules of Apple's fluid interfaces talk:
- * - the page follows the finger 1:1 from the first move, with a rubber band toward the side with no page;
- * - on release the landing page is chosen from where the flick would come to rest (momentum projection), not from
- *   where the finger let go, and the spring starts at the finger's own speed (no seam);
- * - a touch during the settle grabs the strip where it is, so it can be caught and sent back;
+ * Hearth and Circle side by side (spec 0018 AC-25 and AC-30), built on the rules of Apple's fluid interfaces talk:
+ * - the page follows the finger 1:1 from the first sideways move, with a rubber band toward the side with no page;
+ * - on release the landing page is chosen from where the flick would come to rest (momentum projection), and the
+ *   spring starts at the finger's own speed (no seam);
+ * - a touch or a tab tap during the settle takes hold of the strip where it is, and the latest one wins;
  * - the spring is critically damped (no bounce past the page edge) and only `transform` moves, so the work stays on
- *   the compositor and the bars never move.
+ *   the compositor and the bars never move;
+ * - if the address changes some other way (a link, back) the slide stops and the page the address names shows at once.
  * The address is kept in step with `replaceState`, so a refresh opens the page you were on and the back button is
- * not filled with tab switches. Without touch the pages are plain links.
+ * not filled with tab switches. Without touch the pages are plain links. The rules are in `src/lib/pager.ts`.
  */
 export function TabPager({
   hearth,
@@ -65,11 +81,15 @@ export function TabPager({
   const index = useTabIndex(pathname);
   const wrap = useRef<HTMLDivElement>(null);
   const other = useRef<HTMLDivElement>(null);
+  const current = useRef<HTMLDivElement>(null);
   const indexRef = useRef(index);
   const x = useRef(0); // the strip's current offset from rest, in px
+  const refocus = useRef(false);
+  const abort = useRef<() => void>(() => {});
 
-  // The address changed from somewhere else (a link, back): follow it.
+  // The address changed from somewhere else (a link, back): stop any slide and follow it.
   useEffect(() => {
+    abort.current();
     setTabOverride(null);
   }, [pathname]);
 
@@ -86,6 +106,15 @@ export function TabPager({
       other.current.style.top = "";
     }
     window.scrollTo(0, 0);
+    // Focus was inside the page that just went inert: bring it to the new page's heading (AC-30 d).
+    if (refocus.current) {
+      refocus.current = false;
+      const heading = current.current?.querySelector<HTMLElement>("h1");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
   }, [index]);
 
   useEffect(() => {
@@ -95,6 +124,12 @@ export function TabPager({
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
     let settling = false;
+    let velocity = 0; // the strip's live speed while it settles, in px/s
+    let startX = 0;
+    let startY = 0;
+    let base = 0;
+    let mode: "idle" | "undecided" | "drag" = "idle";
+    let samples: Array<{ t: number; x: number }> = [];
 
     const paint = () => {
       el.style.transform = `translate3d(${x.current}px,0,0)`;
@@ -118,9 +153,24 @@ export function TabPager({
       el.style.willChange = "";
     };
 
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      settling = false;
+      velocity = 0;
+    };
+
+    /** Back to rest on the page that is showing, with no animation. */
+    const reset = () => {
+      stop();
+      x.current = 0;
+      el.style.transform = "";
+      rest();
+      setTabPending(null);
+    };
+
     /** A critically damped spring (damping 1.0, response 0.35s) from the live offset and speed to `target`. */
     const spring = (target: number, v0: number, done: () => void) => {
-      cancelAnimationFrame(raf);
+      stop();
       if (still.matches) {
         x.current = target;
         paint();
@@ -143,11 +193,13 @@ export function TabPager({
           x.current += v * h;
           dt -= h;
         }
+        velocity = v;
         paint();
         if (Math.abs(x.current - target) < 0.4 && Math.abs(v) < 8) {
           x.current = target;
           paint();
           settling = false;
+          velocity = 0;
           done();
           return;
         }
@@ -157,16 +209,25 @@ export function TabPager({
     };
 
     const land = (to: number) => {
-      const from = indexRef.current;
-      if (to === from) {
-        spring(0, 0, rest);
+      // Remember whether focus is about to be left in a page that goes inert.
+      const focused = document.activeElement;
+      refocus.current =
+        focused !== document.body && !!focused && el.contains(focused);
+      try {
+        (window as unknown as Record<string, boolean>)[TAB_SWAP_FLAG] = true;
+        window.history.replaceState(window.history.state, "", PATHS[to]);
+      } catch {
+        // The address could not change: stay on the page the person was on.
+        (window as unknown as Record<string, boolean>)[TAB_SWAP_FLAG] = false;
+        refocus.current = false;
+        reset();
         return;
       }
       setTabOverride(to);
       setTabPending(null);
-      window.history.replaceState(window.history.state, "", PATHS[to]);
     };
 
+    /** Go to tab `to` from wherever the strip is now, at the given speed. `to` equal to the showing tab means come back. */
     const goTo = (to: number, v0: number) => {
       const width = el.offsetWidth;
       const from = indexRef.current;
@@ -180,38 +241,51 @@ export function TabPager({
       spring(to > from ? -width : width, v0, () => land(to));
     };
 
-    // A tap on a tab: slide there.
+    // An address change from outside, or the app going to the background: settle at once.
+    abort.current = () => {
+      if (settling || mode !== "idle") {
+        mode = "idle";
+        reset();
+      }
+    };
+    const onHidden = () => {
+      if (!document.hidden) return;
+      if (mode === "drag" || settling) {
+        const to = nearerTab(indexRef.current, x.current, el.offsetWidth);
+        mode = "idle";
+        stop();
+        if (to === indexRef.current) reset();
+        else land(to);
+      }
+    };
+    document.addEventListener("visibilitychange", onHidden);
+
+    // A tap on a tab: slide there, from wherever the strip is now. The latest target wins.
     const onTab = (event: Event) => {
       const detail = (event as CustomEvent<{ href: string; handled: boolean }>)
         .detail;
       if (!PATHS.includes(detail.href as (typeof PATHS)[number])) return;
       detail.handled = true;
       const to = tabIndex(detail.href);
-      if (to === indexRef.current) return;
+      if (to === indexRef.current && !settling && x.current === 0) return;
       prepare();
-      goTo(to, 0);
+      goTo(to, velocity);
     };
     window.addEventListener(TAB_EVENT, onTab);
-
-    let startX = 0;
-    let startY = 0;
-    let base = 0;
-    let mode: "idle" | "undecided" | "drag" = "idle";
-    let samples: Array<{ t: number; x: number }> = [];
 
     const onStart = (event: TouchEvent) => {
       mode = "idle";
       if (!phone.matches || event.touches.length !== 1) return;
       const target = event.target as Element;
       if (!target.closest("[data-app-main], [data-edge]")) return;
-      if (blocked(target)) return;
+      if (blocked(target) || interrupted()) return;
       const t = event.touches[0];
       startX = t.clientX;
       startY = t.clientY;
       if (settling) {
-        // Caught mid flight: take hold of it where it is.
-        cancelAnimationFrame(raf);
-        settling = false;
+        // Caught mid flight: take hold of it where it is. Where it was heading is not decided any more.
+        stop();
+        setTabPending(null);
         base = x.current;
         mode = "drag";
       } else {
@@ -227,24 +301,19 @@ export function TabPager({
       const mx = t.clientX - startX;
       const my = t.clientY - startY;
       if (mode === "undecided") {
-        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
-        if (Math.abs(mx) <= Math.abs(my) * 1.5) {
+        const direction = directionOf(mx, my);
+        if (direction === "undecided") return;
+        if (direction === "other") {
+          // Decided: up and down for the rest of this touch.
           mode = "idle";
           return;
         }
         mode = "drag";
         prepare();
       }
-      const width = el.offsetWidth;
-      // Hearth has a page to its right (drag left, negative); Circle has one to its left (drag right, positive).
-      const lo = indexRef.current === 0 ? -width : 0;
-      const hi = indexRef.current === 0 ? 0 : width;
-      let next = base + mx;
-      if (next > hi) next = hi + rubberband(next - hi, width);
-      else if (next < lo) next = lo + rubberband(next - lo, width);
-      x.current = next;
+      x.current = dragOffset(indexRef.current, base, mx, el.offsetWidth);
       paint();
-      samples.push({ t: event.timeStamp, x: next });
+      samples.push({ t: event.timeStamp, x: x.current });
       if (samples.length > 6) samples.shift();
     };
 
@@ -254,28 +323,28 @@ export function TabPager({
         return;
       }
       mode = "idle";
-      // Hold off the tap that would follow a drag that ended over a link.
-      const stop = (e: Event) => {
+      // Hold off the tap that would follow a drag that ended over a link. A new touch clears it.
+      const swallow = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
       };
-      window.addEventListener("click", stop, true);
-      window.setTimeout(() => window.removeEventListener("click", stop, true), 350);
+      window.addEventListener("click", swallow, true);
+      const clear = () => {
+        window.removeEventListener("click", swallow, true);
+        document.removeEventListener("touchstart", clear, true);
+      };
+      document.addEventListener("touchstart", clear, true);
+      window.setTimeout(clear, 350);
 
-      const first = samples[0];
-      const lastSample = samples[samples.length - 1];
-      const dt = Math.max(1, lastSample.t - first.t);
-      const v = ((lastSample.x - first.x) / dt) * 1000; // px/s
+      const v = releaseVelocity(samples);
       const here = indexRef.current;
-      const width = el.offsetWidth;
-      if (cancelled) {
-        goTo(here, v);
-        return;
-      }
-      const projected = x.current + project(v);
-      // Past halfway toward the other page, counting the throw, means go.
-      const go = here === 0 ? projected < -width / 2 : projected > width / 2;
-      goTo(go ? 1 - here : here, v);
+      // A cut off touch (iOS took it) is a release with no flick: settle on the nearer page.
+      goTo(
+        cancelled
+          ? nearerTab(here, x.current, el.offsetWidth)
+          : landingTab(here, x.current, v, el.offsetWidth),
+        cancelled ? 0 : v,
+      );
     };
 
     const onEnd = () => release(false);
@@ -288,7 +357,9 @@ export function TabPager({
     document.addEventListener("touchend", onEnd, { passive: true });
     document.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
+      abort.current = () => {};
+      document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener(TAB_EVENT, onTab);
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
@@ -301,14 +372,14 @@ export function TabPager({
   return (
     <div
       ref={wrap}
-      className="relative min-h-[70dvh] touch-pan-y"
+      className="relative min-h-[70dvh] touch-pan-y overscroll-x-none"
     >
       {panes.map((pane, i) => {
         const active = i === index;
         return (
           <div
             key={PATHS[i]}
-            ref={active ? undefined : other}
+            ref={active ? current : other}
             // The page that is not showing waits beside the other one, out of sight and out of reach.
             inert={!active}
             aria-hidden={!active}

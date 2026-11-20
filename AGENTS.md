@@ -55,6 +55,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature p
 - App rules and database access live in `src/lib/data`; models in `src/models` stay thin.
 - Server only modules start with `import "server-only"`.
 - Route protection is `src/proxy.ts` (Next 16 name for middleware). It is an optimistic cookie check; pages and actions must still call `verifySession`.
+- Run `pnpm build` before pushing. Tests do not catch everything the build does: a component that calls `usePathname` while wrapping pages with dynamic routes (such as `/moments/[id]`) fails the Vercel build.
 - Photos stay private: signed storage URLs only, uploaded straight from the browser.
 - Formatting is Prettier: semicolons, double quotes.
 - Mail is sent from `src/lib/email.ts`: through Gmail (`nodemailer`) when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are both set, otherwise through Resend. Sign up needs a confirmed email before the first sign in (spec 0017).

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
+import { hasEarlierPage } from "@/lib/pager";
+import { PAGE_CHANGED_EVENT } from "./nav-depth";
 
 const MS = 200;
 
@@ -92,9 +94,22 @@ export function SwipePages({
       el.style.transition = "none";
       el.style.transform = "";
       el.style.opacity = "0.5";
-      if (window.history.length > 1) router.back();
+      let earlier = false;
+      try {
+        earlier = hasEarlierPage(window.sessionStorage);
+      } catch {
+        // Storage blocked: go to the Hearth.
+      }
+      // Dim until the page has arrived (NavDepth says so); if it has not after 1.5 seconds, bring this one back.
+      const arrived = () => {
+        window.clearTimeout(giveUp);
+        window.removeEventListener(PAGE_CHANGED_EVENT, arrived);
+        reset();
+      };
+      const giveUp = window.setTimeout(arrived, 1500);
+      window.addEventListener(PAGE_CHANGED_EVENT, arrived);
+      if (earlier) router.back();
       else router.push("/");
-      window.setTimeout(reset, 450);
     };
 
     // The right edge is only held so iPhone's own forward swipe cannot open an old page while you swipe to Circle.
@@ -118,7 +133,11 @@ export function SwipePages({
 
   return (
     <>
-      <main ref={main} data-app-main className={className}>
+      <main
+        ref={main}
+        data-app-main
+        className={`${className ?? ""} overscroll-x-none`}
+      >
         {children}
       </main>
       {/* The edge: phones only, clear of the top bar and tab bar so their buttons still work. */}

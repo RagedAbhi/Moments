@@ -383,13 +383,9 @@
   .title-in {
     animation: soft-in 220ms var(--ease-soft);
   }
-  .page-in {
-    animation: soft-in 180ms var(--ease-soft);
-  }
   @media (prefers-reduced-motion: reduce) {
     .tab-line-in,
-    .title-in,
-    .page-in {
+    .title-in {
       animation: none;
     }
   }
