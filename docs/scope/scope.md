@@ -283,10 +283,10 @@ Short, quiet motion: a 180 to 220ms page fade, a 0.98 press scale, soft card hov
 **Done when:** every item above works, nothing bounces or moves in the background, and reduced motion turns movement off.
 - [ ] Design it (spec): `/architect redesign motion and microinteractions`
 
-### 22. Redesign: visual consistency and responsive polish · Alpha
-A last pass across every screen in both themes for spacing, type, icons and hover states, and checks at 1440, 1280, 1024, 768, 430, 390 and 375 wide. This is also the point to run the open manual checks from features 5, 7, 8, 11 and 14 together.
-**Done when:** every screen reads the same in light and dark, all seven widths look right with no sideways scrolling, and the open manual checks on the older features are ticked or noted.
-- [ ] Polish and check: `/develop redesign polish`
+### 22. Redesign: visual consistency and responsive polish · Alpha · check only, no code changes
+A last look across every screen in both themes for spacing, type, icons and hover states, and checks at 1440, 1280, 1024, 768, 430, 390 and 375 wide. This is also the point to run the open manual checks from features 5, 7, 8, 11 and 14 together. **Decision: the existing code is not changed by this feature.** It only checks and records what it finds. Any problem found is noted here, and a fix would be a separate feature that you choose to enroll.
+**Done when:** every screen has been checked in light and dark at all seven widths, and the open manual checks on the older features are ticked or noted (findings written down, no code edited).
+- [ ] Check by hand, no code changes: walk the screens, then tick or note the open checks on the other features. Not a `/develop` task.
 
 ### 23. Redesign: immersive Moment viewer · Alpha · needs a decision · from the polish brief
 Opening a Moment should feel like opening a personal memory, not a social post. Large photos with gallery navigation and smooth image changes, then the title, caption and date, the companions and the place, like and Echo, and a minimal options menu. Controls are subtle and may use a light translucent layer over the photo (the one place blur is welcome, with overlays). It reuses the existing Moment page, photo viewer, likes and Echoes; nothing about who can see or do what changes.

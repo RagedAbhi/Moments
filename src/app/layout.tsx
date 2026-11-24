@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Inter, Lora } from "next/font/google";
 import { InstallProvider } from "@/components/install/install-provider";
 import { KeyboardInset } from "@/components/ui/keyboard-inset";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <ThemeSync />
           <KeyboardInset />
         </InstallProvider>
+        <Analytics />
       </body>
     </html>
   );
