@@ -104,7 +104,11 @@ async function Profile({ searchParams }: Props) {
       <ProfileFeed
         key={tab}
         initial={page.posts}
-        viewer={{ id: viewer.id, displayName: viewer.displayName }}
+        viewer={{
+          id: viewer.id,
+          displayName: viewer.displayName,
+          username: viewer.username,
+        }}
         nextCursor={page.nextCursor}
         scope={scope}
         empty={

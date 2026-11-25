@@ -372,7 +372,9 @@ export function TabPager({
   return (
     <div
       ref={wrap}
-      className="relative min-h-[70dvh] touch-pan-y overscroll-x-none"
+      // overflow-y-clip: the page that is not showing waits beside this one (absolute), and without the clip its
+      // full height still counts toward how far the window scrolls, so a short Circle scrolled as far as a long Album.
+      className="relative min-h-[70dvh] touch-pan-y overflow-y-clip overscroll-x-none"
     >
       {panes.map((pane, i) => {
         const active = i === index;

@@ -20,7 +20,8 @@ import { PostMenu } from "./post-menu";
 import { PostMosaic } from "./post-mosaic";
 import { useLike } from "./use-like";
 
-export type PostViewer = { id: string; displayName: string };
+/** Who is looking. `username` (design test) names your own posts instead of "You". */
+export type PostViewer = { id: string; displayName: string; username?: string };
 
 /** Spec 0013 AC-4: the story cut to 2 lines in the feed, in full on the Moment page. A simple length rule. */
 export function isLongStory(story?: string): boolean {
@@ -188,7 +189,9 @@ export function Post({
 
   const echoCount = echo?.echoCount ?? echoCountState;
   const isAuthor = post.author.id === viewer.id;
-  const authorName = isAuthor ? "You" : post.author.displayName;
+  const authorName = isAuthor
+    ? (viewer.username ?? "You")
+    : post.author.displayName;
   const canLike = post.relation === "friend" && !gone;
   const full = post.echoFull || echoCount >= LIMITS.echoesPerMomentMax;
   const mayAdd = post.relation === "friend" && !full && !gone;

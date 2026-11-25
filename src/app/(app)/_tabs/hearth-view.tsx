@@ -66,7 +66,11 @@ async function Hearth({
     viewer.id,
     await describePosts(viewer.id, page.moments),
   );
-  const me = { id: viewer.id, displayName: viewer.displayName };
+  const me = {
+    id: viewer.id,
+    displayName: viewer.displayName,
+    username: viewer.username,
+  };
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-8">

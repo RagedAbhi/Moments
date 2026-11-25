@@ -34,7 +34,7 @@ export function TopBar({
       <div className="mx-auto grid h-14 w-full max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:h-16 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
         {/* The page name needs the address, so it loads inside Suspense; until then the Moments mark shows. */}
         <Suspense fallback={<TopBarTitleFallback />}>
-          <TopBarTitle />
+          <TopBarTitle user={user} />
         </Suspense>
         <nav aria-label="Main" className="hidden h-full md:block">
           <NavLinks variant="top" preview={previewNav} badges={badges} />
@@ -47,7 +47,10 @@ export function TopBar({
           <div className="hidden md:block">
             <ThemeSwitch />
           </div>
-          <ProfileSettingsLink />
+          {/* Phones only: on wide screens your picture already turns into the Settings gear on your profile. */}
+          <div className="md:hidden">
+            <ProfileSettingsLink />
+          </div>
           <SearchLink />
           <BellLink badges={badges} />
           {/* Design test: on phones your picture moved to the tab bar (You); wide screens keep it here. */}

@@ -73,7 +73,11 @@ async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
           ? "full"
           : "can_add";
   const authorName = post.author.displayName;
-  const me = { id: viewer.id, displayName: viewer.displayName };
+  const me = {
+    id: viewer.id,
+    displayName: viewer.displayName,
+    username: viewer.username,
+  };
 
   return (
     <PageContainer
