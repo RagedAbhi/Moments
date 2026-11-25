@@ -55,7 +55,7 @@ async function Circle() {
       >
         <h2
           id="requests-heading"
-          className="flex items-center gap-2 text-label font-medium uppercase text-muted"
+          className="flex items-center gap-2 font-sans text-label font-medium uppercase text-muted"
         >
           Friend requests{waiting > 0 ? ` (${waiting})` : ""}
         </h2>
@@ -67,10 +67,10 @@ async function Circle() {
         ) : null}
         {requests.incoming.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-label font-medium uppercase text-muted">
+            <h3 className="font-sans text-label font-medium uppercase text-muted">
               Waiting on you
             </h3>
-            <ul className="glass-panel divide-y divide-border">
+            <ul className="divide-y divide-border">
               {requests.incoming.map((person) => (
                 <IncomingRequestRow
                   key={person.id}
@@ -83,10 +83,10 @@ async function Circle() {
         ) : null}
         {requests.outgoing.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-label font-medium uppercase text-muted">
+            <h3 className="font-sans text-label font-medium uppercase text-muted">
               Waiting on them
             </h3>
-            <ul className="glass-panel divide-y divide-border">
+            <ul className="divide-y divide-border">
               {requests.outgoing.map((person) => (
                 <OutgoingRequestRow key={person.id} person={person} />
               ))}
@@ -98,7 +98,7 @@ async function Circle() {
       <section aria-labelledby="circle-heading" className="flex flex-col gap-2">
         <h2
           id="circle-heading"
-          className="text-label font-medium uppercase text-muted"
+          className="font-sans text-label font-medium uppercase text-muted"
         >
           Your Circle ({friends.length})
         </h2>
@@ -107,7 +107,7 @@ async function Circle() {
             No one is in your Circle yet. Search above to add someone.
           </p>
         ) : (
-          <ul className="flex flex-col glass-panel divide-y divide-border">
+          <ul className="flex flex-col divide-y divide-border">
             {friends.map((friend) => (
               <FriendRow key={friend.id} friend={friend} />
             ))}

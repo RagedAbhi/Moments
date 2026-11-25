@@ -68,7 +68,7 @@ export function AppearanceChoices() {
         aria-label="Choose your mood"
         className="flex flex-col gap-2"
       >
-        <h2 className="text-label font-medium uppercase text-muted">
+        <h2 className="font-sans text-label font-medium uppercase text-muted">
           Choose your mood
         </h2>
         {PREFERENCE_OPTIONS.map(({ preference, label, Icon }) => {

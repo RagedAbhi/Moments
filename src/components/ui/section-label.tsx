@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
  * Settings, Lifeline, Search and the profile read as one app. Use the class directly where a heading element does
  * not fit (a button or a link that labels a section).
  */
-export const sectionLabelClass = "text-label font-medium uppercase text-muted";
+export const sectionLabelClass =
+  "font-sans text-label font-medium uppercase text-muted";
 
 export function SectionLabel({
   as: Tag = "h2",

@@ -124,7 +124,7 @@ export function CircleSearch() {
         <div className="relative">
           <SearchIcon
             aria-hidden
-            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-4 top-1/2 z-10 size-4 -translate-y-1/2 text-muted"
           />
           <input
             ref={inputRef}

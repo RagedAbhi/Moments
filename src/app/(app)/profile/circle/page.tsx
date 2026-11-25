@@ -48,7 +48,7 @@ async function CircleList() {
           .
         </p>
       ) : (
-        <ul className="flex flex-col glass-panel divide-y divide-border">
+        <ul className="flex flex-col divide-y divide-border">
           {friends.map((friend) => (
             <FriendRow key={friend.id} friend={friend} />
           ))}

@@ -226,49 +226,43 @@ export function Post({
       <article
         aria-label={label}
         data-post-id={post.id}
-        className={cn(
-          "card-tint flex flex-col rounded-[28px] p-3",
-          flash && "post-highlight",
-        )}
+        className={cn("flex flex-col", flash && "post-highlight")}
       >
-        {/* Amber glow: who shared it sits in a glass pill, with the menu in a glass circle beside it. */}
-        <header className="mb-3 flex items-center gap-2">
-          <div className="glass flex min-w-0 flex-1 items-center gap-2.5 rounded-full py-1 pl-1 pr-4">
+        <header className="mb-2.5 flex items-center gap-2.5">
+          <Link
+            href={authorHref}
+            transitionTypes={["nav-forward"]}
+            aria-hidden
+            tabIndex={-1}
+            className="shrink-0"
+          >
+            <Avatar {...post.author} size={28} labelled={false} />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col">
             <Link
               href={authorHref}
               transitionTypes={["nav-forward"]}
-              aria-hidden
-              tabIndex={-1}
-              className="shrink-0"
+              className="truncate text-meta font-semibold leading-tight"
             >
-              <Avatar {...post.author} size={28} labelled={false} />
+              {authorName}
             </Link>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Link
-                href={authorHref}
-                transitionTypes={["nav-forward"]}
-                className="truncate text-meta font-semibold leading-tight"
-              >
-                {authorName}
-              </Link>
-              <Link
-                href={post.href}
-                transitionTypes={["nav-forward"]}
-                className="truncate text-label font-medium uppercase text-muted"
-              >
-                {formatEventDate(post.eventDate)}
-                {post.place ? (
-                  <>
-                    <span aria-hidden className="px-1 text-border-strong">
-                      ·
-                    </span>
-                    {post.place}
-                  </>
-                ) : null}
-              </Link>
-            </div>
+            <Link
+              href={post.href}
+              transitionTypes={["nav-forward"]}
+              className="truncate font-sans text-label font-medium uppercase text-muted"
+            >
+              {formatEventDate(post.eventDate)}
+              {post.place ? (
+                <>
+                  <span aria-hidden className="px-1 text-border-strong">
+                    ·
+                  </span>
+                  {post.place}
+                </>
+              ) : null}
+            </Link>
           </div>
-          <div className="glass shrink-0 rounded-full">
+          <div className="-mr-3 shrink-0">
             <PostMenu
               id={post.id}
               title={label}

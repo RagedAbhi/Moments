@@ -167,7 +167,7 @@ export function FeedList({
 
   return (
     <div className="flex flex-col gap-8">
-      <ul className="flex flex-col gap-4">
+      <ul className="flex flex-col gap-10">
         {rows.map((row) =>
           row.kind === "heading" ? (
             <li

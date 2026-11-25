@@ -13,7 +13,7 @@ async function Content() {
     <SubPage title="Appearance" intro="A familiar feeling, in any light.">
       <AppearanceChoices />
       <section className="flex flex-col gap-2">
-        <h2 className="text-label font-medium uppercase text-muted">
+        <h2 className="font-sans text-label font-medium uppercase text-muted">
           When the theme changes
         </h2>
         <p className="text-muted">

@@ -51,7 +51,7 @@ function writeRecent(key: string, list: string[]) {
   }
 }
 
-const LABEL = "text-label font-medium uppercase text-muted";
+const LABEL = "font-sans text-label font-medium uppercase text-muted";
 const ROW =
   "press flex w-full items-center gap-3 py-2 text-left hover:bg-raised/40";
 

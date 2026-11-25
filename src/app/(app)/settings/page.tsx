@@ -69,7 +69,7 @@ function Row({
           <span className="block truncate text-xs text-muted">{line}</span>
         </span>
         {mark ? (
-          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-label font-medium uppercase text-accent">
+          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-sans text-label font-medium uppercase text-accent">
             {mark}
           </span>
         ) : null}
@@ -82,10 +82,10 @@ function Row({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-label font-medium uppercase text-muted">{title}</h2>
-      <ul className="flex flex-col glass-panel divide-y divide-border">
-        {children}
-      </ul>
+      <h2 className="font-sans text-label font-medium uppercase text-muted">
+        {title}
+      </h2>
+      <ul className="flex flex-col divide-y divide-border">{children}</ul>
     </section>
   );
 }
