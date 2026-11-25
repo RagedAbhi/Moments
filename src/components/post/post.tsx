@@ -237,10 +237,7 @@ export function Post({
             transitionTypes={["nav-forward"]}
             aria-hidden
             tabIndex={-1}
-            className={cn(
-              "shrink-0 rounded-full",
-              isAuthor ? "avatar-glow" : "glow-ring",
-            )}
+            className="shrink-0"
           >
             <Avatar {...post.author} size={28} labelled={false} />
           </Link>

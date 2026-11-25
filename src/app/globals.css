@@ -692,12 +692,6 @@ body::after {
     0 0 0 4px var(--background),
     0 0 6px 1px var(--shine);
 }
-.avatar-glow {
-  box-shadow:
-    0 0 0 2px var(--background),
-    0 0 0 3.5px var(--accent),
-    0 0 8px var(--shine);
-}
 .photo-glow {
   box-shadow:
     0 14px 36px -16px var(--photo-light),

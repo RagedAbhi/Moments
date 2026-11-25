@@ -47,6 +47,10 @@ export function TopBar({
           <div className="hidden md:block">
             <ThemeSwitch />
           </div>
+          {/* Phones: the same Light, Dark, Use device setting switch, as a round glass button beside search. */}
+          <div className="md:hidden">
+            <ThemeSwitch className="glass size-10! hover:bg-transparent" />
+          </div>
           {/* Phones only: on wide screens your picture already turns into the Settings gear on your profile. */}
           <div className="md:hidden">
             <ProfileSettingsLink />

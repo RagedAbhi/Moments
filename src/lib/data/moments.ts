@@ -433,3 +433,16 @@ export async function countAuthoredMoments(userId: string): Promise<number> {
   await connectDb();
   return Moment.countDocuments({ authorId: id });
 }
+
+/**
+ * Design test (Album opening): how many Moments other people shared with the viewer in the last `days` days (7 on
+ * the Album page). Only Moments where the viewer is a Companion count, so it never reveals anything they cannot
+ * open. Served by the `{ companionIds, createdAt }` index.
+ */
+export async function countNewFromCircle(viewerId: string, days = 7): Promise<number> {
+  const viewer = parseObjectId(viewerId);
+  if (!viewer) throw new DataError("NOT_FOUND");
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  await connectDb();
+  return Moment.countDocuments({ companionIds: viewer, authorId: { $ne: viewer }, createdAt: { $gte: since } });
+}

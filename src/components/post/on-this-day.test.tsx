@@ -50,9 +50,19 @@ describe("OnThisDay", () => {
       now.getDate(),
       now.getFullYear(),
     );
-    expect(screen.getByRole("heading", { name: /^On this day/ })).toBeTruthy();
-    expect(screen.getByText("2 moments from past years")).toBeTruthy();
-    // Collapsed: the tiles open from the card.
+    // Design test (Album opening): one open line, "Once upon today", the first Moment and how many more.
+    expect(
+      screen.getByRole("region", { name: /once upon today/i }),
+    ).toBeTruthy();
+    const years = now.getFullYear() - 2024;
+    expect(
+      screen.getByText(
+        `Beach day, ${years <= 1 ? "one year ago" : `${years} years ago`}`,
+        { exact: false },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("· and 1 more", { exact: false })).toBeTruthy();
+    // Collapsed: the tiles open from the line.
     expect(screen.queryByRole("link", { name: "Beach day, 2024" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     expect(
