@@ -46,25 +46,25 @@
   /* Amber glow (design test): the warm halo at the top of each page, frosted glass, and the warm card tint. */
   --halo: radial-gradient(
     95% 42% at 50% -6%,
-    rgb(255 150 64 / 0.62) 0%,
-    rgb(196 62 24 / 0.38) 34%,
+    rgb(255 150 64 / 0.3) 0%,
+    rgb(196 62 24 / 0.2) 34%,
     rgb(13 6 5 / 0) 70%
   );
   --ember:
     radial-gradient(
       75% 32% at 92% 108%,
-      rgb(255 128 52 / 0.42) 0%,
+      rgb(255 128 52 / 0.16) 0%,
       rgb(13 6 5 / 0) 70%
     ),
     radial-gradient(
       55% 25% at 0% 60%,
-      rgb(255 110 40 / 0.14) 0%,
+      rgb(255 110 40 / 0.05) 0%,
       rgb(13 6 5 / 0) 70%
     );
-  --shine: rgb(255 181 71 / 0.7);
-  --shine-soft: rgb(255 150 70 / 0.4);
-  --shine-line: rgb(255 181 71 / 0.25);
-  --photo-light: rgb(255 120 50 / 0.55);
+  --shine: rgb(255 181 71 / 0.4);
+  --shine-soft: rgb(255 150 70 / 0.18);
+  --shine-line: rgb(255 181 71 / 0.14);
+  --photo-light: rgb(255 120 50 / 0.26);
   --glass: rgb(255 255 255 / 0.07);
   --glass-border: rgb(255 214 180 / 0.12);
   --glass-strong: rgb(36 14 11 / 0.66);
@@ -111,25 +111,25 @@
   --avatar-6: #c6d0e6;
   --halo: radial-gradient(
     95% 42% at 50% -6%,
-    rgb(255 176 96 / 0.62) 0%,
-    rgb(255 205 150 / 0.42) 34%,
+    rgb(255 176 96 / 0.36) 0%,
+    rgb(255 205 150 / 0.24) 34%,
     rgb(247 240 234 / 0) 70%
   );
   --ember:
     radial-gradient(
       75% 32% at 92% 108%,
-      rgb(255 160 90 / 0.4) 0%,
+      rgb(255 160 90 / 0.16) 0%,
       rgb(247 240 234 / 0) 70%
     ),
     radial-gradient(
       55% 25% at 0% 60%,
-      rgb(255 170 100 / 0.2) 0%,
+      rgb(255 170 100 / 0.07) 0%,
       rgb(247 240 234 / 0) 70%
     );
-  --shine: rgb(240 140 50 / 0.55);
-  --shine-soft: rgb(255 160 80 / 0.35);
-  --shine-line: rgb(200 110 40 / 0.2);
-  --photo-light: rgb(220 110 40 / 0.4);
+  --shine: rgb(240 140 50 / 0.3);
+  --shine-soft: rgb(255 160 80 / 0.16);
+  --shine-line: rgb(200 110 40 / 0.12);
+  --photo-light: rgb(220 110 40 / 0.18);
   --glass: rgb(255 255 255 / 0.62);
   --glass-border: rgb(160 90 50 / 0.14);
   --glass-strong: rgb(255 250 245 / 0.8);
@@ -676,55 +676,55 @@ body::after {
 }
 /* More glow (design test): warm light on titles, the accent, icons, dots, photos and the plus. */
 .glow-text {
-  text-shadow: 0 0 24px var(--shine-soft);
+  text-shadow: 0 0 18px var(--shine-soft);
 }
 .glow-accent-text {
-  text-shadow: 0 0 12px var(--shine);
+  text-shadow: 0 0 8px var(--shine);
 }
 .glow-icon {
-  filter: drop-shadow(0 0 6px var(--shine));
+  filter: drop-shadow(0 0 4px var(--shine));
 }
 .glow-ring {
-  box-shadow: 0 0 14px var(--shine-soft);
+  box-shadow: 0 0 8px var(--shine-soft);
 }
 .glow-dot {
   box-shadow:
     0 0 0 4px var(--background),
-    0 0 12px 3px var(--shine);
+    0 0 6px 1px var(--shine);
 }
 .avatar-glow {
   box-shadow:
     0 0 0 2px var(--background),
     0 0 0 3.5px var(--accent),
-    0 0 16px var(--shine);
+    0 0 8px var(--shine);
 }
 .photo-glow {
   box-shadow:
-    0 22px 60px -12px var(--photo-light),
+    0 14px 36px -16px var(--photo-light),
     0 0 0 1px var(--glass-border);
 }
 .thumb-glow {
-  box-shadow: 0 8px 26px -6px var(--photo-light);
+  box-shadow: 0 6px 16px -8px var(--photo-light);
 }
 .plus-glow {
   box-shadow:
     0 0 0 4px var(--background),
-    0 0 28px 8px var(--shine-soft);
+    0 0 16px 2px var(--shine-soft);
 }
 .tabbar-glow {
   box-shadow:
     var(--elevation-2),
     inset 0 1px 0 var(--shine-line),
-    0 0 30px var(--shine-soft);
+    0 0 16px var(--shine-soft);
 }
 .timeline-line {
   background: linear-gradient(
     180deg,
-    var(--accent) 0%,
-    var(--shine-soft) 45%,
-    transparent 100%
+    color-mix(in srgb, var(--accent) 65%, transparent) 0%,
+    var(--border) 40%,
+    var(--border) 100%
   );
-  box-shadow: 0 0 10px var(--shine-soft);
+  box-shadow: 0 0 6px var(--shine-soft);
 }
 .glass {
   background: var(--glass);
