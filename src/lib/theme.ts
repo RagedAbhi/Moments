@@ -14,8 +14,8 @@ export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
 /** Colors for the browser chrome (address bar). These mirror `--background` in globals.css. */
 export const THEME_COLORS: Record<Theme, string> = {
-  dark: "#17171a",
-  light: "#e9e8e4",
+  dark: "#121212",
+  light: "#f0f0f0",
 };
 
 /** Reads a resolved theme (for example from `data-theme`). A missing or invalid value means dark. */
