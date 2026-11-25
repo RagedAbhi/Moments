@@ -124,7 +124,7 @@ async function Lifeline() {
         years.map((year) => (
           <section key={year.year} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-page font-semibold tracking-tight text-accent">
+              <h2 className="glow-accent-text font-serif text-[2.125rem] font-semibold leading-none tracking-tight text-accent">
                 {year.year}
               </h2>
               <span className="text-xs text-muted">
@@ -135,7 +135,7 @@ async function Lifeline() {
             <div className="relative">
               <span
                 aria-hidden
-                className="absolute bottom-8 left-[49.5px] top-3 w-px bg-border"
+                className="timeline-line absolute bottom-8 left-[49.25px] top-3 w-[1.5px] rounded-full"
               />
               {year.groups.map((group) => (
                 <div key={group.label} className="relative">
@@ -145,9 +145,9 @@ async function Lifeline() {
                       aria-hidden
                       className="flex w-5 shrink-0 justify-center"
                     >
-                      <span className="size-2.5 rounded-full border-2 border-accent bg-background" />
+                      <span className="glow-ring size-2.75 rounded-full border-2 border-accent bg-background" />
                     </span>
-                    <span className="pl-3 font-sans text-label font-semibold uppercase text-accent">
+                    <span className="glow-accent-text pl-3 font-sans text-label font-semibold uppercase text-accent">
                       {group.label}
                     </span>
                   </h3>
@@ -183,10 +183,10 @@ async function Lifeline() {
                               aria-hidden
                               className="flex w-5 shrink-0 justify-center"
                             >
-                              <span className="size-2 rounded-full bg-accent ring-4 ring-background" />
+                              <span className="glow-dot size-2 rounded-full bg-accent" />
                             </span>
                             <span className="ml-3 flex min-w-0 flex-1 items-center gap-3.5">
-                              <span className="relative size-14 shrink-0 overflow-hidden rounded-photo bg-raised">
+                              <span className="thumb-glow relative size-14 shrink-0 overflow-hidden rounded-photo bg-raised">
                                 {cover?.url ? (
                                   <Photo
                                     src={cover.url}

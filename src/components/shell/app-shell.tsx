@@ -40,7 +40,7 @@ export function AppShell({
         data-tab-bar
         className="sticky bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:hidden"
       >
-        <div className="glass-strong mx-auto max-w-md rounded-full px-1 shadow-elevation-2">
+        <div className="glass-strong tabbar-glow mx-auto max-w-md rounded-full px-1">
           <NavLinks variant="tab" preview={previewNav} badges={badges} />
         </div>
       </nav>

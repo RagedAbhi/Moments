@@ -85,7 +85,11 @@ export function PostActions({
           <span
             key={pops}
             data-heart-pop={pops > 0 || undefined}
-            className={cn("inline-flex", pops > 0 && "heart-pop")}
+            className={cn(
+              "inline-flex",
+              pops > 0 && "heart-pop",
+              liked && "glow-icon",
+            )}
           >
             <HeartIcon filled={liked} className={iconClass} />
           </span>

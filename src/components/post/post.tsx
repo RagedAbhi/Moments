@@ -237,7 +237,10 @@ export function Post({
             transitionTypes={["nav-forward"]}
             aria-hidden
             tabIndex={-1}
-            className="shrink-0"
+            className={cn(
+              "shrink-0 rounded-full",
+              isAuthor ? "avatar-glow" : "glow-ring",
+            )}
           >
             <Avatar {...post.author} size={28} labelled={false} />
           </Link>
@@ -276,7 +279,7 @@ export function Post({
         </header>
 
         {hasTitle && !textOnly ? (
-          <h3 className="mb-3 px-1 font-serif text-title font-semibold leading-snug tracking-tight">
+          <h3 className="glow-text mb-3 px-1 font-serif text-title font-semibold leading-snug tracking-tight">
             <Link href={post.href} transitionTypes={["nav-forward"]}>
               {post.title}
             </Link>

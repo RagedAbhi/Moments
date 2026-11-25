@@ -11,7 +11,7 @@ export function Wordmark({ className }: { className?: string }) {
       )}
     >
       <CameraIcon className="size-6 text-accent" />
-      Moments.
+      Moments<span className="glow-accent-text text-accent">.</span>
     </span>
   );
 }
