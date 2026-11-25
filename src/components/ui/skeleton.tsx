@@ -29,20 +29,6 @@ export function Skeleton({
   );
 }
 
-/** The loading shape of a Moment card. */
-export function MomentCardSkeleton() {
-  return (
-    <Skeleton className="overflow-hidden rounded-lg border border-border bg-card">
-      <SkeletonBlock className="aspect-[4/3] w-full rounded-none" />
-      <div className="flex flex-col gap-2 p-4">
-        <SkeletonBlock className="h-6 w-3/4" />
-        <SkeletonBlock className="h-4 w-1/2" />
-        <SkeletonBlock className="h-4 w-full" />
-      </div>
-    </Skeleton>
-  );
-}
-
 /** The loading shape of a Hearth post (spec 0013 AC-13): a 36px header row, a 4:3 photo and three text lines. */
 export function PostSkeleton() {
   return (

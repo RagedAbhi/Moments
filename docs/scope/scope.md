@@ -58,6 +58,7 @@ Tagline: Every moment has a story. Every story has people.
 | 24 | Ink reveal theme change | Release 3 | in-progress |
 | 25 | Profile, Circle search and a minimal look | Release 3 | in-progress |
 | 27 | Redesign: phone UI from the Figma | Release 3 | in-progress |
+| 28 | Redesign: the album look | Release 3 | in-progress |
 | 26 | Email required at sign up | Release 4 | in-progress |
 
 ## Foundations
@@ -341,6 +342,19 @@ spec [0018](../specs/0018-redesign-phone-ui-from-figma/index.md) (replaces the v
   - [x] Pager hardening from the cross check (AC-30)
   - [ ] The walk at eight widths in both themes, text zoom, keyboard pass (AC-21, AC-22)
 - [ ] Verify it: `/check verify redesign phone UI from the Figma`
+
+### 28. Redesign: the album look · Alpha · in-progress · built on branch version2 before a spec
+A new look and shape, tried as a design test on the `version2` branch. The Hearth is now the Album, with open posts (no boxes) and a Journal timeline of your Moments. The phone tab bar has five places: Album, Journal, New Moment, Circle and You. New Moment and Search open as sheets over the page you were on, and Search looks across your Moments, places and people as you type. Pages change with one quiet motion (a slide forward and back, a crossfade between tabs). The theme is the warm Amber glow, in light and dark, with a theme switch on the phone. Avatars are plain, and the Album opens with what is new. The Circle page follows the same look. The Journal overlaps feature 9 (Lifeline): decide whether it replaces it. This changes the phone bar and look that feature 27 kept, so a spec has to record what it replaces.
+**Done when:** the five place tab bar, the sheets, Search, the Journal and the Amber theme all work on the phone and on desktop with every current action intact, both themes pass the contrast test, and a spec records what it replaces in 0018 and what it settles for feature 9.
+- [x] Design it (spec): `/architect redesign the album look` (written after the build, to record what it does)
+- [ ] Build it: `/develop redesign the album look`
+  - [x] Five place tab bar, Album opening line and the Journal (AC-1 to AC-3)
+  - [x] Sheets for New Moment and Search, and search across Moments, places and people (AC-4 to AC-6)
+  - [x] Page motion and the Amber glow theme (AC-7, AC-8)
+  - [x] The Circle page in the album look (AC-9)
+  - [ ] The walk at eight widths in both themes, text zoom, keyboard pass (AC-10)
+- [ ] Verify it: `/check verify redesign the album look`
+spec [0019](../specs/0019-redesign-album-look.md) (partly replaces the phone bar and palette of [0018](../specs/0018-redesign-phone-ui-from-figma/index.md)) · code in ../../src/components/shell, ../../src/components/search, ../../src/app/(app)/@modal, ../../src/app/(app)/journal, ../../src/app/(app)/search, ../../src/app/api/search, ../../src/lib/data/search.ts
 
 ## Release 4: Every account has an email
 

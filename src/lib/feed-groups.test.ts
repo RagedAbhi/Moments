@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { groupLabel } from "./feed-groups";
-import { withLine } from "./with-line";
 
 // Spec 0013 AC-10 and AC-5.
 
@@ -23,27 +22,5 @@ describe("groupLabel", () => {
   it("counts a time in the future as Today and reads ISO strings", () => {
     expect(groupLabel(new Date(2026, 10, 14, 1, 0), now)).toBe("Today");
     expect(groupLabel(new Date(2026, 10, 12, 12, 0).toISOString(), now)).toBe("Yesterday");
-  });
-});
-
-describe("withLine", () => {
-  const p = (id: string, displayName: string) => ({ id, displayName });
-
-  it("is empty with no other Companion", () => {
-    expect(withLine([], "me")).toBeNull();
-  });
-
-  it("puts you first and counts the rest", () => {
-    expect(withLine([p("me", "Me")], "me")).toBe("with you");
-    expect(withLine([p("a", "Maya"), p("me", "Me")], "me")).toBe("with you and Maya");
-    expect(withLine([p("a", "Maya"), p("b", "Dev"), p("me", "Me")], "me")).toBe("with you, Maya and 1 other");
-    expect(
-      withLine([p("a", "Maya"), p("b", "Dev"), p("c", "Sam"), p("d", "Kai"), p("me", "Me")], "me"),
-    ).toBe("with you, Maya and 3 others");
-  });
-
-  it("names the others when the viewer is the author or not a Companion", () => {
-    expect(withLine([p("a", "Maya")], "me")).toBe("with Maya");
-    expect(withLine([p("a", "Maya"), p("b", "Dev"), p("c", "Sam")], "me")).toBe("with Maya, Dev and 1 other");
   });
 });

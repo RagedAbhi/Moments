@@ -189,9 +189,7 @@ export function Post({
 
   const echoCount = echo?.echoCount ?? echoCountState;
   const isAuthor = post.author.id === viewer.id;
-  const authorName = isAuthor
-    ? (viewer.username ?? "You")
-    : post.author.displayName;
+  const authorName = isAuthor ? viewer.displayName : post.author.displayName;
   const canLike = post.relation === "friend" && !gone;
   const full = post.echoFull || echoCount >= LIMITS.echoesPerMomentMax;
   const mayAdd = post.relation === "friend" && !full && !gone;

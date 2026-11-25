@@ -118,9 +118,9 @@ const show = (
 const heart = () => screen.getByRole("button", { name: /^(Like|Unlike)$/ });
 
 describe("the post (AC-3, AC-9, AC-11)", () => {
-  it("shows the header, caption, counts, and You for the viewer's own Moment", () => {
+  it("shows the header, caption, counts, and the viewer's display name on their own Moment", () => {
     show(make({ author: me, likedBy: [ana], echoCount: 1 }));
-    expect(screen.getByText("You")).toBeTruthy();
+    expect(screen.getByText("Ben Bell")).toBeTruthy();
     expect(screen.getAllByText(/Goa/).length).toBeGreaterThan(0);
     expect(
       screen.getByText("Beach day").closest("a")?.getAttribute("href"),

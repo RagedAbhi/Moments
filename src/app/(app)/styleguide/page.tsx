@@ -3,19 +3,16 @@ import { Suspense, type ReactNode } from "react";
 import { NavLinks } from "@/components/shell/nav-links";
 import { TopBar } from "@/components/shell/top-bar";
 import { PageContainer } from "@/components/shell/page-container";
-import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DateField, Field, TextArea } from "@/components/ui/field";
 import { OnThisDayTile } from "@/components/post/on-this-day";
 import { PostMenu } from "@/components/post/post-menu";
-import { MomentCard } from "@/components/ui/moment-card";
+import { WordsTile } from "@/components/ui/words-tile";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
-import { PickerField } from "@/components/ui/picker-field";
-import { ProgressBar } from "@/components/ui/progress-bar";
-import { MomentCardSkeleton, PostSkeleton } from "@/components/ui/skeleton";
+import { PostSkeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -45,7 +42,6 @@ import {
   SearchIcon,
   SendIcon,
   SettingsIcon,
-  ShareIcon,
   ShieldIcon,
   SunIcon,
   UserIcon,
@@ -68,7 +64,6 @@ const ICONS: Array<[string, IconComponent]> = [
   ["close", CloseIcon],
   ["check", CheckIcon],
   ["heart", HeartIcon],
-  ["share", ShareIcon],
   ["bell", BellIcon],
   ["search", SearchIcon],
   ["user", UserIcon],
@@ -112,8 +107,8 @@ async function Styleguide() {
       <header className="flex flex-col gap-2">
         <h1 className="text-display">Styleguide</h1>
         <p className="text-muted">
-          Every token and part of the Moments design system, in both themes.
-          Dark is on the left, light on the right.
+          Every token and part of the Moments design system, in both themes
+          (the Amber glow look). Dark is on the left, light on the right.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <span className="text-sm text-muted">Page theme</span>
@@ -130,7 +125,9 @@ async function Styleguide() {
         <h2>Overlays</h2>
         <p className="text-muted">
           These follow the page theme above. On a phone the dialog slides up as
-          a sheet.
+          a sheet. New Moment and Search open as full sheets over the page you
+          were on (the Sheet part, an intercepted route), so try them from the
+          tab bar rather than here.
         </p>
         <OverlayDemo />
         <MenuDemo />
@@ -139,8 +136,9 @@ async function Styleguide() {
       <section className="flex flex-col gap-3">
         <h2>Top bar</h2>
         <p className="text-muted">
-          The desktop bar from 768px wide, with every destination switched on. It is solid with a thin edge, and
-          the account menu opens from the avatar.
+          The desktop bar from 768px wide, with every destination switched on. It is a frosted bar over the page
+          glow, and the account menu opens from the avatar. On a phone the places move to the tab bar (see
+          Navigation).
         </p>
         <div className="rounded-lg border border-border [&_header]:static">
           <TopBar previewNav user={Promise.resolve(user)} />
@@ -303,13 +301,6 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           defaultValue="2026-08-14"
         />
         <DateDemo />
-        <PickerField
-          legend="Companions"
-          name={`sg-${theme}-people`}
-          options={PEOPLE.slice(0, 4)}
-          defaultSelected={["u1"]}
-          hint="Who was there?"
-        />
       </Block>
 
       <Block title="Soft fields and photo drop zone">
@@ -337,13 +328,14 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
 
       <Block title="People">
         <div className="flex flex-wrap items-center gap-3">
+          <Avatar {...PEOPLE[4]} size={20} />
+          <Avatar {...PEOPLE[5]} size={32} />
           <Avatar {...PEOPLE[0]} size={28} />
           <Avatar {...PEOPLE[1]} size={36} />
           <Avatar {...PEOPLE[2]} size={48} />
           <Avatar {...PEOPLE[3]} size={64} />
           <Avatar id="u7" displayName="🙂🙂" size={36} />
         </div>
-        <AvatarStack people={PEOPLE} />
       </Block>
 
       <Block title="Photos">
@@ -382,29 +374,6 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         </div>
       </Block>
 
-      <Block title="Moment cards">
-        <MomentCard
-          id="m1"
-          title="Nani's seventieth birthday, the whole family under one roof"
-          eventDate="2026-08-14"
-          place="Pune"
-          story="Everyone came, even the cousins from abroad. We cut the cake twice because the first one disappeared before the candles were lit."
-          photoUrl="/styleguide-sample.svg"
-          photoCount={5}
-          companions={PEOPLE}
-          href="/styleguide"
-        />
-        <MomentCard
-          id="m2"
-          title="First day of school"
-          eventDate="2026-06-02"
-          photoCount={0}
-          companions={[]}
-          href="/styleguide"
-        />
-        <MomentCardSkeleton />
-      </Block>
-
       <Block title="Hearth card parts">
         <div className="flex items-center gap-3">
           <Avatar id="u1" displayName="Ana Ames" size={36} labelled={false} />
@@ -434,24 +403,114 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         >
           Share the first one and it will show up here.
         </EmptyState>
-        <ProgressBar fileName="IMG_2041.jpg" percent={64} />
-        <ProgressBar
-          fileName="IMG_2042.jpg"
-          percent={0}
-          error="Upload failed. Check your connection."
-          retry={<Button variant="secondary">Retry</Button>}
-        />
+      </Block>
+
+      <Block title="Amber glow">
+        <p className="text-sm text-muted">
+          The page itself has a warm halo at the top and an ember near the tab
+          bar. These are the parts that carry it.
+        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="glow-text font-serif text-h3">Glow text</span>
+          <span className="glow-accent-text font-serif text-h3 text-accent">
+            Accent text
+          </span>
+          <HeartIcon className="glow-icon size-6 text-accent" />
+          <span className="glow-ring size-3 rounded-full border-2 border-accent bg-background" />
+          <span className="glow-dot size-2 rounded-full bg-accent" />
+          <span className="plus-glow inline-flex size-11 items-center justify-center rounded-full bg-foreground text-background">
+            <PlusIcon className="size-5" />
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="glass rounded-lg p-4">Glass</div>
+          <div className="glass-strong rounded-lg p-4">Glass strong</div>
+          <div className="tabbar-glow rounded-full bg-card p-4 text-center">
+            Tab bar glow
+          </div>
+          <div className="photo-glow overflow-hidden rounded-photo">
+            <Photo
+              src="/styleguide-sample.svg"
+              alt="A sample photo with glow"
+              seed="glow"
+            />
+          </div>
+        </div>
+      </Block>
+
+      <Block title="Words tile">
+        <div className="flex items-center gap-3">
+          <span className="thumb-glow size-14 overflow-hidden rounded-photo">
+            <WordsTile className="text-lg" />
+          </span>
+          <p className="text-sm text-muted">
+            A Moment with only words, where a photo would sit.
+          </p>
+        </div>
+      </Block>
+
+      <Block title="Journal timeline">
+        <h3 className="glow-accent-text font-serif text-[2.125rem] font-semibold leading-none tracking-tight text-accent">
+          2026
+        </h3>
+        <div className="relative">
+          <span
+            aria-hidden
+            className="timeline-line absolute bottom-8 left-[49.25px] top-3 w-[1.5px] rounded-full"
+          />
+          <p className="flex items-center py-2">
+            <span aria-hidden className="w-10 shrink-0" />
+            <span aria-hidden className="flex w-5 shrink-0 justify-center">
+              <span className="glow-ring size-2.75 rounded-full border-2 border-accent bg-background" />
+            </span>
+            <span className="glow-accent-text pl-3 font-sans text-label font-semibold uppercase text-accent">
+              August
+            </span>
+          </p>
+          <div className="flex items-center py-2.5">
+            <span className="flex w-10 shrink-0 flex-col items-center">
+              <span className="font-serif text-lg font-semibold leading-none">
+                14
+              </span>
+              <span className="mt-0.5 text-label tracking-normal text-muted">
+                Fri
+              </span>
+            </span>
+            <span aria-hidden className="flex w-5 shrink-0 justify-center">
+              <span className="glow-dot size-2 rounded-full bg-accent" />
+            </span>
+            <span className="ml-3 flex min-w-0 flex-1 items-center gap-3.5">
+              <span className="thumb-glow relative size-14 shrink-0 overflow-hidden rounded-photo bg-raised">
+                <Photo
+                  src="/styleguide-sample.svg"
+                  alt=""
+                  seed="journal"
+                  fit="fill"
+                />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate font-serif text-lead font-semibold">
+                  Nani&apos;s birthday
+                </span>
+                <span className="truncate text-xs text-muted">
+                  Pune · with Maya, Nani
+                </span>
+              </span>
+            </span>
+          </div>
+        </div>
       </Block>
 
       <Block title="Navigation">
         <p className="text-sm text-muted">
-          The full tab bar, with every destination switched on.
+          The phone tab bar: Album, Journal, New Moment (the raised middle tab),
+          Circle and You.
         </p>
-        <Card className="overflow-x-auto p-0 sm:p-0">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <div className="min-w-[22rem]">
             <NavLinks variant="tab" preview />
           </div>
-        </Card>
+        </div>
       </Block>
     </div>
   );

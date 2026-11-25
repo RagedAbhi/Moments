@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { avatarIndex } from "@/lib/hash";
 import { initials } from "@/lib/initials";
-import { Avatar, AvatarStack } from "./avatar";
+import { Avatar } from "./avatar";
 
 // AC-11
 
@@ -43,23 +43,5 @@ describe("Avatar", () => {
     expect(screen.getByRole("img", { name: "Maya Rao" }).textContent).toBe(
       "MR",
     );
-  });
-});
-
-describe("AvatarStack", () => {
-  const people = Array.from({ length: 7 }, (_, i) => ({
-    id: `p${i}`,
-    displayName: `Person ${i}`,
-  }));
-
-  it("shows four circles then +N for the rest", () => {
-    const { container } = render(<AvatarStack people={people} />);
-    expect(container.textContent).toContain("+3");
-    expect(container.querySelectorAll("span.rounded-full").length).toBe(5);
-  });
-
-  it("shows no chip when everyone fits", () => {
-    const { container } = render(<AvatarStack people={people.slice(0, 4)} />);
-    expect(container.textContent).not.toContain("+");
   });
 });

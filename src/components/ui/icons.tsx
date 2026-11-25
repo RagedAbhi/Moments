@@ -215,13 +215,6 @@ export const SearchIcon = (p: P) => (
   </Svg>
 );
 
-export const ShareIcon = (p: P) => (
-  <Svg {...p}>
-    <path d="M12 15V4M8 8l4-4 4 4" />
-    <path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" />
-  </Svg>
-);
-
 export const MailIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="5.5" width="18" height="13" rx="2" />

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The shared building blocks for every screen: buttons, fields, cards, dialog, toast, avatars, the Moment card and more. It follows spec 0004. The signed in frame (top bar, phone tab bar) lives next door in `src/components/shell`. See every part at `/styleguide`.
+The shared building blocks for every screen: buttons, fields, cards, dialog, toast, avatars and more. It follows spec 0004. The signed in frame (top bar, phone tab bar) lives next door in `src/components/shell`. See every part at `/styleguide`.
 
 ## Conventions
 
@@ -15,6 +15,8 @@ The shared building blocks for every screen: buttons, fields, cards, dialog, toa
 - On phones, a screen can hide the top bar and tab bar by rendering `HideChrome` (`src/components/shell/hide-chrome.tsx`); New Moment and the Moment page do. The top bar's page title and back arrow come from `PAGES` in `src/components/shell/top-bar-title.tsx`.
 - `KeyboardInset` (mounted once in the root layout) sets `--kb-inset`, the on screen keyboard height. Bottom sheets pad by it and sticky bottom bars sit that far above the bottom, so the keyboard never covers a field.
 - Hearth and Circle are one `TabPager` (`src/components/shell/tab-pager.tsx`): both render on `/` and `/circle` through `src/app/(app)/_tabs/`, and the pure drag and landing rules are in `src/lib/pager.ts`. The tab bar and the top bar title read the page on screen from `tab-store.ts`. Keep gesture listeners passive, and do not call `usePathname` in anything that wraps dynamic routes unless it sits inside Suspense.
+- The phone tab bar has five places, set in `NAV` in `src/components/shell/nav.ts`: Album (`/`), Journal, New Moment, Circle and You. New Moment and Search open as sheets over the page you were on: intercepted routes in the `@modal` slot under `src/app/(app)/@modal/`, drawn by `Sheet` (`src/components/shell/sheet.tsx`). The same pages still work as full pages when opened directly. Search reads `/api/search`, with its own rate limit (`searchKey`).
+- Every signed in page change animates through `PageMotion` (`src/components/shell/page-motion.tsx`), mounted once in `src/app/(app)/template.tsx`. The direction (`nav-forward`, `nav-back`, `tab`, `sheet-up`, `sheet-down`) is a view transition type, and each maps to a CSS class of the same name in `globals.css`.
 - Show a person with `Avatar` (color comes from a hash of their id). Dates that depend on the viewer use `LocalDate` from `src/components/auth`.
 
 ## Tests
