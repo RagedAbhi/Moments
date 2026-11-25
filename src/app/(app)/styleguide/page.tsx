@@ -12,7 +12,7 @@ import { OnThisDayTile } from "@/components/post/on-this-day";
 import { PostMenu } from "@/components/post/post-menu";
 import { WordsTile } from "@/components/ui/words-tile";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
-import { PostSkeleton } from "@/components/ui/skeleton";
+import { PageLoader } from "@/components/ui/page-loader";
 import { TextLink } from "@/components/ui/text-link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -393,7 +393,6 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
           <OnThisDayTile tile={{ id: "t1", title: "Nani's birthday", eventDate: "2024-06-15", year: "2024", photoUrl: "/styleguide-sample.svg" }} />
           <OnThisDayTile tile={{ id: "t2", title: "First day of school, a very long title", eventDate: "2019-09-02", year: "2019", photoUrl: null }} />
         </ul>
-        <PostSkeleton />
       </Block>
 
       <Block title="Feedback">
@@ -403,6 +402,11 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
         >
           Share the first one and it will show up here.
         </EmptyState>
+        <p className="text-sm text-muted">
+          The page loader, shown while a page is being prepared. It waits a
+          moment before it fades in, so a quick page shows nothing.
+        </p>
+        <PageLoader className="min-h-24" />
       </Block>
 
       <Block title="Amber glow">

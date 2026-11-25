@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import { Reveal } from "@/components/shell/page-motion";
 import Link from "next/link";
@@ -10,7 +11,6 @@ import {
 } from "@/components/profile/profile-tabs";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { countCircle } from "@/lib/data/friends";
 import { countAuthoredMoments } from "@/lib/data/moments";
 import { loadProfilePosts } from "@/lib/profile";
@@ -28,15 +28,7 @@ type Props = { searchParams: Promise<{ tab?: string | string[] }> };
 export default function ProfilePage(props: Props) {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="size-16 rounded-full" />
-            <SkeletonBlock className="h-6 w-1/3" />
-            <SkeletonBlock className="aspect-[3/1] w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Reveal>
         <Profile {...props} />

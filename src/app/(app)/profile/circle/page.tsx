@@ -1,9 +1,9 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FriendRow } from "@/components/circle/friend-row";
 import { PageContainer } from "@/components/shell/page-container";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { listFriends } from "@/lib/data/friends";
 import { verifySession } from "@/lib/session";
 
@@ -12,15 +12,7 @@ export const metadata: Metadata = { title: "Your Circle" };
 export default function CircleListPage() {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="h-9 w-1/3" />
-            <SkeletonBlock className="h-14 w-full" />
-            <SkeletonBlock className="h-14 w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <CircleList />
     </Suspense>

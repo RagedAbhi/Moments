@@ -1,9 +1,7 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import {
-  ComposerSkeleton,
-  NewMomentContent,
-} from "@/components/moments/new-moment-content";
+import { NewMomentContent } from "@/components/moments/new-moment-content";
 import { HideChrome } from "@/components/shell/hide-chrome";
 import { PageContainer } from "@/components/shell/page-container";
 
@@ -14,10 +12,10 @@ export default function NewMomentPage() {
   return (
     <Suspense
       fallback={
-        <PageContainer width="wide">
+        <>
           <HideChrome />
-          <ComposerSkeleton />
-        </PageContainer>
+          <PageLoader />
+        </>
       }
     >
       <PageContainer width="wide" className="flex flex-col gap-6">

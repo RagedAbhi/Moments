@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -14,7 +15,6 @@ import {
   PlusIcon,
   SunIcon,
 } from "@/components/ui/icons";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getEmailStatus } from "@/lib/data/auth-flows";
 import { verifySession } from "@/lib/session";
@@ -24,14 +24,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default function SettingsPage() {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="h-9 w-1/3" />
-            <SkeletonBlock className="h-48 w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Settings />
     </Suspense>

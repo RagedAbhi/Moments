@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import { Suspense } from "react";
 import { Reveal } from "@/components/shell/page-motion";
 import { CircleSearch } from "@/components/circle/circle-search";
@@ -7,7 +8,6 @@ import {
   OutgoingRequestRow,
 } from "@/components/circle/friend-lists";
 import { PageContainer } from "@/components/shell/page-container";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { listFriends, listRequests } from "@/lib/data/friends";
 import { repairPendingTagsFor } from "@/lib/data/tags";
 import { verifySession } from "@/lib/session";
@@ -15,15 +15,7 @@ import { verifySession } from "@/lib/session";
 export function CircleView() {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="h-9 w-1/3" />
-            <SkeletonBlock className="h-12 w-full" />
-            <SkeletonBlock className="h-24 w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Reveal>
         <Circle />

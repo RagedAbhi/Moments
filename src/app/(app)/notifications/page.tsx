@@ -1,9 +1,9 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import { Reveal } from "@/components/shell/page-motion";
 import { Suspense } from "react";
 import { NotificationList } from "@/components/notifications/notification-list";
 import { PageContainer } from "@/components/shell/page-container";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { countUnread } from "@/lib/data/notifications";
 import { loadInbox } from "@/lib/inbox";
 import { verifySession } from "@/lib/session";
@@ -17,13 +17,7 @@ export default function NotificationsPage() {
     <PageContainer width="feed" className="flex flex-col gap-6">
       <h1 className="sr-only">Notifications</h1>
       <Suspense
-        fallback={
-          <Skeleton className="flex flex-col gap-3">
-            {Array.from({ length: 5 }, (_, i) => (
-              <SkeletonBlock key={i} className="h-14 w-full" />
-            ))}
-          </Skeleton>
-        }
+        fallback={<PageLoader className="min-h-[50vh]" />}
       >
         <Reveal>
           <Inbox />

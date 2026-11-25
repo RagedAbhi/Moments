@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import { Reveal } from "@/components/shell/page-motion";
 import Link from "next/link";
@@ -6,7 +7,6 @@ import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { WordsTile } from "@/components/ui/words-tile";
 import { describePosts } from "@/lib/data/feed";
 import { listLifeline } from "@/lib/data/moments";
@@ -78,16 +78,7 @@ function arrange(posts: FeedPost[]): Year[] {
 export default function JournalPage() {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="h-8 w-24" />
-            {Array.from({ length: 5 }, (_, i) => (
-              <SkeletonBlock key={i} className="h-16 w-full" />
-            ))}
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Reveal>
         <Lifeline />

@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import Link from "next/link";
 import { Reveal } from "@/components/shell/page-motion";
 import { Suspense } from "react";
@@ -8,11 +9,6 @@ import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  PostSkeleton,
-  Skeleton,
-  SkeletonBlock,
-} from "@/components/ui/skeleton";
 import { describePosts } from "@/lib/data/feed";
 import { countNewFromCircle, listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
@@ -31,17 +27,7 @@ export function HearthView(props: {
 }) {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <div className="flex flex-col gap-8">
-            <Skeleton>
-              <SkeletonBlock className="h-9 w-1/2" />
-            </Skeleton>
-            <PostSkeleton />
-            <PostSkeleton />
-          </div>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Reveal>
         <Hearth {...props} />

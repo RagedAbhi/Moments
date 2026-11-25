@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
 import { Reveal } from "@/components/shell/page-motion";
 import { notFound } from "next/navigation";
@@ -11,7 +12,6 @@ import { MomentPost } from "@/components/post/moment-post";
 import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
-import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import type { EchoAccess } from "@/lib/data/echoes";
 import { isDataError } from "@/lib/data/errors";
 import { describePosts } from "@/lib/data/feed";
@@ -27,14 +27,7 @@ export const metadata: Metadata = { title: "Moment" };
 export default function MomentPage(props: PageProps<"/moments/[id]">) {
   return (
     <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="h-9 w-2/3" />
-            <SkeletonBlock className="h-64 w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
+      fallback={<PageLoader />}
     >
       <Reveal>
         <Moment {...props} />
