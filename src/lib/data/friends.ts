@@ -208,9 +208,11 @@ export async function acceptedFriendsAmong(personId: Types.ObjectId, candidates:
 export type PersonResult = PersonView & { username: string; status: FriendStatusWith };
 
 /**
- * Spec 0016 AC-8. People whose username starts with what was typed, never the viewer, at most `SEARCH.maxResults`.
- * Usernames are stored lowercase from a-z, 0-9 and _, so an anchored pattern on the normalized text is safe and the
- * unique username index serves it. Fewer than `SEARCH.minChars` characters, or any other character, gives no one.
+ * Spec 0016 AC-8, widened later. People whose username starts with what was typed come first, then people whose
+ * username has it anywhere else ("abhi" finds "ragedabhi"), never the viewer, at most `SEARCH.maxResults` in all.
+ * Usernames are stored lowercase from a-z, 0-9 and _, and the typed text is checked to be only those characters, so
+ * the pattern is safe. Both reads run on the unique username index (the second scans its keys, which is fine for a
+ * family sized app). Fewer than `SEARCH.minChars` characters, or any other character, gives no one.
  */
 export async function searchPeople(viewerId: string, query: string): Promise<PersonResult[]> {
   const viewer = parseObjectId(viewerId);
@@ -219,10 +221,23 @@ export async function searchPeople(viewerId: string, query: string): Promise<Per
   if (text.length < SEARCH.minChars || text.length > LIMITS.usernameMax || !USERNAME_PATTERN.test(text)) return [];
 
   await connectDb();
-  const users = await User.find({ username: { $regex: `^${text}` }, _id: { $ne: viewer }, ...NOT_PENDING }, { displayName: 1, username: 1 })
+  const fields = { displayName: 1, username: 1 };
+  const starts = await User.find({ username: { $regex: `^${text}` }, _id: { $ne: viewer }, ...NOT_PENDING }, fields)
     .sort({ username: 1 })
     .limit(SEARCH.maxResults)
     .lean();
+  // The rest of the places the text can sit in a username, only when there is room left.
+  const inside =
+    starts.length < SEARCH.maxResults
+      ? await User.find(
+          { username: { $regex: text }, _id: { $nin: [viewer, ...starts.map((u) => u._id)] }, ...NOT_PENDING },
+          fields,
+        )
+          .sort({ username: 1 })
+          .limit(SEARCH.maxResults - starts.length)
+          .lean()
+      : [];
+  const users = [...starts, ...inside];
   if (users.length === 0) return [];
 
   const pairs = new Map(users.map((u) => [friendshipPair(viewer.toString(), u._id.toString()).pairKey, u._id.toString()]));

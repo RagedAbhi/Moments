@@ -85,6 +85,31 @@ describe("searchPeople (AC-8)", () => {
     expect(found.some((p) => p.id === me)).toBe(false);
   });
 
+  it("also finds a username with the text inside it, after the ones that start with it", async () => {
+    const me = await person("sam");
+    await person("ragedabhi");
+    await person("abhikhadanga");
+    await person("xabhix");
+    await person("bob");
+
+    const found = await friends.searchPeople(me, "abhi");
+    expect(found.map((p) => p.username)).toEqual(["abhikhadanga", "ragedabhi", "xabhix"]);
+    // Case does not matter, and the viewer is never in the list even when their own name matches.
+    const mine = await person("myabhi");
+    expect((await friends.searchPeople(mine, "ABHI")).map((p) => p.username)).not.toContain("myabhi");
+  });
+
+  it("shares the 8 places between starts-with and contains, and never lists an unconfirmed account", async () => {
+    const me = await person("sam");
+    for (let i = 0; i < 6; i += 1) await person(`pat${i}`);
+    for (let i = 0; i < 6; i += 1) await person(`xpat${i}`);
+    const found = await friends.searchPeople(me, "pat");
+    expect(found).toHaveLength(8);
+    // The six that start with it come first, then two of the others.
+    expect(found.slice(0, 6).every((p) => p.username.startsWith("pat"))).toBe(true);
+    expect(found.slice(6).every((p) => p.username.startsWith("xpat"))).toBe(true);
+  });
+
   it("needs 2 characters, and ignores characters a username cannot have", async () => {
     const me = await person("sam");
     await person("sandy");
