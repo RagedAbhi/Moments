@@ -124,18 +124,18 @@ describe("token definitions", () => {
     expect(css).not.toMatch(/--material|--glow|backdrop-blur/);
   });
 
-  it("uses the palette from spec 0012 and the accent from spec 0018", () => {
-    expect(themes.dark.background).toBe("#121212");
-    expect(themes.dark.card).toBe("#1c1c1c");
-    expect(themes.dark.raised).toBe("#262626");
-    expect(themes.dark.accent).toBe("#f58a3a");
-    expect(themes.dark["accent-hover"]).toBe("#f9a561");
-    expect(themes.dark["accent-soft"]).toBe("#3b2314");
-    expect(themes.light.background).toBe("#f0f0f0");
-    expect(themes.light.raised).toBe("#ebebeb");
-    expect(themes.light.accent).toBe("#b83c09");
-    expect(themes.light["accent-hover"]).toBe("#9a3412");
-    expect(themes.light["accent-soft"]).toBe("#fef2e6");
+  it("uses the Polaroid Ink palette (design test, replaces the spec 0012 and 0018 values)", () => {
+    expect(themes.dark.background).toBe("#17171a");
+    expect(themes.dark.card).toBe("#26262b");
+    expect(themes.dark.raised).toBe("#34343a");
+    expect(themes.dark.accent).toBe("#f2f2f4");
+    expect(themes.dark["accent-hover"]).toBe("#ffffff");
+    expect(themes.dark["accent-soft"]).toBe("#2c2c31");
+    expect(themes.light.background).toBe("#e9e8e4");
+    expect(themes.light.raised).toBe("#e0ded8");
+    expect(themes.light.accent).toBe("#1c1c1e");
+    expect(themes.light["accent-hover"]).toBe("#3a3a3d");
+    expect(themes.light["accent-soft"]).toBe("#dedcd6");
     expect(themes.light["accent-foreground"]).toBe("#ffffff");
   });
 

@@ -283,7 +283,8 @@ export function Post({
         {textOnly ? (
           <TextCard post={post} variant="feed" />
         ) : (
-          <div>
+          // Design test (Polaroid): the photo sits in a white instant film frame, deeper at the bottom edge.
+          <div className="rounded-photo bg-card p-2 pb-7 shadow-elevation-1 ring-1 ring-border/60">
             <PostCarousel
               photos={post.photos}
               seed={post.id}
