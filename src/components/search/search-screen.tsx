@@ -135,7 +135,7 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
       >
         <label
           htmlFor={inputId}
-          className="flex h-9 flex-1 items-center gap-2 rounded-lg bg-card px-3"
+          className="glass flex h-10 flex-1 items-center gap-2 rounded-full px-4"
         >
           <SearchIcon className="size-4 shrink-0 text-muted" />
           <span className="sr-only">Search Moments, places and people</span>

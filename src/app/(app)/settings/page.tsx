@@ -83,7 +83,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h2 className="text-label font-medium uppercase text-muted">{title}</h2>
-      <ul className="flex flex-col divide-y divide-border border-y border-border">
+      <ul className="flex flex-col glass-panel divide-y divide-border">
         {children}
       </ul>
     </section>

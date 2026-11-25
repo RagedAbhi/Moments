@@ -124,7 +124,7 @@ export function CircleSearch() {
         <div className="relative">
           <SearchIcon
             aria-hidden
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
           />
           <input
             ref={inputRef}
@@ -141,7 +141,7 @@ export function CircleSearch() {
             maxLength={24}
             placeholder="Find people by username"
             aria-describedby={`${inputId}-status`}
-            className="h-10 w-full rounded-lg border-0 bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-border-strong [&::-webkit-search-cancel-button]:hidden"
+            className="glass h-11 w-full rounded-full pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-border-strong [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       </div>

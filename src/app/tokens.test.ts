@@ -124,18 +124,18 @@ describe("token definitions", () => {
     expect(css).not.toMatch(/--material|--glow|backdrop-blur/);
   });
 
-  it("uses the palette from spec 0012 and the accent from spec 0018", () => {
-    expect(themes.dark.background).toBe("#121212");
-    expect(themes.dark.card).toBe("#1c1c1c");
-    expect(themes.dark.raised).toBe("#262626");
-    expect(themes.dark.accent).toBe("#f58a3a");
-    expect(themes.dark["accent-hover"]).toBe("#f9a561");
-    expect(themes.dark["accent-soft"]).toBe("#3b2314");
-    expect(themes.light.background).toBe("#f0f0f0");
-    expect(themes.light.raised).toBe("#ebebeb");
-    expect(themes.light.accent).toBe("#b83c09");
-    expect(themes.light["accent-hover"]).toBe("#9a3412");
-    expect(themes.light["accent-soft"]).toBe("#fef2e6");
+  it("uses the Amber glow palette (design test, replaces the spec 0012 and 0018 values)", () => {
+    expect(themes.dark.background).toBe("#0d0605");
+    expect(themes.dark.card).toBe("#1d0e0b");
+    expect(themes.dark.raised).toBe("#2a1511");
+    expect(themes.dark.accent).toBe("#ffb547");
+    expect(themes.dark["accent-hover"]).toBe("#ffc966");
+    expect(themes.dark["accent-soft"]).toBe("#3a2412");
+    expect(themes.light.background).toBe("#f7f0ea");
+    expect(themes.light.raised).toBe("#f1e6dc");
+    expect(themes.light.accent).toBe("#9c4a07");
+    expect(themes.light["accent-hover"]).toBe("#7e3c05");
+    expect(themes.light["accent-soft"]).toBe("#fae8d6");
     expect(themes.light["accent-foreground"]).toBe("#ffffff");
   });
 

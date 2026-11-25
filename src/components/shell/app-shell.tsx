@@ -38,9 +38,9 @@ export function AppShell({
       <nav
         aria-label="Main"
         data-tab-bar
-        className="sticky bottom-0 z-30 border-t border-border bg-background px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:hidden"
+        className="sticky bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:hidden"
       >
-        <div className="mx-auto max-w-md">
+        <div className="glass-strong mx-auto max-w-md rounded-full px-1 shadow-elevation-2">
           <NavLinks variant="tab" preview={previewNav} badges={badges} />
         </div>
       </nav>

@@ -226,43 +226,49 @@ export function Post({
       <article
         aria-label={label}
         data-post-id={post.id}
-        className={cn("flex flex-col", flash && "post-highlight")}
+        className={cn(
+          "card-tint flex flex-col rounded-[28px] p-3",
+          flash && "post-highlight",
+        )}
       >
-        <header className="mb-2 flex items-center gap-2.5">
-          <Link
-            href={authorHref}
-            transitionTypes={["nav-forward"]}
-            aria-hidden
-            tabIndex={-1}
-            className="shrink-0"
-          >
-            <Avatar {...post.author} size={28} labelled={false} />
-          </Link>
-          <div className="flex min-w-0 flex-1 flex-col">
+        {/* Amber glow: who shared it sits in a glass pill, with the menu in a glass circle beside it. */}
+        <header className="mb-3 flex items-center gap-2">
+          <div className="glass flex min-w-0 flex-1 items-center gap-2.5 rounded-full py-1 pl-1 pr-4">
             <Link
               href={authorHref}
               transitionTypes={["nav-forward"]}
-              className="truncate text-meta font-semibold leading-tight"
+              aria-hidden
+              tabIndex={-1}
+              className="shrink-0"
             >
-              {authorName}
+              <Avatar {...post.author} size={28} labelled={false} />
             </Link>
-            <Link
-              href={post.href}
-              transitionTypes={["nav-forward"]}
-              className="truncate text-label font-medium uppercase text-muted"
-            >
-              {formatEventDate(post.eventDate)}
-              {post.place ? (
-                <>
-                  <span aria-hidden className="px-1 text-border-strong">
-                    ·
-                  </span>
-                  {post.place}
-                </>
-              ) : null}
-            </Link>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Link
+                href={authorHref}
+                transitionTypes={["nav-forward"]}
+                className="truncate text-meta font-semibold leading-tight"
+              >
+                {authorName}
+              </Link>
+              <Link
+                href={post.href}
+                transitionTypes={["nav-forward"]}
+                className="truncate text-label font-medium uppercase text-muted"
+              >
+                {formatEventDate(post.eventDate)}
+                {post.place ? (
+                  <>
+                    <span aria-hidden className="px-1 text-border-strong">
+                      ·
+                    </span>
+                    {post.place}
+                  </>
+                ) : null}
+              </Link>
+            </div>
           </div>
-          <div className="-mr-3 shrink-0">
+          <div className="glass shrink-0 rounded-full">
             <PostMenu
               id={post.id}
               title={label}
@@ -273,7 +279,7 @@ export function Post({
         </header>
 
         {hasTitle && !textOnly ? (
-          <h3 className="mb-3 font-serif text-title font-semibold leading-snug tracking-tight">
+          <h3 className="mb-3 px-1 font-serif text-title font-semibold leading-snug tracking-tight">
             <Link href={post.href} transitionTypes={["nav-forward"]}>
               {post.title}
             </Link>
@@ -302,14 +308,14 @@ export function Post({
           <Link
             href={post.href}
             transitionTypes={["nav-forward"]}
-            className="mt-3 line-clamp-2 whitespace-pre-line break-words font-serif text-sm italic leading-relaxed text-foreground/80"
+            className="mx-1 mt-3 line-clamp-2 whitespace-pre-line break-words font-serif text-sm italic leading-relaxed text-foreground/80"
           >
             {post.story}
           </Link>
         ) : null}
 
         <div className="mt-1 flex items-center gap-2">
-          <div className="-ml-3 shrink-0">
+          <div className="-ml-2 shrink-0">
             <PostActions
               relation={post.relation}
               liked={like.liked}
@@ -326,7 +332,7 @@ export function Post({
           </div>
         </div>
         {/* The top line is when the Moment happened; this is when it was shared. */}
-        <p className="text-label tracking-normal text-muted">
+        <p className="px-1 text-label tracking-normal text-muted">
           Shared{" "}
           {/* Time ago needs the viewer's clock, so the browser corrects the server's text. */}
           <time dateTime={post.sharedAt} suppressHydrationWarning>

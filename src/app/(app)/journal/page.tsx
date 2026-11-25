@@ -124,7 +124,7 @@ async function Lifeline() {
         years.map((year) => (
           <section key={year.year} className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-page font-semibold tracking-tight">
+              <h2 className="font-serif text-page font-semibold tracking-tight text-accent">
                 {year.year}
               </h2>
               <span className="text-xs text-muted">
@@ -133,10 +133,10 @@ async function Lifeline() {
             </div>
             {year.groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
-                <h3 className="text-label font-medium uppercase text-muted">
+                <h3 className="px-1 text-label font-semibold uppercase text-accent">
                   {group.label}
                 </h3>
-                <ol className="ml-[18px] flex flex-col border-l border-border">
+                <ol className="glass-panel flex flex-col divide-y divide-border">
                   {group.rows.map(({ post, day, weekday }) => {
                     const names = post.companions.length
                       ? `with ${post.companions
@@ -154,9 +154,9 @@ async function Lifeline() {
                         <Link
                           href={post.href}
                           transitionTypes={["nav-forward"]}
-                          className="press -ml-[19px] flex items-center gap-3.5 py-2.5"
+                          className="press flex items-center gap-3.5 py-2.5"
                         >
-                          <span className="flex w-[38px] shrink-0 flex-col items-center bg-background py-0.5">
+                          <span className="flex w-[38px] shrink-0 flex-col items-center py-0.5">
                             <span className="font-serif text-lg font-semibold leading-none">
                               {day ?? "–"}
                             </span>

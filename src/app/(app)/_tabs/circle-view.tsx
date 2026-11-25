@@ -70,7 +70,7 @@ async function Circle() {
             <h3 className="text-label font-medium uppercase text-muted">
               Waiting on you
             </h3>
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="glass-panel divide-y divide-border">
               {requests.incoming.map((person) => (
                 <IncomingRequestRow
                   key={person.id}
@@ -86,7 +86,7 @@ async function Circle() {
             <h3 className="text-label font-medium uppercase text-muted">
               Waiting on them
             </h3>
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className="glass-panel divide-y divide-border">
               {requests.outgoing.map((person) => (
                 <OutgoingRequestRow key={person.id} person={person} />
               ))}
@@ -107,7 +107,7 @@ async function Circle() {
             No one is in your Circle yet. Search above to add someone.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border border-y border-border">
+          <ul className="flex flex-col glass-panel divide-y divide-border">
             {friends.map((friend) => (
               <FriendRow key={friend.id} friend={friend} />
             ))}

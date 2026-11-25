@@ -201,7 +201,7 @@ function TopItem({
       className={cn(
         "press relative flex items-center gap-3 px-2.5 text-sm font-medium lg:px-3",
         "transition-colors duration-(--duration-fast) ease-(--ease-soft)",
-        active ? "text-foreground" : "text-muted hover:text-foreground",
+        "text-foreground",
       )}
     >
       <span className="relative inline-flex">
@@ -240,13 +240,13 @@ function TabItem({
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
         "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-label font-medium tracking-normal transition-colors duration-200 ease-out",
-        active ? "text-foreground" : "text-muted",
+        active ? "text-accent" : "text-muted",
       )}
     >
       {primary ? (
         // The raised plus: a 56px circle that rises past the bar's top line, with a ring in the page color so it
         // reads as cut out of the bar. Negative margins keep the bar the same height as without it.
-        <span className="-mb-2 -mt-6 inline-flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-elevation-2 ring-4 ring-background">
+        <span className="-mb-2 -mt-6 inline-flex size-14 items-center justify-center rounded-full bg-foreground text-background shadow-elevation-2 ring-4 ring-background">
           <Icon className="size-7" />
         </span>
       ) : (
@@ -272,12 +272,12 @@ export function SearchLink() {
       aria-label="Search"
       title="Search"
       className={cn(
-        "press relative inline-flex size-11 items-center justify-center rounded-full",
+        "press glass relative inline-flex size-10 items-center justify-center rounded-full",
         "transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised",
-        "text-muted hover:text-foreground",
+        "text-foreground",
       )}
     >
-      <SearchIcon className="size-6" />
+      <SearchIcon className="size-[18px]" />
     </Link>
   );
 }
@@ -321,13 +321,13 @@ function BellBody({
       aria-label={navLabel("Notifications", count)}
       title="Notifications"
       className={cn(
-        "press relative inline-flex size-11 items-center justify-center rounded-full",
+        "press glass relative inline-flex size-10 items-center justify-center rounded-full",
         "transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised",
-        active ? "text-foreground" : "text-muted hover:text-foreground",
+        "text-foreground",
       )}
     >
       <span className="relative inline-flex">
-        <BellIcon className="size-6" />
+        <BellIcon className="size-[18px]" />
         <Badge count={count} className="absolute -right-2 -top-2" />
       </span>
     </Link>
@@ -420,9 +420,9 @@ function PathAwareSettingsLink() {
       transitionTypes={["nav-forward"]}
       aria-label="Settings"
       title="Settings"
-      className="press relative inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised hover:text-foreground"
+      className="press glass relative inline-flex size-10 items-center justify-center rounded-full text-foreground transition-colors duration-(--duration-fast) ease-(--ease-soft)"
     >
-      <SettingsIcon className="size-6" />
+      <SettingsIcon className="size-[18px]" />
     </Link>
   );
 }

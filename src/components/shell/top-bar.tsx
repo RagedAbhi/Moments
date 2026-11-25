@@ -29,7 +29,7 @@ export function TopBar({
   return (
     <header
       data-top-bar
-      className="sticky top-0 z-30 bg-background pt-[env(safe-area-inset-top)]"
+      className="sticky top-0 z-30 bg-background/55 pt-[env(safe-area-inset-top)] backdrop-blur-xl"
     >
       <div className="mx-auto grid h-14 w-full max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:h-16 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
         {/* The page name needs the address, so it loads inside Suspense; until then the Moments mark shows. */}
