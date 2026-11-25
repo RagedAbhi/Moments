@@ -641,6 +641,24 @@
 ::view-transition-new(.sheet-down) {
   animation: 360ms var(--ease-sheet) both vt-come-forward;
 }
+/*
+  The tab bar is translucent glass (backdrop blur). During a page change the page is lifted out of the root snapshot
+  into its own animated layer, so the bar briefly has nothing behind it to blur and changes look, then snaps back.
+  Giving it its own named layer keeps it in place above the sliding page, and no animation on it means it never blinks.
+*/
+[data-tab-bar] {
+  view-transition-name: tab-bar;
+}
+::view-transition-group(tab-bar) {
+  z-index: 10;
+  animation-duration: 0s;
+}
+::view-transition-old(tab-bar) {
+  display: none;
+}
+::view-transition-new(tab-bar) {
+  animation: none;
+}
 @keyframes vt-push-in {
   from {
     transform: translateX(100%);

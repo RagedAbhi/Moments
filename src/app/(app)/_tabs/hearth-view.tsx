@@ -66,16 +66,16 @@ async function Hearth({
     <PageContainer width="feed" className="flex flex-col">
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
-      <h1 className="sr-only">Album</h1>
+      <h1 className="sr-only">Home</h1>
       <InstallBanner />
       {/* Album opening (design test): one line about what is new, Once Upon Today when there is one, then a small
           LATEST marker, so the feed has a beginning instead of starting under the top bar. */}
       <div className="flex flex-col gap-5 pt-2">
-        <p className="font-serif text-lg italic leading-snug text-foreground/80">
-          {newCount === 0
-            ? "Nothing new from your Circle this week"
-            : `${newCount} new ${newCount === 1 ? "Moment" : "Moments"} from your Circle this week`}
-        </p>
+        {newCount > 0 ? (
+          <p className="font-serif text-lg italic leading-snug text-foreground/80">
+            {`${newCount} new ${newCount === 1 ? "Moment" : "Moments"} from your Circle this week`}
+          </p>
+        ) : null}
         <OnThisDay />
       </div>
       {posts.length > 0 ? (
@@ -89,7 +89,7 @@ async function Hearth({
       ) : null}
       {posts.length === 0 ? (
         <EmptyState
-          title="Your Album is empty"
+          title="Home is empty"
           action={
             <Link href="/new" className={buttonClass("primary")}>
               New Moment

@@ -24,7 +24,7 @@ export type NavItem = {
  * stay the bell in the top bar. On wide screens You is the picture at the top right (`ProfileSlot`).
  */
 export const NAV: NavItem[] = [
-  { label: "Album", href: "/", icon: HomeIcon, enabled: true },
+  { label: "Home", href: "/", icon: HomeIcon, enabled: true },
   { label: "Journal", href: "/journal", icon: LifelineIcon, enabled: true },
   {
     label: "New Moment",

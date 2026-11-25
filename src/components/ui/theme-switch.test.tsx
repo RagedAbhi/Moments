@@ -19,7 +19,8 @@ import { ThemeSwitch } from "./theme-toggle";
 beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
-  document.cookie = "moments-theme=; path=/; max-age=0";
+  // No cookie means dark now; these tests start from "Use device setting" to keep the cycle order.
+  document.cookie = "moments-theme=system; path=/";
   changeThemeWithInk.mockClear();
 });
 afterEach(cleanup);

@@ -65,7 +65,7 @@ describe("theme script", () => {
   });
 });
 
-// Spec 0018 AC-6: `system` and a missing cookie follow the device.
+// Spec 0018 AC-6: `system` follows the device; a missing cookie is dark (new people start dark).
 describe("theme script with the device setting", () => {
   function runDevice(cookie: string, deviceDark: boolean) {
     const attrs: Record<string, string> = {};
@@ -96,11 +96,14 @@ describe("theme script with the device setting", () => {
     return { theme: attrs["data-theme"], color: metas[0]?.attrs.content };
   }
 
-  it("follows a light device with no cookie or with system", () => {
+  it("is dark with no cookie, whatever the device says", () => {
     expect(runDevice("", false)).toEqual({
-      theme: "light",
-      color: THEME_COLORS.light,
+      theme: "dark",
+      color: THEME_COLORS.dark,
     });
+  });
+
+  it("follows a light device with system", () => {
     expect(runDevice("moments-theme=system", false).theme).toBe("light");
   });
 
@@ -158,11 +161,12 @@ describe("parseTheme", () => {
 });
 
 describe("parsePreference and resolve", () => {
-  it("falls back to system and keeps light and dark", () => {
-    expect(parsePreference(undefined)).toBe("system");
-    expect(parsePreference("purple")).toBe("system");
+  it("falls back to dark and keeps light, dark and system", () => {
+    expect(parsePreference(undefined)).toBe("dark");
+    expect(parsePreference("purple")).toBe("dark");
     expect(parsePreference("light")).toBe("light");
     expect(parsePreference("dark")).toBe("dark");
+    expect(parsePreference("system")).toBe("system");
   });
 
   it("resolves system from the device and keeps the others", () => {

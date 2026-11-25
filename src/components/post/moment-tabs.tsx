@@ -23,14 +23,14 @@ export function MomentTabs({
   const [tab, setTab] = useState<"echoes" | "companions">("echoes");
   const tabs = [
     { key: "echoes", label: `Echoes (${echoCount})` },
-    { key: "companions", label: `Companions (${companionCount})` },
+    { key: "companions", label: `Shared with (${companionCount})` },
   ] as const;
 
   return (
     <div className="flex flex-col gap-4">
       <div
         role="tablist"
-        aria-label="Echoes and Companions"
+        aria-label="Echoes and Shared with"
         className="flex border-b border-border"
       >
         {tabs.map(({ key, label }) => (

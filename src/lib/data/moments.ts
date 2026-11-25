@@ -338,12 +338,12 @@ async function resolveTags(
   requested: unknown,
 ): Promise<{ companionIds: Types.ObjectId[]; pendingCompanionIds: Types.ObjectId[] }> {
   if (requested === undefined || requested === null) return { companionIds: [author], pendingCompanionIds: [] };
-  if (!Array.isArray(requested)) throw new DataError("INVALID_MOMENT", "Companions must be a list.");
+  if (!Array.isArray(requested)) throw new DataError("INVALID_MOMENT", "Shared with must be a list.");
 
   const sorted = await classifyTaggable(author.toString(), requested);
   if (sorted.invalid.length > 0) throw new DataError("NOT_A_FRIEND");
   if (sorted.friends.length + sorted.pending.length + 1 > LIMITS.companionsMax) {
-    throw new DataError("INVALID_MOMENT", `A Moment has at most ${LIMITS.companionsMax} Companions.`);
+    throw new DataError("INVALID_MOMENT", `A Moment has at most ${LIMITS.companionsMax} people in Shared with.`);
   }
   const toIds = (list: string[]) => list.map((id) => new Types.ObjectId(id));
   return { companionIds: [author, ...toIds(sorted.friends)], pendingCompanionIds: toIds(sorted.pending) };

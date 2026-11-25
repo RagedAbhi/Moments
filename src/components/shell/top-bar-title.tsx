@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { use } from "react";
 import { BackButton } from "@/components/post/back-button";
 import { Wordmark } from "@/components/ui/wordmark";
 import type { CurrentUser } from "@/lib/session";
@@ -44,17 +43,13 @@ export function TopBarTitleFallback() {
   );
 }
 
-/**
- * `user` (design test): your own profile is titled with your username instead of "You". It is a promise from the
- * server, read inside the top bar's Suspense boundary.
- */
-export function TopBarTitle({ user }: { user?: Promise<CurrentUser | null> }) {
+/** `user` is kept so callers need no change; the title never shows the username. */
+export function TopBarTitle(_props: { user?: Promise<CurrentUser | null> }) {
   const pathname = useTabPath(usePathname());
   const path = pathname ? pathname.replace(/\/$/, "") || "/" : null;
   const entry = path ? PAGES[path] : undefined;
 
   if (!entry) return <TopBarTitleFallback />;
-  if (path === "/profile" && user) return <ProfileTitle user={user} />;
 
   if (entry.back) {
     return (
@@ -68,15 +63,6 @@ export function TopBarTitle({ user }: { user?: Promise<CurrentUser | null> }) {
   return (
     <div className="title-in inline-flex min-h-11 items-center gap-2 justify-self-start">
       <span className={TITLE}>{entry.title}</span>
-    </div>
-  );
-}
-
-function ProfileTitle({ user }: { user: Promise<CurrentUser | null> }) {
-  const current = use(user);
-  return (
-    <div className="title-in inline-flex min-h-11 min-w-0 items-center gap-2 justify-self-start">
-      <span className={`${TITLE} truncate`}>{current?.username ?? "You"}</span>
     </div>
   );
 }

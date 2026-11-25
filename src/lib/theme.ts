@@ -23,9 +23,9 @@ export function parseTheme(value: unknown): Theme {
   return value === "light" ? "light" : "dark";
 }
 
-/** A missing or invalid saved choice means `system`; `light` and `dark` are kept. */
+/** A missing or invalid saved choice means `dark` (the default for new people); `light`, `dark` and `system` are kept. */
 export function parsePreference(value: unknown): ThemePreference {
-  return value === "light" || value === "dark" ? value : "system";
+  return value === "light" || value === "system" ? value : "dark";
 }
 
 /** The theme to show for a choice. Only `system` looks at the device. */
@@ -51,7 +51,7 @@ export function preferenceFromCookie(cookie: string): ThemePreference {
  */
 export const themeScript = `(function(){try{
 var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);
-var pref=m&&(m[1]==="light"||m[1]==="dark")?m[1]:"system";
+var pref=m&&(m[1]==="light"||m[1]==="system")?m[1]:"dark";
 var dark=true;
 if(pref==="light")dark=false;
 else if(pref==="system"){try{dark=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(e){}}

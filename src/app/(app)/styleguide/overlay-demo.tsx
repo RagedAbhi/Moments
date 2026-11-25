@@ -44,7 +44,7 @@ export function OverlayDemo() {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Remove this Companion?"
+        title="Remove from Shared with?"
       >
         <p className="text-muted">
           They will no longer see this Moment. You can add them again later.

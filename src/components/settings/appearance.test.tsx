@@ -35,10 +35,10 @@ describe("Appearance (spec 0018 AC-18, AC-22)", () => {
       expect.stringContaining("Dark"),
       expect.stringContaining("Use device setting"),
     ]);
-    // No cookie means the device setting.
+    // No cookie means Dark (the default for new people).
     expect(
       screen
-        .getByRole("radio", { name: /Use device setting/ })
+        .getByRole("radio", { name: /^Dark/ })
         .getAttribute("aria-checked"),
     ).toBe("true");
   });

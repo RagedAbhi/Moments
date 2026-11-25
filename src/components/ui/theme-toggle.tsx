@@ -40,7 +40,7 @@ const getSnapshot = (): Theme =>
 const getServerSnapshot = (): Theme => "dark";
 const getPreferenceSnapshot = (): ThemePreference =>
   preferenceFromCookie(document.cookie);
-const getServerPreference = (): ThemePreference => "system";
+const getServerPreference = (): ThemePreference => "dark";
 
 /**
  * Changes the theme choice. Pass the control that was pressed and, when the Ink effect is chosen in Settings,

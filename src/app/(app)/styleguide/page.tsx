@@ -507,7 +507,7 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
 
       <Block title="Navigation">
         <p className="text-sm text-muted">
-          The phone tab bar: Album, Journal, New Moment (the raised middle tab),
+          The phone tab bar: Home, Journal, New Moment (the raised middle tab),
           Circle and You.
         </p>
         <div className="overflow-x-auto rounded-lg border border-border">
