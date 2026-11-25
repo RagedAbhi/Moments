@@ -111,25 +111,25 @@
   --avatar-6: #c6d0e6;
   --halo: radial-gradient(
     95% 42% at 50% -6%,
-    rgb(255 176 96 / 0.36) 0%,
-    rgb(255 205 150 / 0.24) 34%,
+    rgb(255 158 66 / 0.5) 0%,
+    rgb(255 190 120 / 0.3) 34%,
     rgb(247 240 234 / 0) 70%
   );
   --ember:
     radial-gradient(
       75% 32% at 92% 108%,
-      rgb(255 160 90 / 0.16) 0%,
+      rgb(255 150 70 / 0.28) 0%,
       rgb(247 240 234 / 0) 70%
     ),
     radial-gradient(
       55% 25% at 0% 60%,
-      rgb(255 170 100 / 0.07) 0%,
+      rgb(255 160 80 / 0.12) 0%,
       rgb(247 240 234 / 0) 70%
     );
-  --shine: rgb(240 140 50 / 0.3);
-  --shine-soft: rgb(255 160 80 / 0.16);
-  --shine-line: rgb(200 110 40 / 0.12);
-  --photo-light: rgb(220 110 40 / 0.18);
+  --shine: rgb(235 128 40 / 0.5);
+  --shine-soft: rgb(245 140 50 / 0.3);
+  --shine-line: rgb(210 110 40 / 0.22);
+  --photo-light: rgb(215 105 35 / 0.34);
   --glass: rgb(255 255 255 / 0.62);
   --glass-border: rgb(160 90 50 / 0.14);
   --glass-strong: rgb(255 250 245 / 0.8);
