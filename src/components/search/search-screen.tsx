@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { PersonResultRow } from "@/components/circle/circle-search";
+import { InviteByEmail } from "@/components/circle/invite-by-email";
 import { useSheet } from "@/components/shell/sheet";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -64,6 +66,8 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Spec 0020 AC-1: the search the "Invite by email" box was opened for. A new search closes it.
+  const [invitingFor, setInvitingFor] = useState<string | null>(null);
   const q = query.trim();
   const active = q.length >= MIN_CHARS;
 
@@ -326,38 +330,44 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
               <section>
                 <h2 className={`${LABEL} pb-1`}>People</h2>
                 <ul>
-                  {data.people.map((p) => (
-                    <li key={p.id}>
-                      <Link
-                        href={`/people/${p.id}`}
-                        transitionTypes={["nav-forward"]}
-                        onClick={() => remember(query)}
-                        className={ROW}
-                      >
-                        <Avatar
-                          id={p.id}
-                          displayName={p.displayName}
-                          size={28}
-                          labelled={false}
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm">
-                            {p.displayName}
+                  {data.people.map((p) =>
+                    // Someone not in your Circle has no profile to open, so the row offers Add as friend (or Cancel,
+                    // or Accept) instead of a link that would lead nowhere.
+                    p.status !== "accepted" ? (
+                      <PersonResultRow key={p.id} person={p} />
+                    ) : (
+                      <li key={p.id}>
+                        <Link
+                          href={`/people/${p.id}`}
+                          transitionTypes={["nav-forward"]}
+                          onClick={() => remember(query)}
+                          className={ROW}
+                        >
+                          <Avatar
+                            id={p.id}
+                            displayName={p.displayName}
+                            size={28}
+                            labelled={false}
+                          />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate text-sm">
+                              {p.displayName}
+                            </span>
+                            <span className="truncate text-xs text-muted">
+                              @{p.username}
+                              {p.status === "accepted"
+                                ? " · In your Circle"
+                                : p.status === "sent"
+                                  ? " · Request sent"
+                                  : p.status === "received"
+                                    ? " · Asked to join your Circle"
+                                    : ""}
+                            </span>
                           </span>
-                          <span className="truncate text-xs text-muted">
-                            @{p.username}
-                            {p.status === "accepted"
-                              ? " · In your Circle"
-                              : p.status === "sent"
-                                ? " · Request sent"
-                                : p.status === "received"
-                                  ? " · Asked to join your Circle"
-                                  : ""}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
+                        </Link>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </section>
             ) : null}
@@ -366,6 +376,31 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
               <p className="pt-4 text-center text-sm text-muted">
                 Nothing matches “{q}”. Try a place, a name, a month or a year.
               </p>
+            ) : null}
+
+            {/* Spec 0020 AC-1: someone who is not here yet can be invited by email from any finished search, also when
+                something matched, because the match may not be who was meant. */}
+            {settled && data ? (
+              <div className="flex flex-col items-center gap-3 pt-4">
+                {invitingFor === q ? (
+                  <div className="flex w-full flex-col gap-2">
+                    <p className="text-center text-sm text-muted">
+                      We will email them a personal invite from you.
+                    </p>
+                    <InviteByEmail autoFocus />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setInvitingFor(q)}
+                    className="min-h-11 text-sm font-medium text-accent underline underline-offset-4"
+                  >
+                    {empty
+                      ? "Looking for someone who is not here yet? Invite them by email"
+                      : "Not who you were looking for? Invite them by email"}
+                  </button>
+                )}
+              </div>
             ) : null}
           </>
         )}

@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { SearchIcon } from "@/components/ui/icons";
 import type { PersonResult } from "@/lib/data/friends";
 import type { PersonStatus } from "@/lib/form-state";
+import { InviteByEmail } from "./invite-by-email";
 import { ROW_NAME, ROW_SUB, SMALL_FILLED, SMALL_TEXT } from "./small-buttons";
 import { useCircleAction } from "./use-circle-action";
 
@@ -53,6 +54,8 @@ export function CircleSearch() {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  // Spec 0020 AC-1: the "Invite by email" box under a search that found no one.
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     let cancel = () => {};
@@ -114,6 +117,8 @@ export function CircleSearch() {
         : `${n} ${n === 1 ? "person" : "people"} found`;
   }
   const none = settled && shown?.kind === "ok" && shown.people.length === 0;
+  // The invite option stays when something matched too, because the match may not be who was meant (spec 0020 AC-1).
+  const canInvite = settled && shown?.kind === "ok";
 
   return (
     <div className="flex flex-col gap-3">
@@ -153,23 +158,33 @@ export function CircleSearch() {
         className="min-h-4 text-xs text-muted empty:hidden"
       >
         {status}
-        {none ? (
+        {canInvite ? (
           <>
             {" "}
-            <Link
-              href="/settings/invite"
+            <button
+              type="button"
+              onClick={() => setInviting(true)}
               className="font-medium text-accent underline underline-offset-4"
             >
-              Invite them instead
-            </Link>
+              {none ? "Invite by email" : "Not who you wanted? Invite by email"}
+            </button>
           </>
         ) : null}
       </p>
 
+      {canInvite && inviting ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted">
+            We will email them a personal invite from you.
+          </p>
+          <InviteByEmail autoFocus />
+        </div>
+      ) : null}
+
       {shown && shown.people.length > 0 ? (
         <ul className="divide-y divide-border">
           {shown.people.map((person) => (
-            <ResultRow key={person.id} person={person} />
+            <PersonResultRow key={person.id} person={person} />
           ))}
         </ul>
       ) : null}
@@ -177,7 +192,8 @@ export function CircleSearch() {
   );
 }
 
-function ResultRow({ person }: { person: PersonResult }) {
+/** One person found by a search: a link for a friend, otherwise the right action (Add, Cancel, Accept). Also used by the Search sheet. */
+export function PersonResultRow({ person }: { person: PersonResult }) {
   const [status, setStatus] = useState<PersonStatus>(person.status);
   const onResult = (result: { status?: PersonStatus }) => {
     if (result.status) setStatus(result.status);

@@ -23,6 +23,9 @@ const actions = vi.hoisted(() => ({
   unfriendAction: vi.fn(),
   createInviteAction: vi.fn(),
   cancelInviteAction: vi.fn(),
+  sendInviteEmailAction: vi.fn(),
+  addFriendByEmailAction: vi.fn(),
+  resendInviteEmailAction: vi.fn(),
 }));
 vi.mock("@/app/actions/circle", () => actions);
 const refresh = vi.fn();
@@ -33,6 +36,7 @@ import { FriendActions } from "@/components/profile/friend-actions";
 import { CircleSearch } from "./circle-search";
 import { IncomingRequestRow } from "./friend-lists";
 import { InviteLanding } from "./invite-landing";
+import { InviteByEmail } from "./invite-by-email";
 import { CreateInvite, InviteRow } from "./invites";
 
 beforeAll(() => {
@@ -153,18 +157,16 @@ describe("Circle search (spec 0016 AC-8, AC-9)", () => {
     ).toBeNull();
   });
 
-  it("says no one was found and points to Invite in Settings", async () => {
+  it("says no one was found and offers Invite by email (spec 0020 AC-1)", async () => {
     found([]);
     wrap(<CircleSearch />);
     type("zz");
     expect(
       await screen.findByText(/No one found with that username/),
     ).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: "Invite them instead" })
-        .getAttribute("href"),
-    ).toBe("/settings/invite");
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Invite by email" }));
+    expect(screen.getByLabelText("Their email address")).toBeTruthy();
   });
 
   it("asks you to slow down when the limit is hit", async () => {
@@ -371,6 +373,70 @@ describe("Invite someone (AC-6, AC-7)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByLabelText("Your invite link")).toBeNull();
+  });
+
+  it("sends an invite by email and says where it went (spec 0020 AC-2, AC-3)", async () => {
+    actions.sendInviteEmailAction.mockResolvedValue({
+      ok: true,
+      message: "Invite sent to pal@example.com.",
+      sentTo: "pal@example.com",
+      expiresAt: "2030-01-08T00:00:00.000Z",
+    });
+    wrap(<InviteByEmail />);
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "pal@example.com" } });
+    await submit(screen.getByRole("button", { name: "Send invite" }));
+
+    expect(await screen.findByText(/Invite sent to pal@example.com/)).toBeTruthy();
+    const form = actions.sendInviteEmailAction.mock.calls[0][1] as FormData;
+    expect(form.get("email")).toBe("pal@example.com");
+  });
+
+  it("offers Add as friend, not an invite, when the address already has an account (AC-10)", async () => {
+    actions.sendInviteEmailAction.mockResolvedValue({
+      message: "They already have a Moments account.",
+      hasAccount: true,
+      values: { email: "friend@example.com" },
+    });
+    actions.addFriendByEmailAction.mockResolvedValue({ ok: true, status: "sent", message: "Request sent." });
+    wrap(<InviteByEmail />);
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "friend@example.com" } });
+    await submit(screen.getByRole("button", { name: "Send invite" }));
+
+    expect(await screen.findByText("They already have a Moments account.")).toBeTruthy();
+    await submit(screen.getByRole("button", { name: "Add as friend" }));
+    expect(await screen.findByText("Request sent.")).toBeTruthy();
+    const form = actions.addFriendByEmailAction.mock.calls[0][1] as FormData;
+    expect(form.get("email")).toBe("friend@example.com");
+    // Never the person's name or username on screen.
+    expect(screen.queryByText(/@/)).toBeNull();
+  });
+
+  it("shows a refusal such as the daily limit inside the form (AC-11)", async () => {
+    actions.sendInviteEmailAction.mockResolvedValue({
+      message: "You have reached today's limit of invite emails. Please try again tomorrow.",
+      values: { email: "pal@example.com" },
+    });
+    wrap(<InviteByEmail />);
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "pal@example.com" } });
+    await submit(screen.getByRole("button", { name: "Send invite" }));
+    expect((await screen.findByText(/today's limit/)).closest("[role=alert]")).not.toBeNull();
+  });
+
+  it("lists an emailed invite with its address, Resend and Cancel, and Try again when it was not sent (AC-14)", () => {
+    wrap(
+      <ul>
+        <InviteRow
+          invite={{ id: "e1", createdAt: "2030-01-01T00:00:00.000Z", expiresAt: "2030-01-08T00:00:00.000Z", email: "pal@example.com", sent: true }}
+        />
+        <InviteRow
+          invite={{ id: "e2", createdAt: "2030-01-01T00:00:00.000Z", expiresAt: "2030-01-08T00:00:00.000Z", email: "oops@example.com", sent: false }}
+        />
+      </ul>,
+    );
+    expect(screen.getByText("pal@example.com")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resend this invite" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try sending this invite again" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel this invite" })).toHaveLength(2);
   });
 
   it("shows the limit message", async () => {

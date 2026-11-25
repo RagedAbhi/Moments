@@ -48,6 +48,14 @@ export const MESSAGES = {
   inviteLimit: "You already have 5 open invite links. Cancel one first.",
   inviteCreated: "Invite link made. Copy it now, it is shown only once.",
   inviteCancelledByYou: "Invite cancelled.",
+  // Invites sent by email (spec 0020)
+  inviteEmailInvalid: "Enter a valid email address.",
+  inviteEmailExists: "They already have a Moments account.",
+  inviteEmailAlreadySent: "You already sent an invite to that address today.",
+  inviteEmailLimit: "You already have 20 open invites by email. Cancel one first.",
+  inviteEmailThrottled: "You have reached today's limit of invite emails. Please try again tomorrow.",
+  inviteEmailFailed: "We could not send the invite. Please try again.",
+  inviteEmailMomentFull: "This Moment already has as many people as it can hold.",
   // New Moment (spec 0006)
   badReservation: "Start a new Moment. This one can't be saved.",
   momentInvalid: "Check the highlighted fields and try again.",

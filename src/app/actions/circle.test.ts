@@ -12,16 +12,21 @@ vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidat
 vi.mock("@/lib/session", () => ({
   verifySession: async () => {
     if (!viewerId) throw new Error("NEXT_REDIRECT");
-    return { id: viewerId };
+    return { id: viewerId, displayName: "Mee Person" };
   },
 }));
-vi.mock("@/lib/email", () => ({ inviteLink: (token: string) => `https://moments.test/sign-up?invite=${token}` }));
+const sendInviteEmail = vi.fn<(mail: Record<string, unknown>) => Promise<void>>();
+vi.mock("@/lib/email", () => ({
+  inviteLink: (token: string) => `https://moments.test/sign-up?invite=${token}`,
+  sendInviteEmail: (mail: Record<string, unknown>) => sendInviteEmail(mail),
+  EmailSendError: class EmailSendError extends Error {},
+}));
 
 let server: MongoMemoryServer;
 let actions: typeof import("./circle");
 let data: { friends: typeof import("@/lib/data/friends"); invites: typeof import("@/lib/data/invites") };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper spanning several models
-let M: Record<"User" | "Invite" | "Friendship" | "Notification" | "LoginAttempt", mongoose.Model<any>>;
+let M: Record<"User" | "Invite" | "Friendship" | "Notification" | "LoginAttempt" | "DailyAttempt", mongoose.Model<any>>;
 
 beforeAll(async () => {
   server = await MongoMemoryServer.create();
@@ -34,6 +39,7 @@ beforeAll(async () => {
     Friendship: (await import("@/models/friendship")).Friendship,
     Notification: (await import("@/models/notification")).Notification,
     LoginAttempt: (await import("@/models/login-attempt")).LoginAttempt,
+    DailyAttempt: (await import("@/models/daily-attempt")).DailyAttempt,
   };
   await (await import("@/lib/db")).connectDb();
   await Promise.all(Object.values(M).map((m) => m.syncIndexes()));
@@ -46,6 +52,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   viewerId = null;
+  sendInviteEmail.mockReset();
+  sendInviteEmail.mockResolvedValue(undefined);
   revalidated.length = 0;
   await Promise.all(Object.values(M).map((m) => m.deleteMany({})));
 });
@@ -302,5 +310,118 @@ describe("invites (AC-6, AC-7, AC-10)", () => {
     expect(await data.friends.friendStatusWith(bob, me)).toBe("none");
     expect(await actions.sendRequestAction(none, form({ personId: me }))).toMatchObject({ status: "sent" });
     expect((await data.invites.listOpenInvites(me)).length).toBe(1); // not used
+  });
+});
+
+// Spec 0020: invites sent by email.
+async function withEmail(username: string, email: string, confirmed = true) {
+  const user = await M.User.create({
+    username,
+    displayName: username.toUpperCase(),
+    passwordHash: "x",
+    email,
+    ...(confirmed ? { emailVerifiedAt: new Date() } : {}),
+  });
+  return user._id.toString() as string;
+}
+
+describe("sendInviteEmailAction (spec 0020 AC-2, AC-10, AC-11, AC-13)", () => {
+  it("sends the first email from the signed in person and says where it went", async () => {
+    viewerId = await person("mee");
+    const state = await actions.sendInviteEmailAction(none, form({ email: " Pal@Example.com " }));
+    expect(state).toMatchObject({ ok: true, sentTo: "pal@example.com", message: "Invite sent to pal@example.com." });
+    expect(state.expiresAt).toBeTruthy();
+    expect(sendInviteEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "pal@example.com", inviterName: "Mee Person" }));
+    expect(revalidated.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a bad address next to the field and sends nothing", async () => {
+    viewerId = await person("mee");
+    const state = await actions.sendInviteEmailAction(none, form({ email: "nope" }));
+    expect(state.errors?.email).toBe(MESSAGES.inviteEmailInvalid);
+    expect(state.values?.email).toBe("nope");
+    expect(sendInviteEmail).not.toHaveBeenCalled();
+  });
+
+  it("says they already have an account and offers Add as friend, without naming them", async () => {
+    viewerId = await person("mee");
+    await withEmail("pal", "pal@example.com");
+    const state = await actions.sendInviteEmailAction(none, form({ email: "pal@example.com" }));
+    expect(state).toMatchObject({ message: MESSAGES.inviteEmailExists, hasAccount: true });
+    expect(JSON.stringify(state)).not.toMatch(/PAL|"pal"/);
+    expect(sendInviteEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a second invite to the same address the same day, and the 11th a day", async () => {
+    viewerId = await person("mee");
+    await actions.sendInviteEmailAction(none, form({ email: "pal@example.com" }));
+    expect((await actions.sendInviteEmailAction(none, form({ email: "pal@example.com" }))).message).toBe(MESSAGES.inviteEmailAlreadySent);
+    // One check was used above (a refusal counts too). Nine more fill the day, the next is refused.
+    for (let i = 0; i < 8; i += 1) await actions.sendInviteEmailAction(none, form({ email: `p${i}@example.com` }));
+    expect((await actions.sendInviteEmailAction(none, form({ email: "last@example.com" }))).message).toBe(MESSAGES.inviteEmailThrottled);
+  });
+
+  it("shows a failure to send and leaves nothing open", async () => {
+    viewerId = await person("mee");
+    sendInviteEmail.mockRejectedValueOnce(new Error("down"));
+    const state = await actions.sendInviteEmailAction(none, form({ email: "pal@example.com" }));
+    expect(state.message).toBe(MESSAGES.inviteEmailFailed);
+    expect(await data.invites.listOpenInvites(viewerId)).toHaveLength(0);
+  });
+});
+
+describe("addFriendByEmailAction (AC-10)", () => {
+  it("sends a normal friend request to the confirmed account that owns the address", async () => {
+    const me = await person("mee");
+    const pal = await withEmail("pal", "pal@example.com");
+    viewerId = me;
+    const state = await actions.addFriendByEmailAction(none, form({ email: "Pal@example.com" }));
+    expect(state).toMatchObject({ ok: true, status: "sent" });
+    expect(state.person).toBeUndefined();
+    expect(await data.friends.friendStatusWith(me, pal)).toBe("sent");
+  });
+
+  it("treats an unconfirmed account and an unknown address the same, as not found", async () => {
+    viewerId = await person("mee");
+    await withEmail("waiting", "waiting@example.com", false);
+    expect((await actions.addFriendByEmailAction(none, form({ email: "waiting@example.com" }))).message).toBe(MESSAGES.lookupNotFound);
+    expect((await actions.addFriendByEmailAction(none, form({ email: "nobody@example.com" }))).message).toBe(MESSAGES.lookupNotFound);
+  });
+});
+
+describe("checkInviteEmailAction (AC-4, AC-11)", () => {
+  it("answers ok, invalid, exists and sent_today, and counts each check", async () => {
+    viewerId = await person("mee");
+    await withEmail("pal", "pal@example.com");
+    expect(await actions.checkInviteEmailAction("new@example.com")).toEqual({ email: "new@example.com", state: "ok" });
+    expect((await actions.checkInviteEmailAction("bad")).state).toBe("invalid");
+    expect((await actions.checkInviteEmailAction("PAL@example.com")).state).toBe("exists");
+    // Sent invites mark the address.
+    await actions.sendInviteEmailAction(none, form({ email: "sent@example.com" }));
+    expect((await actions.checkInviteEmailAction("sent@example.com")).state).toBe("sent_today");
+    // The check itself sends nothing and makes no invite.
+    expect(sendInviteEmail).toHaveBeenCalledTimes(1);
+    expect(await M.DailyAttempt.countDocuments()).toBeGreaterThanOrEqual(4);
+  });
+
+  it("is throttled after the day's 10", async () => {
+    viewerId = await person("mee");
+    for (let i = 0; i < 10; i += 1) await actions.checkInviteEmailAction(`p${i}@example.com`);
+    expect((await actions.checkInviteEmailAction("more@example.com")).state).toBe("throttled");
+  });
+});
+
+describe("resendInviteEmailAction (AC-12, AC-14)", () => {
+  it("only works for the inviter, and refuses within a day of a sent invite", async () => {
+    const me = await person("mee");
+    const other = await person("other");
+    viewerId = me;
+    await actions.sendInviteEmailAction(none, form({ email: "pal@example.com" }));
+    const [{ id }] = await data.invites.listOpenInvites(me);
+
+    expect((await actions.resendInviteEmailAction(none, form({ inviteId: id }))).message).toBe(MESSAGES.inviteEmailAlreadySent);
+
+    viewerId = other;
+    expect(await actions.resendInviteEmailAction(none, form({ inviteId: id }))).toMatchObject({ stale: true });
   });
 });

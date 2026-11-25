@@ -2,6 +2,7 @@ import "server-only";
 import type { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { Friendship } from "@/models/friendship";
+import { Invite } from "@/models/invite";
 import { Moment } from "@/models/moment";
 import { parseObjectId } from "./ids";
 import { notify } from "./notify";
@@ -83,6 +84,25 @@ export async function resolvePendingTags(authorId: string, personId: string): Pr
     ).lean();
     if (moved) await notify([{ recipientId: person, type: "tagged_companion", actorId: author, momentId: _id }]);
   }
+}
+
+/**
+ * Spec 0020 AC-8. A person invited by email while being tagged becomes a Companion when the invite they used is
+ * confirmed. Moves the invite out of the Moment's pending invites and the person into its Companions with one
+ * conditional update, so running it twice does nothing the second time, and writes the "tagged" notification
+ * only when the update changed the Moment. A deleted Moment, or an invite with no Moment, does nothing.
+ */
+export async function resolveInviteTag(inviteId: Types.ObjectId, personId: Types.ObjectId): Promise<void> {
+  await connectDb();
+  const invite = await Invite.findById(inviteId, { momentId: 1, inviterId: 1 }).lean();
+  if (!invite?.momentId) return;
+
+  const moved = await Moment.findOneAndUpdate(
+    { _id: invite.momentId, authorId: invite.inviterId, pendingInviteIds: inviteId },
+    { $pull: { pendingInviteIds: inviteId }, $addToSet: { companionIds: personId } },
+    { projection: { _id: 1 } },
+  ).lean();
+  if (moved) await notify([{ recipientId: personId, type: "tagged_companion", actorId: invite.inviterId, momentId: moved._id }]);
 }
 
 /** AC-11. Removes each person from the other's pending lists, since either could have sent the request. */

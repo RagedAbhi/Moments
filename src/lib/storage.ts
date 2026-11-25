@@ -54,6 +54,18 @@ export async function objectSize(key: string): Promise<number | null> {
 }
 
 /**
+ * Reads one object into memory, for server side work on a small file (the blurred picture in an invite email,
+ * spec 0020). The caller has already checked the person may use this photo. Throws when it cannot be read.
+ */
+export async function readObject(key: string): Promise<Buffer> {
+  const { client, bucket } = storage();
+  const out = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  const bytes = await out.Body?.transformToByteArray();
+  if (!bytes || bytes.length === 0) throw new Error("Empty object");
+  return Buffer.from(bytes);
+}
+
+/**
  * Best effort delete. A failure leaves an orphan file, which spec 0001 accepts, so errors
  * are logged by type only and swallowed rather than failing a delete that already removed the rows.
  */

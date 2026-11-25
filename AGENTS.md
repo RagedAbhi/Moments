@@ -58,6 +58,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. The feature p
 - Run `pnpm build` before pushing. Tests do not catch everything the build does: a component that calls `usePathname` while wrapping pages with dynamic routes (such as `/moments/[id]`) fails the Vercel build.
 - Photos stay private: signed storage URLs only, uploaded straight from the browser.
 - Formatting is Prettier: semicolons, double quotes.
+- Invite emails (spec 0020) go through `sendInviteEmail` in `src/lib/email.ts`; the rules and the sending are in `src/lib/data/invites.ts` and `invite-mail.ts`. The blurred photo uses `sharp`, which is a main dependency. Never run `pnpm build` while `pnpm dev` is running: they share `.next` and the dev server breaks.
 - Mail is sent from `src/lib/email.ts`: through Gmail (`nodemailer`) when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are both set, otherwise through Resend. Sign up needs a confirmed email before the first sign in (spec 0017).
 
 ## Agent skills

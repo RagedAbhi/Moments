@@ -25,6 +25,8 @@ export type FormState = {
   /** A person found by username (Circle), and where you stand with them. */
   person?: { id: string; displayName: string };
   status?: PersonStatus;
+  /** Spec 0020 AC-10: the address typed for an invite already has an account, so the form offers Add as friend. */
+  hasAccount?: boolean;
   /** The page was out of date; the client refreshes it. */
   stale?: boolean;
 };

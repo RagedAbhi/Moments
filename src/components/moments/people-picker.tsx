@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { lookupPersonAction, respondRequestAction, sendRequestAction } from "@/app/actions/circle";
+import {
+  addFriendByEmailAction,
+  checkInviteEmailAction,
+  lookupPersonAction,
+  respondRequestAction,
+  sendRequestAction,
+} from "@/app/actions/circle";
 import { Avatar, type Person } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SOFT_CONTROL } from "@/components/ui/field";
-import { AlertIcon, CloseIcon } from "@/components/ui/icons";
+import { AlertIcon, CloseIcon, MailIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { LIMITS, isValidUsername, normalizeUsername } from "@/lib/data/rules";
 import { initialFormState, type FormState, type PersonStatus } from "@/lib/form-state";
@@ -14,6 +20,8 @@ import { MESSAGES } from "@/lib/messages";
 // "Who was there" (spec 0006 AC-7 to AC-9). Typing filters the friends held in the page; a full
 // username that is not a friend can be looked up exactly. The Circle actions are used as they are,
 // so their limits and wording apply. No list of people outside the Circle is ever shown.
+// Spec 0020 AC-4: when no one is found, an email address can be added as an invitee. The address is only held
+// here until Share; the invite email is sent when the Moment is saved.
 
 export type PickerFriend = Person & { username: string };
 /** A person on the Moment. `pending` means a request was sent and they have not accepted yet. */
@@ -37,6 +45,8 @@ export function PeoplePicker({
   value,
   onChange,
   badIds = [],
+  invitees = [],
+  onInviteesChange,
 }: {
   me: Person;
   friends: PickerFriend[];
@@ -44,6 +54,9 @@ export function PeoplePicker({
   onChange: (next: Chosen[]) => void;
   /** People the server refused to tag, so their chips can say so. */
   badIds?: string[];
+  /** Addresses of people with no account who will be invited when the Moment is shared (spec 0020). */
+  invitees?: string[];
+  onInviteesChange?: (next: string[]) => void;
 }) {
   const inputId = useId();
   const [friends, setFriends] = useState(initialFriends);
@@ -51,6 +64,12 @@ export function PeoplePicker({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [activeAt, setActiveAt] = useState(0);
+  // Spec 0020: the "invite by email" box under a search that found no one.
+  const [mailing, setMailing] = useState(false);
+  const [emailText, setEmailText] = useState("");
+  const [mailNote, setMailNote] = useState<string | null>(null);
+  const [friendEmail, setFriendEmail] = useState<string | null>(null);
+  const [mailBusy, setMailBusy] = useState(false);
   const listId = `${inputId}-list`;
   const input = useRef<HTMLInputElement>(null);
   // Exact lookups already made this visit, so typing the same name again costs no request.
@@ -58,7 +77,7 @@ export function PeoplePicker({
 
   const q = normalizeUsername(query.replace(/^@/, "").trim());
   const chosenIds = new Set(value.map((p) => p.id));
-  const full = value.length >= MAX_OTHERS;
+  const full = value.length + invitees.length >= MAX_OTHERS;
   const matches = q === "" ? [] : friends.filter((f) => f.displayName.toLowerCase().includes(q) || f.username.toLowerCase().includes(q));
   // A full username that matches none of your friends is looked up exactly, by itself (no Find button).
   // Partial names never search people outside your Circle (spec 0005).
@@ -66,7 +85,7 @@ export function PeoplePicker({
 
   const add = (person: Chosen) => {
     if (chosenIds.has(person.id) || person.id === me.id) return;
-    if (value.length >= MAX_OTHERS) return;
+    if (value.length + invitees.length >= MAX_OTHERS) return;
     onChange([...value, person]);
     setQuery("");
     setOutcome(null);
@@ -110,6 +129,58 @@ export function PeoplePicker({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `find` only uses its argument and stable setters
   }, [q, autoLookup]);
+
+  function resetMail() {
+    setMailing(false);
+    setEmailText("");
+    setMailNote(null);
+    setFriendEmail(null);
+  }
+
+  /** AC-4, AC-10, AC-11. Asks the server before adding the chip: a bad address, an existing account or a repeat is refused here. */
+  async function addInvitee() {
+    const typed = emailText.trim().toLowerCase();
+    if (typed === "" || mailBusy || !onInviteesChange) return;
+    if (invitees.includes(typed)) {
+      setMailNote("That address is already added.");
+      return;
+    }
+    setMailBusy(true);
+    setFriendEmail(null);
+    try {
+      const result = await checkInviteEmailAction(typed);
+      if (result.state === "ok") {
+        onInviteesChange([...invitees, result.email]);
+        resetMail();
+        setQuery("");
+        setOutcome(null);
+        input.current?.focus();
+      } else if (result.state === "exists") {
+        setMailNote(MESSAGES.inviteEmailExists);
+        setFriendEmail(result.email);
+      } else if (result.state === "sent_today") setMailNote(MESSAGES.inviteEmailAlreadySent);
+      else if (result.state === "throttled") setMailNote(MESSAGES.inviteEmailThrottled);
+      else setMailNote(MESSAGES.inviteEmailInvalid);
+    } catch {
+      setMailNote(MESSAGES.generic);
+    } finally {
+      setMailBusy(false);
+    }
+  }
+
+  async function addFriendByMail() {
+    if (!friendEmail || mailBusy) return;
+    setMailBusy(true);
+    try {
+      const result = await addFriendByEmailAction(initialFormState, form({ email: friendEmail }));
+      setMailNote(result.message ?? MESSAGES.generic);
+      setFriendEmail(null);
+    } catch {
+      setMailNote(MESSAGES.generic);
+    } finally {
+      setMailBusy(false);
+    }
+  }
 
   async function act(o: Extract<Outcome, { kind: "person" }>) {
     if (busy) return;
@@ -231,6 +302,21 @@ export function PeoplePicker({
             </Button>
           </li>
         ))}
+        {invitees.map((email) => (
+          <li key={email} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised py-1 pl-3 pr-1">
+            <MailIcon className="size-5 shrink-0 text-muted" />
+            <span className="min-w-0 max-w-40 truncate">{email}</span>
+            <span className="text-sm text-muted">Invite sent when you share</span>
+            <Button
+              variant="ghost"
+              iconOnly
+              aria-label={`Remove the invite to ${email}`}
+              onClick={() => onInviteesChange?.(invitees.filter((e) => e !== email))}
+            >
+              <CloseIcon className="size-4" />
+            </Button>
+          </li>
+        ))}
       </ul>
 
       <label htmlFor={inputId} className="sr-only">
@@ -333,6 +419,76 @@ export function PeoplePicker({
         </ul>
       ) : null}
 
+      {onInviteesChange && open && !busy && rows.length === 0 && (outcome?.kind === "message" || (!autoLookup && !outcome)) ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-raised px-3 py-2">
+          {!mailing ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMailing(true);
+                // Someone who typed an address into the search keeps it.
+                setEmailText(query.includes("@") ? query.trim() : "");
+              }}
+              className="min-h-11 text-left text-sm font-medium text-accent underline underline-offset-4"
+            >
+              Not on Moments yet? Invite them by email
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`${inputId}-email`} className="text-sm text-muted">
+                Their email address. We email them a personal invite when you share this Moment.
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id={`${inputId}-email`}
+                  type="email"
+                  value={emailText}
+                  placeholder="name@example.com"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={254}
+                  autoFocus
+                  onChange={(event) => {
+                    setEmailText(event.target.value);
+                    setMailNote(null);
+                    setFriendEmail(null);
+                  }}
+                  onKeyDown={(event) => {
+                    // Enter must never submit the Moment form from here.
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      if (!event.nativeEvent.isComposing) void addInvitee();
+                    }
+                  }}
+                  className={cn(SOFT_CONTROL, "h-11 min-w-0 flex-1")}
+                />
+                <Button onClick={() => void addInvitee()} busy={mailBusy}>
+                  Add
+                </Button>
+              </div>
+              {mailNote ? (
+                <p role="status" className="text-sm text-muted">
+                  {mailNote}
+                </p>
+              ) : null}
+              {friendEmail ? (
+                <div>
+                  <Button variant="secondary" onClick={() => void addFriendByMail()} busy={mailBusy}>
+                    Add as friend
+                  </Button>
+                </div>
+              ) : null}
+              <button type="button" onClick={resetMail} className="min-h-11 self-start text-sm text-muted underline underline-offset-4">
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {invitees.length > 0 ? <p className="text-sm text-muted">Invite emails go out when you share.</p> : null}
       {hasPending ? <p className="text-sm text-muted">{MESSAGES.pendingNote}</p> : null}
     </div>
   );

@@ -12,13 +12,14 @@ import { Notification } from "../src/models/notification";
 import { Invite } from "../src/models/invite";
 import { EmailToken } from "../src/models/email-token";
 import { SignupAttempt } from "../src/models/signup-attempt";
+import { DailyAttempt } from "../src/models/daily-attempt";
 
 async function main() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set. Put it in .env.local and run with --env-file.");
 
   await mongoose.connect(uri, { autoIndex: false });
-  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt]) {
+  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt, DailyAttempt]) {
     // syncIndexes creates missing indexes and drops ones no longer in the schema.
     const dropped = await model.syncIndexes();
     const indexes = await model.listIndexes();

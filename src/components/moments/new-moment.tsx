@@ -28,6 +28,8 @@ import {
   type DateParts,
 } from "@/lib/event-date";
 import { MESSAGES } from "@/lib/messages";
+import type { InviteOutcome } from "@/lib/data/invite-mail";
+import { InviteResults } from "./invite-results";
 import { PeoplePicker, type Chosen, type PickerFriend } from "./people-picker";
 import { PhotoArea, splitPhotos, useFileDrop } from "./photo-area";
 import { usePhotoUploads } from "./use-photo-uploads";
@@ -75,6 +77,9 @@ export function NewMoment({
   const [story, setStory] = useState("");
   const [place, setPlace] = useState("");
   const [people, setPeople] = useState<Chosen[]>([]);
+  // Spec 0020: addresses to invite when the Moment is shared, and the results to show if any could not be sent.
+  const [invitees, setInvitees] = useState<string[]>([]);
+  const [inviteResults, setInviteResults] = useState<{ path: string; results: InviteOutcome[] } | null>(null);
   const [badIds, setBadIds] = useState<string[]>([]);
   // Read from the device clock after the page mounts (spec 0006 AC-6). Until then the row is a placeholder.
   const [date, setDate] = useState<DateParts | null>(null);
@@ -117,6 +122,7 @@ export function NewMoment({
     story !== "" ||
     place !== "" ||
     people.length > 0 ||
+    invitees.length > 0 ||
     (date !== null && startDate !== null && !sameDate(date, startDate));
 
   // Spec 0006 AC-19: closing the tab or reloading asks first. A successful share does not.
@@ -193,6 +199,7 @@ export function NewMoment({
           story,
           place,
           companionIds: people.map((p) => p.id),
+          inviteEmails: invitees,
           keepsakes: photos.tiles.map((t) => ({
             key: t.key!,
             thumbKey: t.thumbKey!,
@@ -232,8 +239,15 @@ export function NewMoment({
           failed = true;
         }
       }
-      // A success redirects, so only failures come back here.
+      // A success redirects (or, with invitees, returns `shared`), so only failures come back here.
       sending.current = false;
+      if (result?.status === "shared") {
+        // Spec 0020 AC-12: the Moment is saved. Go on at once when every invite was sent; otherwise show which were not.
+        setStatus("shared");
+        if (result.inviteResults.every((r) => r.status === "sent")) goAfterShare(result.path);
+        else setInviteResults({ path: result.path, results: result.inviteResults });
+        return;
+      }
       if (result?.status === "signed_out") {
         setSignedOut(true);
       } else if (result?.status === "error") {
@@ -258,6 +272,14 @@ export function NewMoment({
     });
   }
 
+  /** Away from the composer after a share: slide the sheet down, or go back to the Album. */
+  function goAfterShare(target: string) {
+    if (!target.startsWith("/")) return;
+    // In the sheet: slide it away, then swap /new in history for the Album, so Back skips the composer.
+    if (sheet) sheet.close(() => router.replace(target));
+    else router.push(target, { transitionTypes: ["sheet-down"] });
+  }
+
   function leave() {
     if (dirty) setConfirmCancel(true);
     else if (sheet) sheet.close();
@@ -278,6 +300,10 @@ export function NewMoment({
   const audience = names.length
     ? `Shared with ${joinNames(names)}`
     : "Only you will see this until you add people";
+
+  if (inviteResults) {
+    return <InviteResults results={inviteResults.results} onDone={() => goAfterShare(inviteResults.path)} />;
+  }
 
   return (
     <form
@@ -614,6 +640,8 @@ export function NewMoment({
             setBadIds([]);
           }}
           badIds={badIds}
+          invitees={invitees}
+          onInviteesChange={setInvitees}
         />
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <LockIcon className="size-3.5 shrink-0" />

@@ -3,11 +3,13 @@ import type { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { EmailToken, type EmailTokenPurpose } from "@/models/email-token";
 import { Friendship } from "@/models/friendship";
+import { Invite } from "@/models/invite";
 import { User } from "@/models/user";
 import { DataError } from "./errors";
 import { parseObjectId } from "./ids";
 import { notify } from "./notify";
 import { hashPassword, verifyPassword } from "./password";
+import { resolveInviteTag } from "./tags";
 import {
   LIFETIME,
   THROTTLE,
@@ -231,7 +233,13 @@ export async function verifyEmail(rawToken: string): Promise<{ userId: string; f
   }
 
   if (inviterId && friendshipId) {
-    await notify([{ recipientId: inviterId, type: "friend_accepted", actorId: row.userId, friendshipId }]);
+    // Spec 0020 AC-8, AC-9: an invite mailed to this address tells the inviter once, "joined from your invite" (not
+    // also "accepted your friend request"), and a Moment it came with now lists this person. A copied link keeps
+    // the usual notice.
+    const invite = await Invite.findOne({ usedById: row.userId }, { email: 1 }).lean();
+    const type = invite?.email ? "invite_accepted" : "friend_accepted";
+    await notify([{ recipientId: inviterId, type, actorId: row.userId, friendshipId }]);
+    if (invite?.email) await resolveInviteTag(invite._id, row.userId);
   }
   return { userId: row.userId.toString(), firstConfirmation };
 }

@@ -16,7 +16,7 @@ Moments has its own language. Use these names in the screens, the code, and the 
 | Memory | **Moment** | One experience worth keeping, with a date, a place, and people |
 | Photos, videos, written bits | **Keepsakes** | The things you attach to a Moment |
 | Create a memory | **New Moment** | Dropping a new Moment onto the map of your lives |
-| Tagged people | **Companions** | The people who were there |
+| Tagged people | **Companions** (shown on screen as **Shared with**, since 2026-11-26) | The people who were there. The code, the database and the specs still say Companion |
 | Someone adds their side | **Echo** | A Companion's own photos, words, and forgotten details added to the same Moment |
 | Memory wall / feed | **The Hearth** | Where the family gathers to see the latest Moments |
 | Personal timeline | **Lifeline** | One person's Moments in order of when they happened |
@@ -60,6 +60,7 @@ Tagline: Every moment has a story. Every story has people.
 | 27 | Redesign: phone UI from the Figma | Release 3 | in-progress |
 | 28 | Redesign: the album look | Release 3 | in-progress |
 | 26 | Email required at sign up | Release 4 | in-progress |
+| 29 | Invite by email | Release 4 | in-progress |
 
 ## Foundations
 
@@ -344,7 +345,7 @@ spec [0018](../specs/0018-redesign-phone-ui-from-figma/index.md) (replaces the v
 - [ ] Verify it: `/check verify redesign phone UI from the Figma`
 
 ### 28. Redesign: the album look · Alpha · in-progress · built on branch version2 before a spec
-A new look and shape, tried as a design test on the `version2` branch. The Hearth is now the Album, with open posts (no boxes) and a Journal timeline of your Moments. The phone tab bar has five places: Album, Journal, New Moment, Circle and You. New Moment and Search open as sheets over the page you were on, and Search looks across your Moments, places and people as you type. Pages change with one quiet motion (a slide forward and back, a crossfade between tabs). The theme is the warm Amber glow, in light and dark, with a theme switch on the phone. Avatars are plain, and the Album opens with what is new. The Circle page follows the same look. The Journal overlaps feature 9 (Lifeline): decide whether it replaces it. This changes the phone bar and look that feature 27 kept, so a spec has to record what it replaces.
+A new look and shape, tried as a design test on the `version2` branch. The Hearth is now the Album (the screens call it **Home** since 2026-11-26), with open posts (no boxes) and a Journal timeline of your Moments. The phone tab bar has five places: Album, Journal, New Moment, Circle and You. New Moment and Search open as sheets over the page you were on, and Search looks across your Moments, places and people as you type. Pages change with one quiet motion (a slide forward and back, a crossfade between tabs). The theme is the warm Amber glow, in light and dark, with a theme switch on the phone. Avatars are plain, and the Album opens with what is new. The Circle page follows the same look. The Journal overlaps feature 9 (Lifeline): decide whether it replaces it. This changes the phone bar and look that feature 27 kept, so a spec has to record what it replaces.
 **Done when:** the five place tab bar, the sheets, Search, the Journal and the Amber theme all work on the phone and on desktop with every current action intact, both themes pass the contrast test, and a spec records what it replaces in 0018 and what it settles for feature 9.
 - [x] Design it (spec): `/architect redesign the album look` (written after the build, to record what it does)
 - [ ] Build it: `/develop redesign the album look`
@@ -371,6 +372,19 @@ spec [0017](../specs/0017-email-required-sign-up/index.md) (amends [0003](../spe
   - [x] Old accounts still work, tests and doc notes on 0003, 0005, 0016 (AC-14, AC-15)
 - [ ] Verify it: `/check verify email required at sign up`
 - [x] Test it: `/test email required at sign up`
+
+### 29. Invite by email · Alpha · in-progress
+Today an invite is a link you copy and send yourself. This adds a way to send it for you, as a warm personal email that reads as if you are asking the person to join. It has two doors. In Circle search, when no one matches what you typed, an "Invite them" option asks for an email address and sends the email. In Settings, beside the invite link, you can type an email address and send the same email without searching first. The email names you, says why you want them there, and carries a one time invite link that works like the link from feature 4. The Search sheet in the top bar is a fourth door: it offers the same option under any finished search, also when something matched, because the match may not be who was meant, and the Circle page search does the same. A third door is New Moment: when you tag someone who has no account and invite them there, the email is a second template built around that Moment. The rule is simple: an invite from Circle search or Settings has no Moment, so it uses the first template; an invite sent while tagging in a Moment uses the second. It shows a heavily blurred picture of one of its photos and the date it was shared, so the person knows a real moment is waiting for them, and it becomes a pending tag that turns into a Shared with tag when they join (the pending tag rule of feature 5). It builds on the mail sending of feature 26. Decisions to settle: how blurred the picture must be so no one can make out the photo, and whether the blur is made on the server so the original never leaves the private bucket; the exact email wording (the draft is shown for your approval first), whether you can add a short note of your own, how many invites one person can send in a day, what happens if that email already has an account (offer to add them as a friend instead), and whether the sender sees that an invite was sent or accepted.
+**Done when:** searching for someone who does not exist offers Invite them; entering an email there, or in Settings beside the invite link, sends a personal email with a working invite link from the inviter's name; an address that already has an account is not mailed and the inviter is told; inviting someone while tagging them in a Moment sends the second email with a blurred photo and the Moment's date, and shows nothing readable of the photo, and a Moment with no photo sends the same email with the picture left out; sending is rate limited; the invite link still works when copied by hand.
+spec [0020](../specs/0020-invite-by-email/index.md) (builds on the invite links of [0005](../specs/0005-friends-invites/index.md), the mail of [0017](../specs/0017-email-required-sign-up/index.md) and the pending tags of [0006](../specs/0006-pin-a-moment/index.md)) · code in ../../src/lib/data/invites.ts, ../../src/lib/email.ts, ../../src/emails, ../../src/app/actions, ../../src/components/circle, ../../src/components/moments, ../../src/models
+- [x] Design it (spec): `/architect invite by email`
+- [x] Build it: `/develop invite by email`
+  - [x] Data and limits: invite fields, daily and per address rules, caps, error codes (AC-11, AC-13)
+  - [x] Mail: sender name, inline picture support, the invite email with its two versions (AC-2, AC-5)
+  - [x] Circle search and Settings: send by email, Add as friend for an existing account, failure handling (AC-1 to AC-3, AC-10, AC-12)
+  - [x] Sign up prefill and the Settings list with Resend and Cancel (AC-7, AC-14)
+  - [x] Tagging: the blurred picture, pending invites on the Moment, sending at Share, resolving at confirmation, the joined notification, and the picker row (AC-4 to AC-6, AC-8, AC-9, AC-12)
+- [ ] Verify it: `/check verify invite by email`
 
 ## Deferred
 

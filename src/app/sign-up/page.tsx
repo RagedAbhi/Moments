@@ -44,12 +44,14 @@ async function SignUpContent({
   const viewer = rawInvite ? await getCurrentUser() : null;
 
   let invite: string | undefined;
+  let invitedEmail: string | undefined;
   let intro = "Join your close circle on Moments.";
   let problem: string | null = null;
   let landing: { inviter: { id: string; displayName: string }; status: PersonStatus } | null = null;
   if (rawInvite) {
     try {
-      const { inviter } = await checkInvite(rawInvite);
+      const { inviter, email } = await checkInvite(rawInvite);
+      invitedEmail = email;
       if (viewer) {
         landing = {
           inviter,
@@ -112,7 +114,7 @@ async function SignUpContent({
           {problem} You can still sign up without it.
         </Banner>
       ) : null}
-      <SignUpForm invite={invite} />
+      <SignUpForm invite={invite} email={invitedEmail} />
     </AuthShell>
   );
 }

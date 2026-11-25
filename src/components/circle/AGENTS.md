@@ -12,6 +12,7 @@ The client parts of the `/circle` page and the signed in invite landing: friend 
 - Every mutation calls `revalidatePath("/", "layout")`, because the nav badge is read in the `(app)` layout.
 - The nav badge: `src/lib/nav-badges.ts` returns a promise of counts by href. The layout passes it, not awaited, to `AppShell`, and `NavLinks` resolves it inside a Suspense boundary. To turn a nav item on, set `enabled: true` in `src/components/shell/nav.ts`. It carries two counts: `/circle` (requests) and `/notifications` (unread, spec 0011); the hrefs that show a badge are `BADGED_HREFS` in `nav.ts`.
 - A new invite link lives only in the state of `CreateInvite`. Never put it in the URL, a cookie or server props. No list shows a token or link.
+- Invite by email (spec 0020): `InviteByEmail` and `ResendInvite` in `invite-by-email.tsx` post to `sendInviteEmailAction`, `addFriendByEmailAction` and `resendInviteEmailAction`. It is used in Settings, in Circle search and in the Search sheet, and it stays under a search that found someone, because the match may not be who was meant. When the address already has an account the form offers Add as friend and never names the person. `PersonResultRow` (in `circle-search.tsx`) is the one result row for people, also used by the Search sheet.
 - One wording for "no such username" (`MESSAGES.lookupNotFound`), whether the name is missing or invalid.
 - Signed in people reach `/sign-up?invite=...` through the rule in `src/lib/proxy-rules.ts`.
 
@@ -23,5 +24,6 @@ The client parts of the `/circle` page and the signed in invite landing: friend 
 ## Related specs
 
 - [0005 Friends and invites screens](../../../docs/specs/0005-friends-invites/index.md)
+- [0020 Invite by email](../../../docs/specs/0020-invite-by-email/index.md)
 
 _Drafted by /sync from the introducing change, worth a quick human pass._

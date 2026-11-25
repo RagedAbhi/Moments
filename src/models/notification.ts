@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES = [
   "mentioned_echo",
   "new_echo",
   "liked_moment",
+  "invite_accepted",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

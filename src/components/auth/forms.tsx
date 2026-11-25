@@ -61,7 +61,8 @@ function VerifyPanel({
   );
 }
 
-export function SignUpForm({ invite }: { invite?: string }) {
+/** `email` is the address an emailed invite was sent to (spec 0020 AC-7). It fills the field, which stays editable. */
+export function SignUpForm({ invite, email }: { invite?: string; email?: string }) {
   const [state, action] = useActionState(signUp, initialFormState);
   // Spec 0017 AC-2: the account exists but is not usable until the email is confirmed.
   if (state.ok && state.sentTo) {
@@ -128,7 +129,7 @@ export function SignUpForm({ invite }: { invite?: string }) {
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        defaultValue={state.values?.email}
+        defaultValue={state.values?.email ?? email}
         error={state.errors?.email}
         required
       />

@@ -62,6 +62,8 @@ export function notificationSentence(item: NotificationItem): string {
       return `${name} added an Echo to ${title}`;
     case "liked_moment":
       return `${name} liked ${title}`;
+    case "invite_accepted":
+      return `${name} joined from your invite`;
   }
 }
 
@@ -71,6 +73,7 @@ export function notificationHref(item: NotificationItem): string | null {
     case "friend_request":
       return "/circle#requests";
     case "friend_accepted":
+    case "invite_accepted":
       return "/circle";
     case "tagged_companion":
     case "liked_moment":

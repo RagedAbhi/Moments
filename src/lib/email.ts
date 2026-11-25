@@ -2,6 +2,8 @@ import "server-only";
 import { render } from "@react-email/components";
 import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
+import { LIFETIME } from "@/lib/data/rules";
+import { INVITE_PHOTO_CID, InviteEmail } from "@/emails/invite-email";
 import { LinkEmail, type LinkEmailProps } from "@/emails/link-email";
 
 // Sending mail, server side only (spec 0003). Gmail for now, Resend for later (see `gmailIsConfigured`). Nothing here logs an address, a token or a body.
@@ -32,7 +34,35 @@ export const resetLink = (token: string) => `${appUrl()}/reset/${token}`;
 let client: Resend | undefined;
 let gmail: Transporter | undefined;
 
-type Rendered = { to: string; subject: string; html: string; text: string };
+/** A picture shown inside the mail (spec 0020), referred to in the HTML as `cid:<cid>`. */
+type InlineImage = { filename: string; content: Buffer; contentType: string; cid: string };
+
+type Rendered = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Shown as the sender's name; the address always stays the app's own. */
+  fromName?: string;
+  images?: InlineImage[];
+};
+
+/** Takes a name out of anything that could break a header or a quoted name: angle brackets, quotes, slashes, control characters. */
+export function cleanName(input: string, max = 60): string {
+  return input.replace(/[<>"\\\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** `"Name via Moments" <address>`: the sender for an invite, or plain `Moments` when the name is empty. */
+function sender(address: string, fromName?: string): string {
+  const name = fromName ? cleanName(fromName) : "";
+  return name ? `"${name} via Moments" <${address}>` : `Moments <${address}>`;
+}
+
+/** The address out of `Name <address>` or a bare address, so a configured display name is not repeated. */
+function addressOf(from: string): string {
+  const match = from.match(/<([^>]+)>/);
+  return (match ? match[1] : from).trim();
+}
 
 /**
  * Which service sends mail. Gmail is used when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are both set (a spare
@@ -43,7 +73,7 @@ function gmailIsConfigured(): boolean {
   return Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
 }
 
-async function sendWithGmail({ to, subject, html, text }: Rendered): Promise<void> {
+async function sendWithGmail({ to, subject, html, text, fromName, images }: Rendered): Promise<void> {
   const user = process.env.GMAIL_USER!;
   gmail ??= nodemailer.createTransport({
     service: "gmail",
@@ -51,7 +81,14 @@ async function sendWithGmail({ to, subject, html, text }: Rendered): Promise<voi
   });
   try {
     // Gmail always sends as the signed in account, so the sender is that address.
-    await gmail.sendMail({ from: `Moments <${user}>`, to, subject, html, text });
+    await gmail.sendMail({
+      from: sender(user, fromName),
+      to,
+      subject,
+      html,
+      text,
+      attachments: images?.map((i) => ({ filename: i.filename, content: i.content, contentType: i.contentType, cid: i.cid })),
+    });
   } catch (error) {
     // Never log the address, the body or the password: only the kind of failure.
     const code = (error as { code?: string })?.code;
@@ -60,7 +97,7 @@ async function sendWithGmail({ to, subject, html, text }: Rendered): Promise<voi
   }
 }
 
-async function sendWithResend({ to, subject, html, text }: Rendered): Promise<void> {
+async function sendWithResend({ to, subject, html, text, fromName, images }: Rendered): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) {
@@ -70,7 +107,14 @@ async function sendWithResend({ to, subject, html, text }: Rendered): Promise<vo
   client ??= new Resend(apiKey);
 
   try {
-    const { error } = await client.emails.send({ from, to, subject, html, text });
+    const { error } = await client.emails.send({
+      from: fromName ? sender(addressOf(from), fromName) : from,
+      to,
+      subject,
+      html,
+      text,
+      attachments: images?.map((i) => ({ filename: i.filename, content: i.content, contentType: i.contentType, contentId: i.cid })),
+    });
     if (error) {
       // Resend's shared test sender only delivers to the account owner's own address.
       const noDomain = /testing emails|verify a domain|own email address/i.test(error.message ?? "");
@@ -88,6 +132,46 @@ async function send(to: string, subject: string, props: LinkEmailProps): Promise
   const element = LinkEmail(props);
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
   const mail = { to, subject, html, text };
+  return gmailIsConfigured() ? sendWithGmail(mail) : sendWithResend(mail);
+}
+
+export type InviteMail = {
+  to: string;
+  /** The raw token for the link. Never stored or logged. */
+  token: string;
+  /** The inviter's display name. */
+  inviterName: string;
+  /** The Moment's date as the app writes it. Set only for the version built around a Moment. */
+  momentDate?: string;
+  /** The blurred picture, a JPEG. Left out when there is none. */
+  photo?: Buffer;
+};
+
+/**
+ * Spec 0020 AC-2, AC-5, AC-6, AC-7, AC-13. The invite email. The inviter's name is cleaned before it goes into
+ * the subject or the sender, and React Email escapes it in the body. Nothing here logs the address, link or body.
+ */
+export async function sendInviteEmail({ to, token, inviterName, momentDate, photo }: InviteMail): Promise<void> {
+  const name = cleanName(inviterName) || "Someone";
+  const first = name.split(" ")[0] || name;
+  const element = InviteEmail({
+    inviterName: name,
+    inviterFirstName: first,
+    momentDate,
+    withPhoto: Boolean(photo),
+    url: inviteLink(token),
+    days: Math.round(LIFETIME.inviteMs / (24 * 60 * 60 * 1000)),
+  });
+  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+  const subject = momentDate ? `${first} shared a moment with you` : `${first} wants to share a moment with you`;
+  const mail: Rendered = {
+    to,
+    subject,
+    html,
+    text,
+    fromName: name,
+    images: photo ? [{ filename: "moment.jpg", content: photo, contentType: "image/jpeg", cid: INVITE_PHOTO_CID }] : undefined,
+  };
   return gmailIsConfigured() ? sendWithGmail(mail) : sendWithResend(mail);
 }
 

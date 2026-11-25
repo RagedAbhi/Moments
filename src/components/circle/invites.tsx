@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { OneTimeLink } from "@/components/ui/one-time-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { initialFormState } from "@/lib/form-state";
+import { ResendInvite } from "./invite-by-email";
 import { useCircleAction } from "./use-circle-action";
 
 /**
@@ -64,6 +65,10 @@ export type OpenInviteView = {
   id: string;
   createdAt: string;
   expiresAt: string;
+  /** Set for an invite sent by email (spec 0020). */
+  email?: string;
+  /** False when the mail could not be sent, so the row offers Try again. */
+  sent?: boolean;
 };
 
 /** One open link: when it was made, when it stops working, and Cancel. Never the link itself. */
@@ -72,20 +77,27 @@ export function InviteRow({ invite }: { invite: OpenInviteView }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 text-sm">
+        {invite.email ? (
+          <p className="truncate font-medium">{invite.email}</p>
+        ) : null}
         <p>
-          Made <LocalDate iso={invite.createdAt} />
+          {invite.email ? (invite.sent ? "Sent " : "Not sent, made ") : "Made "}
+          <LocalDate iso={invite.createdAt} />
         </p>
         <p className="text-muted">
           Works until <LocalDate iso={invite.expiresAt} />
         </p>
       </div>
+      {invite.email ? (
+        <ResendInvite inviteId={invite.id} sent={invite.sent ?? false} />
+      ) : null}
       <form action={action}>
         <input type="hidden" name="inviteId" value={invite.id} />
         <Button
           type="submit"
           variant="secondary"
           busy={pending}
-          aria-label="Cancel this invite link"
+          aria-label={invite.email ? "Cancel this invite" : "Cancel this invite link"}
         >
           Cancel
         </Button>

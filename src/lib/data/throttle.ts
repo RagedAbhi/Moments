@@ -1,5 +1,6 @@
 import "server-only";
 import { connectDb } from "@/lib/db";
+import { DailyAttempt } from "@/models/daily-attempt";
 import { LoginAttempt } from "@/models/login-attempt";
 import { DataError } from "./errors";
 import { THROTTLE } from "./rules";
@@ -41,6 +42,21 @@ export async function consumeRate(key: string, max: number): Promise<void> {
   }
 }
 
+/**
+ * For limits counted over a whole day (spec 0020 AC-11). `LoginAttempt` rows are swept after 15 minutes, so a
+ * day long window has its own collection. Same shape as `consumeRate`: write, count, take the row back if over.
+ */
+export async function consumeDailyRate(key: string, max: number): Promise<void> {
+  await connectDb();
+  const row = await DailyAttempt.create({ key, at: new Date() });
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const count = await DailyAttempt.countDocuments({ key, at: { $gte: since } });
+  if (count > max) {
+    await DailyAttempt.deleteOne({ _id: row._id });
+    throw new DataError("THROTTLED");
+  }
+}
+
 export const ipKey = (ip: string) => `ip:${ip}`;
 /** Wrong "current password" guesses from a signed in session (change password, add email). */
 export const passwordKey = (userId: string) => `pw:${userId}`;
@@ -55,4 +71,6 @@ export const requestKey = (userId: string) => `friendreq:${userId}`;
 export const resendIpKey = (ip: string) => `resend:ip:${ip}`;
 export const uploadKey = (userId: string) => `upload:${userId}`;
 export const likeKey = (userId: string) => `like:${userId}`;
+/** Invite emails and address checks per person per day (spec 0020 AC-11). */
+export const inviteMailKey = (userId: string) => `invitemail:${userId}`;
 export const echoKey = (userId: string) => `echo:${userId}`;

@@ -24,6 +24,14 @@ const momentSchema = new Schema(
       default: [],
       validate: (ids: unknown[]) => ids.length <= LIMITS.companionsMax - 1,
     },
+    // Invites sent by email to people with no account yet (spec 0020). Not Companions: no read access. They
+    // become Companions when the invite is used and the new account confirms its email. Companions plus both
+    // pending lists are at most LIMITS.companionsMax, checked in the data layer.
+    pendingInviteIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: "Invite" }],
+      default: [],
+      validate: (ids: unknown[]) => ids.length <= LIMITS.companionsMax - 1,
+    },
     // People who liked this Moment, oldest like first (spec 0010). Each is a Companion, once. Lean reads skip
     // defaults, so older Moments may have no field at all: read it as [].
     likedByIds: {
@@ -48,9 +56,12 @@ momentSchema.index({ authorId: 1, createdAt: -1, _id: -1 });
 // Finds pending tags when a request is accepted, and counts them for the Circle request line (spec 0006).
 momentSchema.index({ authorId: 1, pendingCompanionIds: 1 });
 
+// Finds the Moment an invite came with when the new person confirms their email (spec 0020).
+momentSchema.index({ pendingInviteIds: 1 }, { sparse: true });
+
 // A dev server keeps the first compiled model across hot reloads. Without this, a Moment model compiled before
 // `likedByIds` existed would strip it from every update, and likes would silently never save (spec 0010).
-if (models.Moment && !models.Moment.schema.path("likedByIds")) deleteModel("Moment");
+if (models.Moment && !(models.Moment.schema.path("likedByIds") && models.Moment.schema.path("pendingInviteIds"))) deleteModel("Moment");
 
 export type MomentDoc = InferSchemaType<typeof momentSchema>;
 export const Moment: Model<MomentDoc> = (models.Moment as Model<MomentDoc>) ?? model<MomentDoc>("Moment", momentSchema);

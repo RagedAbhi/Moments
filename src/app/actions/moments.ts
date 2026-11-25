@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isDataError } from "@/lib/data/errors";
+import { sendMomentInvites, type InviteOutcome } from "@/lib/data/invite-mail";
 import { deleteMoment, getMoment, pinMoment, type PinMomentInput } from "@/lib/data/moments";
 import { classifyTaggable, resolvePendingTags } from "@/lib/data/tags";
 import { LIMITS, isMomentKeepsakeKey, parseEventDate } from "@/lib/data/rules";
@@ -19,7 +20,10 @@ import { getCurrentUser, verifySession } from "@/lib/session";
 
 export type CreateResult =
   | { status: "error"; message: string; fields?: Record<string, string>; photoIndex?: number; badPeople?: string[] }
-  | { status: "signed_out" };
+  | { status: "signed_out" }
+  // Spec 0020 AC-5, AC-12: with invitees the Moment is saved and the results come back, because a redirect cannot
+  // carry them. The screen goes to `path` itself, after showing any invite that could not be sent.
+  | { status: "shared"; path: string; inviteResults: InviteOutcome[] };
 
 const optionalNumberText = z
   .union([z.string(), z.number()])
@@ -49,6 +53,13 @@ const createSchema = z.object({
   story: z.string().max(LIMITS.storyMax, `Use ${LIMITS.storyMax} characters or fewer.`).optional(),
   place: z.string().max(LIMITS.placeMax, `Use ${LIMITS.placeMax} characters or fewer.`).optional(),
   companionIds: z.array(z.string().max(40)).max(LIMITS.companionsMax - 1, MESSAGES.tooManyCompanions),
+  // Spec 0020: addresses of people with no account to invite once the Moment is saved. Lowercased strings only.
+  // The combined limit of 30 people is checked in the data layer, per invite.
+  inviteEmails: z
+    .array(z.string().max(254))
+    .max(LIMITS.companionsMax - 1, MESSAGES.tooManyCompanions)
+    .optional()
+    .transform((v) => v ?? []),
   keepsakes: z.array(keepsakeSchema).max(LIMITS.momentKeepsakesMax),
 });
 
@@ -89,8 +100,9 @@ export async function createMomentAction(input: CreateInput): Promise<CreateResu
     return fail(MESSAGES.momentInvalid, { fields: { date: "That date does not exist. Pick another day." } });
   }
 
-  // (2) A repeat save (double tap, or a retry after a lost reply) opens the Moment already made.
-  if (await existingOwnMoment(viewer.id, data.id)) redirect(sharedPath(data.id));
+  // (2) A repeat save (double tap, or a retry after a lost reply) opens the Moment already made. Any invites made
+  // for it are returned as they are, and nothing is sent a second time (spec 0020 AC-12).
+  if (await existingOwnMoment(viewer.id, data.id)) return finish(viewer, data.id, data.inviteEmails);
 
   // (3) Check each photo at the declared size, so the failing photo can be named. Only keys under
   // this Moment's own folder are asked about; anything else is refused without touching storage.
@@ -121,7 +133,7 @@ export async function createMomentAction(input: CreateInput): Promise<CreateResu
   } catch (error) {
     // (6) A second save that raced the first: if the Moment is there and mine, open it.
     if (isDataError(error, "MOMENT_EXISTS") || isDataError(error, "INVALID_KEEPSAKE")) {
-      if (await existingOwnMoment(viewer.id, data.id)) redirect(sharedPath(data.id));
+      if (await existingOwnMoment(viewer.id, data.id)) return finish(viewer, data.id, data.inviteEmails);
     }
     // The request was cancelled or declined between sorting and saving.
     if (isDataError(error, "NOT_A_FRIEND")) return fail(MESSAGES.cannotTag, { fields: { companions: MESSAGES.cannotTag } });
@@ -142,8 +154,31 @@ export async function createMomentAction(input: CreateInput): Promise<CreateResu
     }
   }
 
+  return finish(viewer, data.id, data.inviteEmails);
+}
+
+/**
+ * The end of a save. Without invitees it redirects, as before. With them it sends the invite emails (the Moment and
+ * its photos are already saved, so a mail problem can never undo it) and returns the results for the screen to show.
+ * A repeat save finds the invites already made for this Moment, and `sendMomentInvites` sends nothing again.
+ */
+async function finish(
+  viewer: { id: string; displayName: string },
+  momentId: string,
+  inviteEmails: string[],
+): Promise<CreateResult> {
   revalidatePath("/");
-  redirect(sharedPath(data.id));
+  if (inviteEmails.length === 0) redirect(sharedPath(momentId));
+
+  let inviteResults: InviteOutcome[];
+  try {
+    inviteResults = await sendMomentInvites(viewer, momentId, inviteEmails);
+  } catch (error) {
+    // Type only. The Moment is saved, so say each invite failed and let Try again handle it.
+    console.error("invite emails failed", error instanceof Error ? error.name : "unknown");
+    inviteResults = inviteEmails.map((email) => ({ status: "failed" as const, email }));
+  }
+  return { status: "shared", path: sharedPath(momentId), inviteResults };
 }
 
 // Design test: after sharing, back to the Hearth with the new post highlighted.
