@@ -8,11 +8,10 @@ import {
   sendRequestAction,
 } from "@/app/actions/circle";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { SOFT_CONTROL } from "@/components/ui/field";
 import { SearchIcon } from "@/components/ui/icons";
 import type { PersonResult } from "@/lib/data/friends";
 import type { PersonStatus } from "@/lib/form-state";
+import { ROW_NAME, ROW_SUB, SMALL_FILLED, SMALL_TEXT } from "./small-buttons";
 import { useCircleAction } from "./use-circle-action";
 
 // Spec 0016 AC-8, AC-9, AC-16. One search box. After a pause of 300ms it asks /api/people/search for usernames that
@@ -125,7 +124,7 @@ export function CircleSearch() {
         <div className="relative">
           <SearchIcon
             aria-hidden
-            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
           />
           <input
             ref={inputRef}
@@ -140,9 +139,9 @@ export function CircleSearch() {
             spellCheck={false}
             autoComplete="off"
             maxLength={24}
-            placeholder="Search by username…"
+            placeholder="Find people by username"
             aria-describedby={`${inputId}-status`}
-            className={`${SOFT_CONTROL} min-h-12 pl-11 text-sm`}
+            className="h-10 w-full rounded-lg border-0 bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-border-strong [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       </div>
@@ -151,7 +150,7 @@ export function CircleSearch() {
         id={`${inputId}-status`}
         role="status"
         aria-live="polite"
-        className="min-h-5 text-sm text-muted"
+        className="min-h-4 text-xs text-muted empty:hidden"
       >
         {status}
         {none ? (
@@ -189,14 +188,12 @@ function ResultRow({ person }: { person: PersonResult }) {
       <Avatar
         id={person.id}
         displayName={person.displayName}
-        size={48}
+        size={32}
         labelled={false}
       />
       <span className="min-w-0">
-        <span className="block truncate font-medium">{person.displayName}</span>
-        <span className="block truncate text-sm text-muted">
-          @{person.username}
-        </span>
+        <span className={ROW_NAME}>{person.displayName}</span>
+        <span className={ROW_SUB}>@{person.username}</span>
       </span>
     </span>
   );
@@ -206,17 +203,18 @@ function ResultRow({ person }: { person: PersonResult }) {
       <li>
         <Link
           href={`/people/${person.id}`}
-          className="press flex min-h-14 items-center gap-3 py-3 transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:text-accent"
+          transitionTypes={["nav-forward"]}
+          className="press flex min-h-14 items-center gap-3 py-2.5 transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:text-accent"
         >
           {who}
-          <span className="shrink-0 text-sm text-muted">In your Circle</span>
+          <span className="shrink-0 text-xs text-muted">In your Circle</span>
         </Link>
       </li>
     );
   }
 
   return (
-    <li className="flex min-h-14 flex-wrap items-center gap-3 py-3">
+    <li className="flex min-h-14 flex-wrap items-center gap-3 py-2.5">
       {who}
       <ResultAction person={person} status={status} onResult={onResult} />
     </li>
@@ -244,45 +242,50 @@ function ResultAction({
   switch (status) {
     case "sent":
       return (
-        <form action={cancel} className="flex items-center gap-3">
+        <form action={cancel} className="flex items-center gap-1">
           {hidden}
-          <span className="text-sm text-muted">Request sent</span>
-          <Button
+          <span className="text-xs text-muted">Request sent</span>
+          <button
             type="submit"
-            variant="secondary"
-            busy={cancelling}
+            disabled={cancelling}
+            aria-busy={cancelling || undefined}
             aria-label={`Cancel request to ${person.displayName}`}
+            className={SMALL_TEXT}
           >
-            Cancel
-          </Button>
+            {cancelling ? "Cancelling…" : "Cancel"}
+          </button>
         </form>
       );
     case "received":
       return (
-        <form action={accept} className="flex items-center gap-3">
+        <form action={accept} className="flex items-center gap-2">
           {hidden}
           <input type="hidden" name="accept" value="true" />
-          <span className="text-sm text-muted">They asked you</span>
-          <Button
+          <span className="text-xs text-muted">They asked you</span>
+          <button
             type="submit"
-            busy={accepting}
+            disabled={accepting}
+            aria-busy={accepting || undefined}
             aria-label={`Accept ${person.displayName}`}
+            className={SMALL_FILLED}
           >
-            Accept
-          </Button>
+            {accepting ? "Accepting…" : "Accept"}
+          </button>
         </form>
       );
     default:
       return (
         <form action={send}>
           {hidden}
-          <Button
+          <button
             type="submit"
-            busy={sending}
+            disabled={sending}
+            aria-busy={sending || undefined}
             aria-label={`Add ${person.displayName} as a friend`}
+            className={SMALL_FILLED}
           >
-            Add as friend
-          </Button>
+            {sending ? "Adding…" : "Add as friend"}
+          </button>
         </form>
       );
   }

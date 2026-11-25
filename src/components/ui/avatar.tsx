@@ -14,6 +14,7 @@ const FILL = [
 const SIZE = {
   20: "size-5 text-[9px]",
   28: "size-7 text-xs",
+  32: "size-8 text-xs",
   36: "size-9 text-sm",
   48: "size-12 text-base",
   64: "size-16 text-h3",
@@ -30,7 +31,7 @@ export function Avatar({
   labelled = true,
   className,
 }: Person & {
-  size?: 20 | 28 | 36 | 48 | 64 | 96;
+  size?: 20 | 28 | 32 | 36 | 48 | 64 | 96;
   labelled?: boolean;
   className?: string;
 }) {
@@ -58,7 +59,7 @@ export function AvatarStack({
   max = 4,
 }: {
   people: Person[];
-  size?: 20 | 28 | 36 | 48 | 64 | 96;
+  size?: 20 | 28 | 32 | 36 | 48 | 64 | 96;
   max?: number;
 }) {
   const shown = people.slice(0, max);

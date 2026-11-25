@@ -60,7 +60,7 @@ async function Circle() {
           Friend requests{waiting > 0 ? ` (${waiting})` : ""}
         </h2>
         {waiting === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-xs text-muted">
             No requests are waiting. When someone asks to join your Circle, it
             shows up here.
           </p>
@@ -103,11 +103,11 @@ async function Circle() {
           Your Circle ({friends.length})
         </h2>
         {friends.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-xs text-muted">
             No one is in your Circle yet. Search above to add someone.
           </p>
         ) : (
-          <ul className="flex flex-col">
+          <ul className="flex flex-col divide-y divide-border border-y border-border">
             {friends.map((friend) => (
               <FriendRow key={friend.id} friend={friend} />
             ))}
