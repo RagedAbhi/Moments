@@ -465,6 +465,165 @@
   }
 }
 
+/*
+  Design test (album look): one movement language for page changes, driven by the view transition types that links
+  pass (`transitionTypes`) and mapped by `PageMotion`. Going deeper slides in from the right, going back slides out,
+  tabs crossfade, New Moment rises as a sheet and sinks away after Share. One easing curve for all of it.
+*/
+:root {
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(.nav-forward) {
+  animation: 380ms var(--ease-sheet) both vt-push-out;
+}
+::view-transition-new(.nav-forward) {
+  animation: 380ms var(--ease-sheet) both vt-push-in;
+}
+::view-transition-old(.nav-back) {
+  z-index: 1;
+  animation: 340ms var(--ease-sheet) both vt-pop-out;
+}
+::view-transition-new(.nav-back) {
+  animation: 340ms var(--ease-sheet) both vt-pop-in;
+}
+::view-transition-old(.tab) {
+  animation: 140ms ease-out both vt-fade-out;
+}
+::view-transition-new(.tab) {
+  animation: 220ms ease-out 40ms both vt-fade-rise;
+}
+::view-transition-old(.sheet-up) {
+  animation: 420ms var(--ease-sheet) both vt-recede;
+}
+::view-transition-new(.sheet-up) {
+  z-index: 1;
+  animation: 420ms var(--ease-sheet) both vt-sheet-in;
+}
+::view-transition-old(.sheet-down) {
+  z-index: 1;
+  animation: 360ms var(--ease-sheet) both vt-sheet-out;
+}
+::view-transition-new(.sheet-down) {
+  animation: 360ms var(--ease-sheet) both vt-come-forward;
+}
+@keyframes vt-push-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes vt-push-out {
+  to {
+    transform: translateX(-25%);
+    opacity: 0.5;
+  }
+}
+@keyframes vt-pop-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes vt-pop-in {
+  from {
+    transform: translateX(-25%);
+    opacity: 0.5;
+  }
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes vt-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes vt-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes vt-recede {
+  to {
+    transform: scale(0.94);
+    opacity: 0.4;
+  }
+}
+@keyframes vt-come-forward {
+  from {
+    transform: scale(0.94);
+    opacity: 0.4;
+  }
+}
+
+/* Sheets (New Moment, Search): the panel rises from the bottom over a dimming page, and sinks away on close. */
+.sheet-panel-in {
+  animation: 420ms var(--ease-sheet) both vt-sheet-in;
+}
+.sheet-panel-out {
+  animation: 280ms var(--ease-sheet) both vt-sheet-out;
+}
+.sheet-backdrop-in {
+  animation: 320ms ease-out both sheet-fade;
+}
+.sheet-backdrop-out {
+  animation: 280ms ease-in both sheet-fade reverse;
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (min-width: 768px) {
+  /* On wide screens the sheet is a centered panel, so it fades and lifts instead of rising from the screen edge. */
+  .sheet-panel-in {
+    animation: 260ms var(--ease-sheet) both sheet-pop;
+  }
+  .sheet-panel-out {
+    animation: 200ms ease-in both sheet-pop reverse;
+  }
+}
+@keyframes sheet-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel-in,
+  .sheet-panel-out,
+  .sheet-backdrop-in,
+  .sheet-backdrop-out {
+    animation: none;
+  }
+}
+
+/* The Moment you just shared glows warm for a moment at the top of the Hearth. */
+.post-highlight {
+  animation: post-glow 1800ms ease-out both;
+}
+@keyframes post-glow {
+  from {
+    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 12px var(--accent-soft);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-highlight {
+    animation: none;
+  }
+}
+
 /* The lead photo morphs into the Moment page (spec 0013 AC-12). Off under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -524,4 +683,3 @@ html.theme-ink::view-transition-new(root) {
     max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 1rem));
   }
 }
-

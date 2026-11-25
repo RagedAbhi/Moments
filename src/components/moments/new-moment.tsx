@@ -7,15 +7,16 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { HideChrome } from "@/components/shell/hide-chrome";
+import { useSheet } from "@/components/shell/sheet";
 import { Avatar } from "@/components/ui/avatar";
 import {
-  ArrowLeftIcon,
   CalendarIcon,
-  CloseIcon,
+  CameraIcon,
+  ChevronRightIcon,
+  ImageIcon,
   LockIcon,
   PinIcon,
-  PlusIcon,
-  SendIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import { MomentDateField } from "@/components/ui/moment-date-field";
 import { cn } from "@/lib/cn";
@@ -61,6 +62,8 @@ export function NewMoment({
   friends: PickerFriend[];
 }) {
   const router = useRouter();
+  // Opened from inside the app, the composer is a sheet over the page you were on (design test).
+  const sheet = useSheet();
   // The page can re-render with a new id (the Circle actions refresh the tree). This Moment keeps
   // the id and token it started with, so photos already uploaded stay attached to it.
   const [{ momentId, token }] = useState({
@@ -86,6 +89,7 @@ export function NewMoment({
   const [, startTransition] = useTransition();
   const sending = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const banner = useRef<HTMLDivElement>(null);
   const photos = usePhotoUploads({ momentId, token });
 
@@ -205,7 +209,11 @@ export function NewMoment({
           const target = digest.split(";")[2];
           sending.current = false;
           setStatus("shared");
-          if (target?.startsWith("/")) router.push(target);
+          if (target?.startsWith("/")) {
+            // In the sheet: slide it away, then swap /new in history for the Hearth, so Back skips the composer.
+            if (sheet) sheet.close(() => router.replace(target));
+            else router.push(target, { transitionTypes: ["sheet-down"] });
+          }
           return;
         }
         // Next throws this when the reply was an HTML page, which means the session ended (spec 0006 AC-18).
@@ -252,10 +260,24 @@ export function NewMoment({
 
   function leave() {
     if (dirty) setConfirmCancel(true);
-    else router.push("/");
+    else if (sheet) sheet.close();
+    else router.push("/", { transitionTypes: ["sheet-down"] });
   }
 
   const partial = precisionNote(eventDate);
+  const yesterday = startDate ? shiftDay(startDate, -1) : null;
+  const whichDay =
+    date && startDate
+      ? sameDate(date, startDate)
+        ? "today"
+        : yesterday && sameDate(date, yesterday)
+          ? "yesterday"
+          : "other"
+      : null;
+  const names = people.map((p) => p.displayName);
+  const audience = names.length
+    ? `Shared with ${joinNames(names)}`
+    : "Only you will see this until you add people";
 
   return (
     <form
@@ -264,10 +286,15 @@ export function NewMoment({
         event.preventDefault();
         share();
       }}
-      className="flex flex-col gap-6 max-md:min-h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))]"
+      className={cn(
+        "flex flex-col",
+        sheet
+          ? "flex-1"
+          : "max-md:min-h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))]",
+      )}
     >
       {/* Spec 0014 AC-10: on phones the Share bar replaces the tab bar on this screen. */}
-      <HideChrome />
+      {sheet ? null : <HideChrome />}
       <input
         ref={fileInput}
         type="file"
@@ -281,22 +308,41 @@ export function NewMoment({
           event.target.value = "";
         }}
       />
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        aria-label="Take a photo"
+        onChange={(event) => {
+          photos.add([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
 
-      <div className="flex items-center gap-1">
+      {/* Design test (album look): a sheet header, Cancel on the left and the name in the middle. */}
+      <header className="-mx-2 grid grid-cols-3 items-center">
         <button
           type="button"
-          aria-label="Cancel"
           onClick={leave}
           disabled={sharing}
-          className="press -ml-2 inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-raised disabled:opacity-50"
+          className="press min-h-11 justify-self-start px-2 text-sm disabled:opacity-50"
         >
-          <ArrowLeftIcon className="size-5" />
+          Cancel
         </button>
-        <h1 className="text-h1">New Moment</h1>
-      </div>
+        <h1 className="justify-self-center text-sm font-semibold">
+          New Moment
+        </h1>
+        <span />
+      </header>
 
       {signedOut || message ? (
-        <div ref={banner} tabIndex={-1} className="scroll-mt-24 outline-none">
+        <div
+          ref={banner}
+          tabIndex={-1}
+          className="mt-2 scroll-mt-24 outline-none"
+        >
           {signedOut ? (
             <Banner
               tone="danger"
@@ -322,7 +368,7 @@ export function NewMoment({
 
       <fieldset
         disabled={sharing}
-        className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4"
+        className="mx-auto mt-2 flex w-full min-w-0 max-w-xl flex-col"
       >
         <legend className="sr-only">Your Moment</legend>
 
@@ -340,205 +386,207 @@ export function NewMoment({
             onReorder={photos.reorder}
           />
         ) : (
-          <>
+          // Photo first: an empty square the size of the finished post, with the two ways to add photos.
+          <div
+            className={cn(
+              "flex aspect-square w-full flex-col items-center justify-center gap-3.5 rounded-[3px] bg-card ring-1",
+              dragging ? "ring-accent" : "ring-border",
+            )}
+          >
+            <ImageIcon className="size-8 text-muted" />
+            <p role="status" className="text-sm text-muted">
+              {dragging
+                ? "Drop to add photos"
+                : (photos.notice ?? "Start with a photo")}
+            </p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => cameraInput.current?.click()}
+                className="press inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] font-medium hover:bg-raised"
+              >
+                <CameraIcon className="size-4" />
+                Camera
+              </button>
+              <button
+                type="button"
+                aria-label="Add photos"
+                onClick={() => fileInput.current?.click()}
+                className="press inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background"
+              >
+                Choose photos
+              </button>
+            </div>
             <button
               type="button"
-              aria-label="Add photos"
-              onClick={() => fileInput.current?.click()}
-              className="press mx-auto flex h-36 w-11/12 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border-strong bg-card text-sm text-muted hover:bg-raised"
+              onClick={() => document.getElementById("field-title")?.focus()}
+              className="min-h-8 px-2 text-xs text-muted hover:text-foreground"
             >
-              <PlusIcon className="size-6" />
-              Add photos
+              or write without a photo
             </button>
-            {dragging || photos.notice ? (
-              <p
-                role="status"
-                className={cn(
-                  "text-sm",
-                  dragging ? "font-medium text-foreground" : "text-muted",
-                )}
-              >
-                {dragging ? "Drop to add photos" : photos.notice}
-              </p>
-            ) : null}
-          </>
+          </div>
         )}
 
-        <div className="flex flex-col gap-1.5">
-          <span aria-hidden className="text-sm font-medium">
-            Title (optional)
-          </span>
-          <input
-            id="field-title"
-            name="title"
-            aria-label="Title, optional"
-            aria-invalid={shown.title ? true : undefined}
-            placeholder="Add a title"
-            autoComplete="off"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger h-12"
-          />
-          {shown.title ? (
-            <p className="text-sm text-danger">{shown.title}</p>
-          ) : null}
-        </div>
+        {/* The title and caption are typed straight onto the page: no boxes, set like the post they make. */}
+        <input
+          id="field-title"
+          name="title"
+          aria-label="Title, optional"
+          aria-invalid={shown.title ? true : undefined}
+          placeholder="Give it a title"
+          autoComplete="off"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          className="mt-5 w-full border-0 bg-transparent p-0 font-serif text-[19px] font-semibold tracking-tight text-foreground outline-none placeholder:text-muted/70"
+        />
+        {shown.title ? (
+          <p className="text-sm text-danger">{shown.title}</p>
+        ) : null}
+        <textarea
+          id="field-story"
+          name="story"
+          aria-label="Caption"
+          aria-invalid={shown.story ? true : undefined}
+          rows={2}
+          placeholder="What happened?"
+          value={story}
+          onChange={(event) => setStory(event.target.value)}
+          className="mt-1.5 w-full resize-none border-0 bg-transparent p-0 font-serif text-[15px] italic leading-relaxed text-foreground/85 outline-none placeholder:text-muted/70"
+        />
+        {shown.story ? (
+          <p className="text-sm text-danger">{shown.story}</p>
+        ) : null}
+        {story.length > LIMITS.storyMax - 100 ? (
+          <p className="text-right text-xs text-muted">
+            {Math.max(LIMITS.storyMax - story.length, 0)} characters left
+          </p>
+        ) : null}
 
-        <div className="flex flex-col gap-1">
-          <span aria-hidden className="text-sm font-medium">
-            Caption
-          </span>
-          <textarea
-            id="field-story"
-            name="story"
-            aria-label="Caption"
-            aria-invalid={shown.story ? true : undefined}
-            rows={3}
-            placeholder="Write a caption…"
-            value={story}
-            onChange={(event) => setStory(event.target.value)}
-            className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger min-h-28 resize-none py-2.5 leading-normal"
-          />
-          {shown.story ? (
-            <p className="text-sm text-danger">{shown.story}</p>
-          ) : null}
-          {story.length > 0 ? (
-            <p className="text-right text-xs text-muted">
-              {Math.max(LIMITS.storyMax - story.length, 0)} characters left
-            </p>
-          ) : null}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span aria-hidden className="text-sm font-medium">
-              Date
-            </span>
-            <button
-              type="button"
-              onClick={() => setDateOpen(true)}
-              aria-label={
-                date
-                  ? `Date: ${eventDate ? formatEventDate(eventDate) : "not set"}. Change`
-                  : "Date, loading"
-              }
-              className="press inline-flex h-12 items-center gap-2 rounded-control border border-border bg-card px-3 text-left text-sm"
+        <div className="mt-3 flex flex-col border-t border-border">
+          <div className="flex min-h-12 items-center gap-3 border-b border-border py-1.5">
+            <CalendarIcon className="size-4 shrink-0 text-muted" />
+            <div
+              role="group"
+              aria-label="When was it?"
+              className="flex flex-wrap gap-1.5"
             >
-              <CalendarIcon className="size-5 shrink-0 text-muted" />
-              <span className="truncate">
-                {date
+              <button
+                type="button"
+                aria-pressed={whichDay === "today"}
+                disabled={!startDate}
+                onClick={() => startDate && setDate(startDate)}
+                className={chip(whichDay === "today")}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-pressed={whichDay === "yesterday"}
+                disabled={!yesterday}
+                onClick={() => yesterday && setDate(yesterday)}
+                className={chip(whichDay === "yesterday")}
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                aria-pressed={whichDay === "other"}
+                onClick={() => setDateOpen(true)}
+                aria-label={
+                  whichDay === "other" && eventDate
+                    ? `Date: ${formatEventDate(eventDate)}. Change`
+                    : "Pick a date"
+                }
+                className={chip(whichDay === "other")}
+              >
+                {whichDay === "other"
                   ? eventDate
                     ? formatEventDate(eventDate)
                     : "Pick a date"
-                  : "…"}
-              </span>
-            </button>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span aria-hidden className="text-sm font-medium">
-              Place
-            </span>
-            <div className="relative">
-              <PinIcon
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted"
-              />
-              <input
-                id="field-place"
-                name="place"
-                aria-label="Place, optional"
-                aria-invalid={shown.place ? true : undefined}
-                placeholder="Where?"
-                autoComplete="off"
-                value={place}
-                onChange={(event) => setPlace(event.target.value)}
-                className="w-full rounded-control border border-border bg-card px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger h-12 pl-10 text-sm"
-              />
+                  : "Pick a date"}
+              </button>
             </div>
           </div>
-        </div>
-        {shown.place ? (
-          <p className="text-sm text-danger">{shown.place}</p>
-        ) : null}
-        <div className="flex items-center justify-between gap-2">
-          <span aria-hidden className="text-sm font-medium">
-            Who was there (Companions)
-          </span>
-          <span aria-hidden className="text-xs text-muted">
-            {people.length + 1} / {LIMITS.companionsMax}
-          </span>
-        </div>
-        <div className="-mt-2 flex flex-wrap items-center gap-2">
-          {panel === "who"
-            ? null
-            : people.map((person) => (
-                <span
-                  key={person.id}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-raised py-1 pl-1 pr-1 text-sm"
-                >
-                  <Avatar
-                    id={person.id}
-                    displayName={person.displayName}
-                    size={28}
-                    labelled={false}
-                  />
-                  {person.displayName}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${person.displayName} from this Moment`}
-                    onClick={() =>
-                      setPeople(people.filter((p) => p.id !== person.id))
-                    }
-                    className="press inline-flex size-7 items-center justify-center rounded-full text-muted hover:text-foreground"
-                  >
-                    <CloseIcon className="size-4" />
-                  </button>
-                </span>
-              ))}
+          {partial ? (
+            <p className="pt-1 text-xs text-muted">{partial}</p>
+          ) : null}
+          {fields.date ? (
+            <p className="text-sm text-danger">{fields.date}</p>
+          ) : null}
+
+          <label className="flex min-h-12 items-center gap-3 border-b border-border">
+            <PinIcon aria-hidden className="size-4 shrink-0 text-muted" />
+            <input
+              id="field-place"
+              name="place"
+              aria-label="Place, optional"
+              aria-invalid={shown.place ? true : undefined}
+              placeholder="Add a place"
+              autoComplete="off"
+              value={place}
+              onChange={(event) => setPlace(event.target.value)}
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-none placeholder:text-muted"
+            />
+          </label>
+          {shown.place ? (
+            <p className="text-sm text-danger">{shown.place}</p>
+          ) : null}
+
           <button
             type="button"
             aria-label="Who was there"
             aria-expanded={panel === "who"}
-            onClick={() => setPanel(panel === "who" ? null : "who")}
-            className="press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium text-accent hover:bg-accent-soft"
+            onClick={() => setPanel("who")}
+            className="press flex min-h-12 items-center gap-3 border-b border-border text-left text-[13px]"
           >
-            <PlusIcon className="size-4" />
-            {people.length > 0 ? "Add more" : "Add"}
+            {people.length > 0 ? (
+              <span aria-hidden className="flex shrink-0 pr-1.5">
+                {people.slice(0, 3).map((person) => (
+                  <span
+                    key={person.id}
+                    className="-mr-1.5 inline-flex rounded-full ring-2 ring-background"
+                  >
+                    <Avatar
+                      id={person.id}
+                      displayName={person.displayName}
+                      size={20}
+                      labelled={false}
+                    />
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <UsersIcon className="size-4 shrink-0 text-muted" />
+            )}
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                people.length ? "text-foreground" : "text-muted",
+              )}
+            >
+              {people.length ? `With ${joinNames(names)}` : "Who was there?"}
+            </span>
+            <span className="text-xs text-muted">
+              {people.length ? "Edit" : ""}
+            </span>
+            {people.length ? null : (
+              <ChevronRightIcon className="size-4 text-muted" />
+            )}
           </button>
-        </div>
-        {partial ? <p className="text-sm text-muted">{partial}</p> : null}
-        {fields.date ? (
-          <p className="text-sm text-danger">{fields.date}</p>
-        ) : null}
-
-        <div
-          className={cn("flex-col gap-2", panel === "who" ? "flex" : "hidden")}
-        >
-          <PeoplePicker
-            me={me}
-            friends={friends}
-            value={people}
-            onChange={(next) => {
-              setPeople(next);
-              setBadIds([]);
-            }}
-            badIds={badIds}
-          />
           {shown.companions ? (
             <p className="text-sm text-danger">{shown.companions}</p>
           ) : null}
         </div>
-
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <LockIcon className="size-4 shrink-0" />
-          Only the people you tag can see this
-        </p>
       </fieldset>
 
       {/* AC-10: sticks to the bottom at every width, so Share is always in reach. */}
-      <div className="sticky bottom-[var(--kb-inset,0px)] z-20 mt-auto -mx-4 flex flex-col items-stretch gap-2 bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
-        {waiting ? (
-          <p role="status" className="min-w-0 flex-1 text-sm text-muted">
+      <div className="sticky bottom-[var(--kb-inset,0px)] z-20 mt-auto -mx-4 flex flex-col items-stretch gap-2 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:mt-6 md:px-6">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <LockIcon className="size-3.5 shrink-0" />
+          {audience}
+        </p>
+        {waiting && hasContent ? (
+          <p role="status" className="text-xs text-muted">
             {waiting}
           </p>
         ) : null}
@@ -546,12 +594,35 @@ export function NewMoment({
           type="submit"
           busy={sharing}
           disabled={waiting !== null}
-          className="w-full min-h-[52px] rounded-full text-base font-semibold"
+          className="min-h-12 w-full rounded-full text-sm font-semibold"
         >
-          {sharing ? null : <SendIcon className="size-5" />}
           {sharing ? "Sharing…" : "Share Moment"}
         </Button>
       </div>
+
+      <Dialog
+        open={panel === "who"}
+        onClose={() => setPanel(null)}
+        title="Who was there?"
+      >
+        <PeoplePicker
+          me={me}
+          friends={friends}
+          value={people}
+          onChange={(next) => {
+            setPeople(next);
+            setBadIds([]);
+          }}
+          badIds={badIds}
+        />
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <LockIcon className="size-3.5 shrink-0" />
+          Only the people you choose can see this Moment
+        </p>
+        <div className="flex justify-end">
+          <Button onClick={() => setPanel(null)}>Done</Button>
+        </div>
+      </Dialog>
 
       <Dialog
         open={dateOpen}
@@ -591,7 +662,8 @@ export function NewMoment({
             variant="danger"
             onClick={() => {
               setConfirmCancel(false);
-              router.push("/");
+              if (sheet) sheet.close();
+              else router.push("/", { transitionTypes: ["sheet-down"] });
             }}
           >
             Leave
@@ -600,4 +672,34 @@ export function NewMoment({
       </Dialog>
     </form>
   );
+}
+
+/** A quick pick in the date row. The chosen one is filled, the others outlined. */
+function chip(on: boolean) {
+  return cn(
+    "press inline-flex h-7 items-center rounded-full px-3 text-xs disabled:opacity-50",
+    on
+      ? "bg-foreground font-semibold text-background"
+      : "border border-border text-foreground hover:bg-raised",
+  );
+}
+
+/** The day before (or after) a full date, in the person's own calendar. */
+function shiftDay(parts: DateParts, by: number): DateParts {
+  const d = new Date(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day) + by,
+  );
+  return {
+    year: String(d.getFullYear()),
+    month: String(d.getMonth() + 1),
+    day: String(d.getDate()),
+  };
+}
+
+/** "Priya", "Priya and Anaya", "Priya, Rohan and Anaya". */
+function joinNames(list: string[]): string {
+  if (list.length <= 1) return list[0] ?? "";
+  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
 }

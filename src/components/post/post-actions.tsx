@@ -32,7 +32,10 @@ export function PostActions({
   onEchoOpen,
   people,
   viewerId,
+  compact = false,
 }: {
+  /** Design test (album look): smaller icons and counts for the card footer. */
+  compact?: boolean;
   relation: PostRelation;
   liked: boolean;
   likeCount: number;
@@ -51,7 +54,11 @@ export function PostActions({
   const heartOff = gone;
   const buttonClass =
     "press inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:text-muted";
-  const countClass = "-ml-1 mr-2 text-sm font-medium text-muted";
+  const countClass = cn(
+    "-ml-1 mr-2 font-medium text-muted",
+    compact ? "text-xs" : "text-sm",
+  );
+  const iconClass = compact ? "size-[18px]" : "size-6";
 
   // The pop plays only when the heart goes from empty to filled, never on first render or when it empties.
   const [seenLiked, setSeenLiked] = useState(liked);
@@ -80,7 +87,7 @@ export function PostActions({
             data-heart-pop={pops > 0 || undefined}
             className={cn("inline-flex", pops > 0 && "heart-pop")}
           >
-            <HeartIcon filled={liked} className="size-6" />
+            <HeartIcon filled={liked} className={iconClass} />
           </span>
         </button>
       ) : null}
@@ -98,14 +105,14 @@ export function PostActions({
             onClick={onEchoOpen}
             className={buttonClass}
           >
-            <EchoIcon className="size-6" />
+            <EchoIcon className={iconClass} />
           </button>
           <button
             type="button"
             aria-label={`Open ${echoLabel}`}
             disabled={gone}
             onClick={onEchoOpen}
-            className="press -ml-1 mr-2 inline-flex min-h-11 items-center rounded-md px-1 text-sm font-medium text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
+            className="press -ml-1 mr-2 inline-flex min-h-11 items-center rounded-md px-1 text-xs font-medium text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
           >
             {echoCount}
           </button>
@@ -122,7 +129,7 @@ export function PostActions({
             aria-disabled={gone || undefined}
             tabIndex={gone ? -1 : undefined}
           >
-            <EchoIcon className="size-6" />
+            <EchoIcon className={iconClass} />
           </Link>
           <span className={countClass}>
             <span aria-hidden>{echoCount}</span>
@@ -139,14 +146,17 @@ export function PostActions({
             onClick={() => setPeopleOpen(true)}
             className={buttonClass}
           >
-            <UsersIcon className="size-6" />
+            <UsersIcon className={iconClass} />
           </button>
           <button
             type="button"
             tabIndex={-1}
             aria-hidden
             onClick={() => setPeopleOpen(true)}
-            className="press -ml-1 inline-flex min-h-11 items-center rounded-md px-1 text-sm font-medium text-muted"
+            className={cn(
+              "press -ml-1 inline-flex min-h-11 items-center rounded-md px-1 font-medium text-muted",
+              compact ? "text-xs" : "text-sm",
+            )}
           >
             {people.length}
           </button>

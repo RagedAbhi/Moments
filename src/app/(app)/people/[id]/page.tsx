@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+import { PageMotion } from "@/components/shell/page-motion";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FriendActions } from "@/components/profile/friend-actions";
 import { ProfileFeed } from "@/components/profile/profile-feed";
-import { ProfileTabs, pickTab, type ProfileTab } from "@/components/profile/profile-tabs";
+import {
+  ProfileTabs,
+  pickTab,
+  type ProfileTab,
+} from "@/components/profile/profile-tabs";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
@@ -27,19 +32,21 @@ type Props = {
 
 export default function FriendProfilePage(props: Props) {
   return (
-    <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="size-16 rounded-full" />
-            <SkeletonBlock className="h-6 w-1/3" />
-            <SkeletonBlock className="aspect-[3/1] w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
-    >
-      <FriendProfile {...props} />
-    </Suspense>
+    <PageMotion>
+      <Suspense
+        fallback={
+          <PageContainer width="feed">
+            <Skeleton className="flex flex-col gap-4">
+              <SkeletonBlock className="size-16 rounded-full" />
+              <SkeletonBlock className="h-6 w-1/3" />
+              <SkeletonBlock className="aspect-[3/1] w-full" />
+            </Skeleton>
+          </PageContainer>
+        }
+      >
+        <FriendProfile {...props} />
+      </Suspense>
+    </PageMotion>
   );
 }
 
@@ -63,15 +70,27 @@ async function FriendProfile({ params, searchParams }: Props) {
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-6">
-      <Link href="/profile/circle" className="inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground">
+      <Link
+        href="/profile/circle"
+        className="inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground"
+      >
         Back to your Circle
       </Link>
       <header className="flex flex-col items-center gap-1 text-center">
-        <Avatar id={friend.id} displayName={friend.displayName} size={96} labelled={false} />
-        <h1 className="mt-2 font-serif text-h2 font-medium">{friend.displayName}</h1>
+        <Avatar
+          id={friend.id}
+          displayName={friend.displayName}
+          size={96}
+          labelled={false}
+        />
+        <h1 className="mt-2 font-serif text-h2 font-medium">
+          {friend.displayName}
+        </h1>
         <p className="text-sm text-muted">@{friend.username}</p>
         <div className="mt-2">
-          <FriendActions friend={{ id: friend.id, displayName: friend.displayName }} />
+          <FriendActions
+            friend={{ id: friend.id, displayName: friend.displayName }}
+          />
         </div>
       </header>
 

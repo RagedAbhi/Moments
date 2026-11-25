@@ -2,14 +2,14 @@ import { Suspense } from "react";
 import { ThemeSwitch } from "@/components/ui/theme-toggle";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
-import { BellLink, NavLinks } from "./nav-links";
+import { BellLink, NavLinks, SearchLink } from "./nav-links";
 import { ProfileSlot } from "./profile-slot";
 import { TopBarTitle, TopBarTitleFallback } from "./top-bar-title";
 
 /**
  * Spec 0016 AC-1 to AC-3. Sticky, solid, with a thin bottom edge. Three zones: the logo on the left; in the centre
  * (from 768px up) Hearth and Circle; on the right the New Moment button (from 768px up), the theme switch (from 768px
- * up), the bell and your picture. Below 768px the destinations live in the tab bar (in `AppShell`), with New Moment as
+ * up), search (opens the people search on Circle), the bell and your picture. Below 768px the destinations live in the tab bar (in `AppShell`), with New Moment as
  * its raised middle tab, and the theme switch is only in Settings.
  */
 export function TopBar({
@@ -42,13 +42,17 @@ export function TopBar({
           <div className="hidden md:block">
             <ThemeSwitch />
           </div>
+          <SearchLink />
           <BellLink badges={badges} />
+          {/* Design test: on phones your picture moved to the tab bar (You); wide screens keep it here. */}
           {user ? (
-            <Suspense
-              fallback={<span aria-hidden="true" className="size-11" />}
-            >
-              <ProfileSlot user={user} />
-            </Suspense>
+            <div className="hidden md:block">
+              <Suspense
+                fallback={<span aria-hidden="true" className="size-11" />}
+              >
+                <ProfileSlot user={user} />
+              </Suspense>
+            </div>
           ) : null}
         </div>
       </div>

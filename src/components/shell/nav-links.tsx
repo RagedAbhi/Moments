@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
-import { BellIcon, SettingsIcon } from "@/components/ui/icons";
+import { BellIcon, SearchIcon, SettingsIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import {
   BADGED_HREFS,
@@ -142,7 +142,7 @@ function NavList({
   return (
     <ul className="flex h-full items-stretch gap-1">
       {items
-        .filter((i) => i !== primary)
+        .filter((i) => i !== primary && !i.tabOnly)
         .map((item) => (
           <li key={item.href} className="flex">
             {renderRow(item)}
@@ -194,6 +194,7 @@ function TopItem({
     <Link
       href={href}
       onClick={tabClick(href)}
+      transitionTypes={["tab"]}
       aria-current={active ? "page" : undefined}
       aria-label={navLabel(label, count)}
       title={label}
@@ -228,24 +229,20 @@ function TabItem({
   active: boolean;
   count: number;
 }) {
+  // Design test: a flat bar. The page you are on is in the foreground color, the rest muted; the plus is a flat
+  // 44px accent circle that sits inside the bar. A tab change crossfades (the `tab` view transition type).
   return (
     <Link
       href={href}
       onClick={tabClick(href)}
+      transitionTypes={primary ? undefined : ["tab"]}
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-xs font-medium transition-colors duration-200 ease-out",
-        active ? "text-accent" : "text-muted",
+        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[10px] font-medium tracking-wide transition-colors duration-200 ease-out",
+        active ? "text-foreground" : "text-muted",
       )}
     >
-      {active && !primary ? (
-        <span
-          aria-hidden="true"
-          data-active-line
-          className="tab-line-in absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent"
-        />
-      ) : null}
       {primary ? (
         // The raised plus: a 56px circle that rises past the bar's top line, with a ring in the page color so it
         // reads as cut out of the bar. Negative margins keep the bar the same height as without it.
@@ -254,7 +251,7 @@ function TabItem({
         </span>
       ) : (
         <span className="relative inline-flex">
-          <Icon className="size-6" />
+          <Icon className="size-[22px]" />
           <Badge count={count} className="absolute -right-3 -top-1.5" />
         </span>
       )}
@@ -267,6 +264,24 @@ function TabItem({
  * Spec 0016 AC-2. The bell, top left. It carries the unread count in its name, and the number on a small badge.
  * Not part of the centre list, so it stays in reach on a phone too.
  */
+/** Design test: opens the search screen (a full screen sheet over the current page) for Moments, places and people. */
+export function SearchLink() {
+  return (
+    <Link
+      href="/search"
+      aria-label="Search"
+      title="Search"
+      className={cn(
+        "press relative inline-flex size-11 items-center justify-center rounded-full",
+        "transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised",
+        "text-muted hover:text-foreground",
+      )}
+    >
+      <SearchIcon className="size-6" />
+    </Link>
+  );
+}
+
 export function BellLink({ badges }: { badges?: Promise<NavBadges> }) {
   return (
     <Suspense fallback={<BellBody pathname={null} count={0} />}>
@@ -301,6 +316,7 @@ function BellBody({
   return (
     <Link
       href="/notifications"
+      transitionTypes={["nav-forward"]}
       aria-current={active ? "page" : undefined}
       aria-label={navLabel("Notifications", count)}
       title="Notifications"

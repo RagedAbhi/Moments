@@ -12,6 +12,7 @@ const FILL = [
   "bg-avatar-6",
 ] as const;
 const SIZE = {
+  20: "size-5 text-[9px]",
   28: "size-7 text-xs",
   36: "size-9 text-sm",
   48: "size-12 text-base",
@@ -28,7 +29,11 @@ export function Avatar({
   size = 36,
   labelled = true,
   className,
-}: Person & { size?: 28 | 36 | 48 | 64 | 96; labelled?: boolean; className?: string }) {
+}: Person & {
+  size?: 20 | 28 | 36 | 48 | 64 | 96;
+  labelled?: boolean;
+  className?: string;
+}) {
   return (
     <span
       role={labelled ? "img" : undefined}
@@ -53,7 +58,7 @@ export function AvatarStack({
   max = 4,
 }: {
   people: Person[];
-  size?: 28 | 36 | 48 | 64 | 96;
+  size?: 20 | 28 | 36 | 48 | 64 | 96;
   max?: number;
 }) {
   const shown = people.slice(0, max);

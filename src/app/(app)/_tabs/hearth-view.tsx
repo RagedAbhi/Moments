@@ -22,7 +22,12 @@ import { verifySession } from "@/lib/session";
 // The Hearth (scope 6, spec 0010): the Moments you are a Companion in as a single column feed, newest shared
 // first, 10 at a time. The first page is read here; the next ones load as the person scrolls.
 
-export function HearthView(props: { searchParams: Promise<{ deleted?: string | string[] }> }) {
+export function HearthView(props: {
+  searchParams: Promise<{
+    deleted?: string | string[];
+    shared?: string | string[];
+  }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -42,9 +47,17 @@ export function HearthView(props: { searchParams: Promise<{ deleted?: string | s
   );
 }
 
-async function Hearth({ searchParams }: { searchParams: Promise<{ deleted?: string | string[] }> }) {
+async function Hearth({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    deleted?: string | string[];
+    shared?: string | string[];
+  }>;
+}) {
   const viewer = await verifySession();
-  const { deleted } = await searchParams;
+  const { deleted, shared } = await searchParams;
+  const sharedId = typeof shared === "string" ? shared : undefined;
   const page = await listHearth(viewer.id, null, LIMITS.feedPageSize);
   const posts = await toFeedPosts(
     viewer.id,
@@ -55,6 +68,7 @@ async function Hearth({ searchParams }: { searchParams: Promise<{ deleted?: stri
   return (
     <PageContainer width="feed" className="flex flex-col gap-8">
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
+      {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
       <h1 className="sr-only">The Hearth</h1>
       <InstallBanner />
       <OnThisDay />
@@ -74,6 +88,7 @@ async function Hearth({ searchParams }: { searchParams: Promise<{ deleted?: stri
           initialPosts={posts}
           initialCursor={page.nextCursor}
           viewer={me}
+          highlightId={sharedId}
         />
       ) : null}
     </PageContainer>

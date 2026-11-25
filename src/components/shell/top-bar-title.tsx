@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BackButton } from "@/components/post/back-button";
-import { CameraIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
 import { useTabPath } from "./tab-store";
 
@@ -13,6 +12,9 @@ type Entry = { title: string; back?: string };
 // another shows a back arrow and its name. Any other address keeps the Moments mark.
 const PAGES: Record<string, Entry> = {
   "/circle": { title: "Circle" },
+  "/lifeline": { title: "Lifeline" },
+  "/search": { title: "Search", back: "/" },
+  "/profile": { title: "You" },
   "/notifications": { title: "Notifications", back: "/" },
   "/settings": { title: "Settings", back: "/profile" },
   "/settings/appearance": { title: "Appearance", back: "/settings" },
@@ -58,7 +60,6 @@ export function TopBarTitle() {
 
   return (
     <div className="title-in inline-flex min-h-11 items-center gap-2 justify-self-start">
-      <CameraIcon aria-hidden className="size-6 text-accent" />
       <span className={TITLE}>{entry.title}</span>
     </div>
   );

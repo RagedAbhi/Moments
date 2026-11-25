@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageMotion } from "@/components/shell/page-motion";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProfileFeed } from "@/components/profile/profile-feed";
@@ -13,7 +14,7 @@ import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { countCircle } from "@/lib/data/friends";
 import { countAuthoredMoments } from "@/lib/data/moments";
 import { buttonClass } from "@/components/ui/button";
-import { EditIcon } from "@/components/ui/icons";
+import { EditIcon, SettingsIcon } from "@/components/ui/icons";
 import { loadProfilePosts } from "@/lib/profile";
 import { verifySession } from "@/lib/session";
 
@@ -28,19 +29,21 @@ type Props = { searchParams: Promise<{ tab?: string | string[] }> };
 
 export default function ProfilePage(props: Props) {
   return (
-    <Suspense
-      fallback={
-        <PageContainer width="feed">
-          <Skeleton className="flex flex-col gap-4">
-            <SkeletonBlock className="size-16 rounded-full" />
-            <SkeletonBlock className="h-6 w-1/3" />
-            <SkeletonBlock className="aspect-[3/1] w-full" />
-          </Skeleton>
-        </PageContainer>
-      }
-    >
-      <Profile {...props} />
-    </Suspense>
+    <PageMotion>
+      <Suspense
+        fallback={
+          <PageContainer width="feed">
+            <Skeleton className="flex flex-col gap-4">
+              <SkeletonBlock className="size-16 rounded-full" />
+              <SkeletonBlock className="h-6 w-1/3" />
+              <SkeletonBlock className="aspect-[3/1] w-full" />
+            </Skeleton>
+          </PageContainer>
+        }
+      >
+        <Profile {...props} />
+      </Suspense>
+    </PageMotion>
   );
 }
 
@@ -68,6 +71,16 @@ async function Profile({ searchParams }: Props) {
         >
           <EditIcon className="size-4" />
           Edit
+        </Link>
+        {/* Design test: with your picture gone from the top bar, Settings is reached from the You page. */}
+        <Link
+          href="/settings"
+          transitionTypes={["nav-forward"]}
+          aria-label="Settings"
+          title="Settings"
+          className="press absolute left-0 top-0 -ml-2 -mt-1 inline-flex size-11 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-foreground"
+        >
+          <SettingsIcon className="size-5" />
         </Link>
         <Avatar
           id={viewer.id}

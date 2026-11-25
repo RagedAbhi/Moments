@@ -146,7 +146,8 @@ export async function createMomentAction(input: CreateInput): Promise<CreateResu
   redirect(sharedPath(data.id));
 }
 
-const sharedPath = (id: string) => `/moments/${id}?shared=1`;
+// Design test: after sharing, back to the Hearth with the new post highlighted.
+const sharedPath = (id: string) => `/?shared=${id}`;
 
 async function existingOwnMoment(viewerId: string, id: string): Promise<boolean> {
   try {

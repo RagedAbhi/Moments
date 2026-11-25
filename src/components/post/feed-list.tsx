@@ -47,7 +47,10 @@ export function FeedList({
   loadMore = loadMoreHearthAction,
   mode = "scroll",
   grouped = false,
+  highlightId,
 }: {
+  /** Design test: the Moment you just shared, highlighted for a moment. */
+  highlightId?: string;
   initialPosts: FeedPost[];
   initialCursor: string | null;
   viewer: PostViewer;
@@ -164,7 +167,7 @@ export function FeedList({
 
   return (
     <div className="flex flex-col gap-8">
-      <ul className="flex flex-col gap-8">
+      <ul className="flex flex-col gap-7">
         {rows.map((row) =>
           row.kind === "heading" ? (
             <li
@@ -180,6 +183,7 @@ export function FeedList({
                 viewer={viewer}
                 echo={echoes[row.post.id]}
                 gone={goneIds.has(row.post.id)}
+                highlight={row.post.id === highlightId}
                 onOpenEchoes={(write) =>
                   setPanel((p) => ({
                     id: row.post.id,

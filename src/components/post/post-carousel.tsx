@@ -36,7 +36,10 @@ export function PostCarousel({
   onExpand,
   onOpen,
   thumbs = false,
+  square = false,
 }: {
+  /** Design test (album look): a 1:1 frame, each photo center cropped to fill it. */
+  square?: boolean;
   photos: FeedPhoto[];
   seed: string;
   title: string;
@@ -93,7 +96,7 @@ export function PostCarousel({
     timer.current = setTimeout(() => setBurst(0), 800);
   };
 
-  const ratio = frameRatio(photos[0]);
+  const ratio = square ? 1 : frameRatio(photos[0]);
 
   return (
     // Spec 0013 AC-12: the same name on the feed frame and the Moment page frame, so the lead photo morphs.
@@ -104,7 +107,10 @@ export function PostCarousel({
         default="none"
       >
         <div
-          className="relative overflow-hidden bg-border sm:rounded-lg"
+          className={cn(
+            "relative overflow-hidden bg-border",
+            square ? "rounded-[3px] ring-1 ring-border" : "sm:rounded-lg",
+          )}
           style={{ aspectRatio: String(ratio) }}
           onClick={tap}
           onDoubleClick={doubleTap}
@@ -139,7 +145,7 @@ export function PostCarousel({
                     <Photo
                       src={photo.url}
                       alt=""
-                      fit="contain"
+                      fit={square ? "fill" : "contain"}
                       seed={photo.id}
                       eager={i === 0}
                     />

@@ -1,4 +1,11 @@
-import { HomeIcon, PlusIcon, UsersIcon, type IconComponent } from "@/components/ui/icons";
+import {
+  HomeIcon,
+  LifelineIcon,
+  PlusIcon,
+  UserIcon,
+  UsersIcon,
+  type IconComponent,
+} from "@/components/ui/icons";
 
 export type NavItem = {
   label: string;
@@ -8,14 +15,17 @@ export type NavItem = {
   enabled: boolean;
   /** Drawn as an accent filled circle in the middle of the tab bar (New Moment). The top bar shows it as the New Moment button on the right. */
   primary?: boolean;
+  /** Phone tab bar only. On wide screens your picture in the top bar opens it instead. */
+  tabOnly?: boolean;
 };
 
 /**
- * The three main places, in tab bar order (spec 0016 AC-1). Notifications and your profile are not here: they are the
- * bell and the picture at the top left of every screen (`BellLink`, `ProfileLink`).
+ * Design test (album look): five places in tab bar order, Hearth, Lifeline, New Moment, Circle and You. Notifications
+ * stay the bell in the top bar. On wide screens You is the picture at the top right (`ProfileSlot`).
  */
 export const NAV: NavItem[] = [
   { label: "Hearth", href: "/", icon: HomeIcon, enabled: true },
+  { label: "Lifeline", href: "/lifeline", icon: LifelineIcon, enabled: true },
   {
     label: "New Moment",
     href: "/new",
@@ -24,6 +34,13 @@ export const NAV: NavItem[] = [
     primary: true,
   },
   { label: "Circle", href: "/circle", icon: UsersIcon, enabled: true },
+  {
+    label: "You",
+    href: "/profile",
+    icon: UserIcon,
+    enabled: true,
+    tabOnly: true,
+  },
 ];
 
 /** Counts shown on nav items, by href. A missing href means no count. */

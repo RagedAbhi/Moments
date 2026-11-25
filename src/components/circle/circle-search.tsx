@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   cancelRequestAction,
   respondRequestAction,
@@ -21,6 +21,29 @@ import { useCircleAction } from "./use-circle-action";
 const MIN_CHARS = 2;
 const PAUSE_MS = 300;
 
+// The top bar's search button asks for the box to be focused. The box may already be on screen (the Hearth and Circle
+// pager keeps both pages), or mount only after the navigation, so the ask is both an event and a pending flag.
+const FOCUS_EVENT = "moments:circle-search";
+let focusPending = false;
+
+export function requestCircleSearchFocus() {
+  focusPending = true;
+  window.dispatchEvent(new Event(FOCUS_EVENT));
+}
+
+/** Focus the box once it can take focus: during the pager's slide the Circle page is inert, so keep trying briefly. */
+function focusWhenReady(input: HTMLInputElement) {
+  let tries = 0;
+  const attempt = () => {
+    input.focus({ preventScroll: true });
+    if (document.activeElement === input) focusPending = false;
+    else if (++tries < 20) timer = window.setTimeout(attempt, 75);
+    else focusPending = false;
+  };
+  let timer = window.setTimeout(attempt, 0);
+  return () => window.clearTimeout(timer);
+}
+
 type Outcome = {
   q: string;
   kind: "ok" | "throttled" | "error";
@@ -29,7 +52,22 @@ type Outcome = {
 
 export function CircleSearch() {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    let cancel = () => {};
+    const focus = () => {
+      cancel();
+      if (inputRef.current) cancel = focusWhenReady(inputRef.current);
+    };
+    if (focusPending) focus();
+    window.addEventListener(FOCUS_EVENT, focus);
+    return () => {
+      cancel();
+      window.removeEventListener(FOCUS_EVENT, focus);
+    };
+  }, []);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const q = query.trim().toLowerCase();
   const active = q.length >= MIN_CHARS;
@@ -90,6 +128,7 @@ export function CircleSearch() {
             className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted"
           />
           <input
+            ref={inputRef}
             id={inputId}
             type="search"
             role="searchbox"

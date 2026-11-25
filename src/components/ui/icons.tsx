@@ -56,6 +56,15 @@ export const ClockIcon = (p: P) => (
   </Svg>
 );
 
+export const LifelineIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 3.5v17" />
+    <circle cx="6" cy="7" r="1.4" fill="currentColor" />
+    <circle cx="6" cy="13" r="1.4" fill="currentColor" />
+    <path d="M10 7h9M10 13h9M10 18.5h6" />
+  </Svg>
+);
+
 export const UsersIcon = (p: P) => (
   <Svg {...p}>
     <circle cx="9" cy="8" r="3.5" />
@@ -140,7 +149,10 @@ export const SpinnerIcon = (p: P) => (
   </Svg>
 );
 
-export const HeartIcon = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+export const HeartIcon = ({
+  filled = false,
+  ...p
+}: P & { filled?: boolean }) => (
   <Svg {...p} fill={filled ? "currentColor" : "none"}>
     <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" />
   </Svg>

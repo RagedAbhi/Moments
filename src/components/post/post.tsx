@@ -147,6 +147,7 @@ export function Post({
   onOpenEchoes,
   echo,
   gone: goneOutside = false,
+  highlight = false,
 }: {
   post: FeedPost;
   viewer: PostViewer;
@@ -159,9 +160,13 @@ export function Post({
   echo?: EchoAdded;
   /** Feed only: the panel found the Moment gone. */
   gone?: boolean;
+  /** Feed only: the Moment you just shared, shown with a brief warm highlight. */
+  highlight?: boolean;
 }) {
   const router = useRouter();
   const [goneHere, setGone] = useState(false);
+  // Kept from the first render: the address loses ?shared= right away, but the highlight should still play out.
+  const [flash] = useState(highlight);
   const gone = goneHere || goneOutside;
   const [echoCountState, setEchoCount] = useState(post.echoCount);
   const [seen, setSeen] = useState(post);
@@ -211,6 +216,141 @@ export function Post({
       />
     </div>
   );
+
+  if (feed) {
+    // Design test (album look): who shared it on top (picture, name, then date and place), a serif title, a framed
+    // square photo, the caption in italic, then the heart, Echoes and tagged people buttons in the footer.
+    const authorHref = isAuthor ? "/profile" : `/people/${post.author.id}`;
+    const hasTitle = post.title.trim() !== "";
+    return (
+      <article
+        aria-label={label}
+        data-post-id={post.id}
+        className={cn("flex flex-col", flash && "post-highlight")}
+      >
+        <header className="mb-2 flex items-center gap-2.5 px-4 sm:px-0">
+          <Link
+            href={authorHref}
+            transitionTypes={["nav-forward"]}
+            aria-hidden
+            tabIndex={-1}
+            className="shrink-0"
+          >
+            <Avatar {...post.author} size={28} labelled={false} />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Link
+              href={authorHref}
+              transitionTypes={["nav-forward"]}
+              className="truncate text-[13px] font-semibold leading-tight"
+            >
+              {authorName}
+            </Link>
+            <Link
+              href={post.href}
+              transitionTypes={["nav-forward"]}
+              className="truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted"
+            >
+              {formatEventDate(post.eventDate)}
+              {post.place ? (
+                <>
+                  <span aria-hidden className="px-1 text-border-strong">
+                    ·
+                  </span>
+                  {post.place}
+                </>
+              ) : null}
+            </Link>
+          </div>
+          <div className="-mr-3 shrink-0">
+            <PostMenu
+              id={post.id}
+              title={label}
+              href={post.href}
+              isAuthor={isAuthor}
+            />
+          </div>
+        </header>
+
+        {hasTitle && !textOnly ? (
+          <h3 className="mb-3 px-4 font-serif text-[19px] font-semibold leading-snug tracking-tight sm:px-0">
+            <Link href={post.href} transitionTypes={["nav-forward"]}>
+              {post.title}
+            </Link>
+          </h3>
+        ) : null}
+
+        {textOnly ? (
+          <TextCard post={post} variant="feed" />
+        ) : (
+          <div className="px-4 sm:px-0">
+            <PostCarousel
+              photos={post.photos}
+              seed={post.id}
+              title={label}
+              canLike={canLike}
+              onDoubleTap={() => like.setWanted(true)}
+              onOpen={() =>
+                router.push(post.href, { transitionTypes: ["nav-forward"] })
+              }
+              square
+            />
+          </div>
+        )}
+
+        {post.story && !textOnly ? (
+          <Link
+            href={post.href}
+            transitionTypes={["nav-forward"]}
+            className="mt-3 line-clamp-2 whitespace-pre-line break-words px-4 font-serif text-[14px] italic leading-relaxed text-foreground/80 sm:px-0"
+          >
+            {post.story}
+          </Link>
+        ) : null}
+
+        <div className="mx-4 mt-3 flex items-center gap-2 border-t border-border pt-0.5 sm:mx-0">
+          <div className="-ml-3 shrink-0">
+            <PostActions
+              relation={post.relation}
+              liked={like.liked}
+              likeCount={like.likedBy.length}
+              echoCount={echoCount}
+              gone={gone}
+              threadHref={post.href}
+              onHeart={() => like.setWanted(!like.liked)}
+              onEchoOpen={onOpenEchoes ? () => onOpenEchoes(mayAdd) : undefined}
+              people={post.companions}
+              viewerId={viewer.id}
+              compact
+            />
+          </div>
+        </div>
+        {/* The top line is when the Moment happened; this is when it was shared. */}
+        <p className="px-4 text-[10px] text-muted sm:px-0">
+          Shared{" "}
+          {/* Time ago needs the viewer's clock, so the browser corrects the server's text. */}
+          <time dateTime={post.sharedAt} suppressHydrationWarning>
+            {relativeTime(post.sharedAt)}
+          </time>
+        </p>
+        {like.error ? (
+          <p role="alert" className="px-4 text-sm text-danger sm:px-0">
+            {like.error}
+          </p>
+        ) : null}
+        {gone ? (
+          <p role="alert" className="px-4 text-sm text-danger sm:px-0">
+            {MESSAGES.momentGone}
+          </p>
+        ) : null}
+        {post.relation === "former_friend" ? (
+          <p className="px-4 text-xs text-muted sm:px-0">
+            {formerFriendLine(post.author.displayName)}
+          </p>
+        ) : null}
+      </article>
+    );
+  }
 
   return (
     <article aria-label={label} className="flex flex-col gap-3">
