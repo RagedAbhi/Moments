@@ -80,7 +80,7 @@ export function PostActions({
           aria-pressed={liked}
           disabled={heartOff}
           onClick={onHeart}
-          className={cn(buttonClass, liked && "text-danger")}
+          className={cn(buttonClass, liked && "text-accent")}
         >
           <span
             key={pops}

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
+import { Reveal } from "@/components/shell/page-motion";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageContainer } from "@/components/shell/page-container";
-import { PageMotion } from "@/components/shell/page-motion";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Photo, PhotoPlaceholder } from "@/components/ui/photo";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
+import { WordsTile } from "@/components/ui/words-tile";
 import { describePosts } from "@/lib/data/feed";
 import { listLifeline } from "@/lib/data/moments";
 import { toFeedPosts, type FeedPost } from "@/lib/hearth";
 import { momentLabel } from "@/lib/moment-label";
 import { verifySession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Lifeline" };
+export const metadata: Metadata = { title: "Journal" };
 
 // Design test (album look): your Lifeline tab. Every Moment you are in, newest first, under year and month headings.
 // It reads the existing `listLifeline` (oldest first) and turns it around; no new query.
@@ -74,24 +75,24 @@ function arrange(posts: FeedPost[]): Year[] {
   return years;
 }
 
-export default function LifelinePage() {
+export default function JournalPage() {
   return (
-    <PageMotion>
-      <Suspense
-        fallback={
-          <PageContainer width="feed">
-            <Skeleton className="flex flex-col gap-4">
-              <SkeletonBlock className="h-8 w-24" />
-              {Array.from({ length: 5 }, (_, i) => (
-                <SkeletonBlock key={i} className="h-16 w-full" />
-              ))}
-            </Skeleton>
-          </PageContainer>
-        }
-      >
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="h-8 w-24" />
+            {Array.from({ length: 5 }, (_, i) => (
+              <SkeletonBlock key={i} className="h-16 w-full" />
+            ))}
+          </Skeleton>
+        </PageContainer>
+      }
+    >
+      <Reveal>
         <Lifeline />
-      </Suspense>
-    </PageMotion>
+      </Reveal>
+    </Suspense>
   );
 }
 
@@ -107,10 +108,10 @@ async function Lifeline() {
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-8">
-      <h1 className="sr-only">Lifeline</h1>
+      <h1 className="sr-only">Journal</h1>
       {years.length === 0 ? (
         <EmptyState
-          title="Your Lifeline is empty"
+          title="Your Journal is empty"
           action={
             <Link href="/new" className={buttonClass("primary")}>
               New Moment
@@ -123,7 +124,7 @@ async function Lifeline() {
         years.map((year) => (
           <section key={year.year} className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-[26px] font-semibold tracking-tight">
+              <h2 className="font-serif text-page font-semibold tracking-tight">
                 {year.year}
               </h2>
               <span className="text-xs text-muted">
@@ -132,7 +133,7 @@ async function Lifeline() {
             </div>
             {year.groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
-                <h3 className="text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+                <h3 className="text-label font-medium uppercase text-muted">
                   {group.label}
                 </h3>
                 <ol className="ml-[18px] flex flex-col border-l border-border">
@@ -159,11 +160,11 @@ async function Lifeline() {
                             <span className="font-serif text-lg font-semibold leading-none">
                               {day ?? "–"}
                             </span>
-                            <span className="mt-0.5 text-[10px] text-muted">
+                            <span className="mt-0.5 text-label text-muted">
                               {weekday ?? ""}
                             </span>
                           </span>
-                          <span className="relative size-14 shrink-0 overflow-hidden rounded-[2px] bg-raised">
+                          <span className="relative size-14 shrink-0 overflow-hidden rounded-photo bg-raised">
                             {cover?.url ? (
                               <Photo
                                 src={cover.url}
@@ -176,10 +177,13 @@ async function Lifeline() {
                                 seed={cover.id}
                                 className="size-full"
                               />
-                            ) : null}
+                            ) : (
+                              // Only words, no photo: a quote mark tile instead of an empty square.
+                              <WordsTile className="text-lg" />
+                            )}
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="truncate font-serif text-[15px] font-semibold">
+                            <span className="truncate font-serif text-lead font-semibold">
                               {momentLabel(post.title, post.eventDate)}
                             </span>
                             <span className="truncate text-xs text-muted">

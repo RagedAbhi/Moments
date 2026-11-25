@@ -12,8 +12,9 @@ type Entry = { title: string; back?: string };
 // another shows a back arrow and its name. Any other address keeps the Moments mark.
 const PAGES: Record<string, Entry> = {
   "/circle": { title: "Circle" },
-  "/lifeline": { title: "Lifeline" },
+  "/journal": { title: "Journal" },
   "/search": { title: "Search", back: "/" },
+  "/profile/circle": { title: "Your Circle", back: "/profile" },
   "/profile": { title: "You" },
   "/notifications": { title: "Notifications", back: "/" },
   "/settings": { title: "Settings", back: "/profile" },

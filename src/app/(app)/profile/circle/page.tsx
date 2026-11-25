@@ -33,15 +33,8 @@ async function CircleList() {
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <Link
-          href="/profile"
-          className="inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground"
-        >
-          Back to your profile
-        </Link>
-        <h1 className="text-h1">Your Circle</h1>
-      </header>
+      {/* Design test: the page name and back arrow live in the top bar, like every other page. */}
+      <h1 className="sr-only">Your Circle</h1>
 
       {friends.length === 0 ? (
         <p className="py-8 text-muted">

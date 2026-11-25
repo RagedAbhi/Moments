@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageMotion } from "@/components/shell/page-motion";
+import { Reveal } from "@/components/shell/page-motion";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProfileFeed } from "@/components/profile/profile-feed";
@@ -13,8 +13,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import { countCircle } from "@/lib/data/friends";
 import { countAuthoredMoments } from "@/lib/data/moments";
-import { buttonClass } from "@/components/ui/button";
-import { EditIcon, SettingsIcon } from "@/components/ui/icons";
 import { loadProfilePosts } from "@/lib/profile";
 import { verifySession } from "@/lib/session";
 
@@ -29,21 +27,21 @@ type Props = { searchParams: Promise<{ tab?: string | string[] }> };
 
 export default function ProfilePage(props: Props) {
   return (
-    <PageMotion>
-      <Suspense
-        fallback={
-          <PageContainer width="feed">
-            <Skeleton className="flex flex-col gap-4">
-              <SkeletonBlock className="size-16 rounded-full" />
-              <SkeletonBlock className="h-6 w-1/3" />
-              <SkeletonBlock className="aspect-[3/1] w-full" />
-            </Skeleton>
-          </PageContainer>
-        }
-      >
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="size-16 rounded-full" />
+            <SkeletonBlock className="h-6 w-1/3" />
+            <SkeletonBlock className="aspect-[3/1] w-full" />
+          </Skeleton>
+        </PageContainer>
+      }
+    >
+      <Reveal>
         <Profile {...props} />
-      </Suspense>
-    </PageMotion>
+      </Reveal>
+    </Suspense>
   );
 }
 
@@ -59,56 +57,47 @@ async function Profile({ searchParams }: Props) {
 
   return (
     <PageContainer width="feed" className="flex flex-col gap-6">
-      <header className="relative flex flex-col items-center gap-1 text-center">
+      {/* Design test: a compact header. Picture on the left, name, username and the two numbers on one block,
+          Edit as a quiet text button. Settings is the gear in the top bar on this page. */}
+      <header className="flex items-center gap-4">
         <h1 className="sr-only">Your profile</h1>
-        <Link
-          href="/settings/profile"
-          className={buttonClass(
-            "secondary",
-            false,
-            "absolute right-0 top-0 min-h-9 gap-1.5 px-3 text-sm before:absolute before:-inset-1 before:content-['']",
-          )}
-        >
-          <EditIcon className="size-4" />
-          Edit
-        </Link>
-        {/* Design test: with your picture gone from the top bar, Settings is reached from the You page. */}
-        <Link
-          href="/settings"
-          transitionTypes={["nav-forward"]}
-          aria-label="Settings"
-          title="Settings"
-          className="press absolute left-0 top-0 -ml-2 -mt-1 inline-flex size-11 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-foreground"
-        >
-          <SettingsIcon className="size-5" />
-        </Link>
         <Avatar
           id={viewer.id}
           displayName={viewer.displayName}
-          size={96}
+          size={64}
           labelled={false}
         />
-        <p className="mt-2 font-serif text-h2 font-medium">
-          {viewer.displayName}
-        </p>
-        <p className="text-sm text-muted">@{viewer.username}</p>
-        <dl className="mt-4 grid w-full max-w-xs grid-cols-[1fr_auto_1fr] items-center">
-          <div className="flex flex-col items-center">
-            <dd className="text-xl font-semibold">{moments}</dd>
-            <dt className="text-sm text-muted">
-              {moments === 1 ? "Moment" : "Moments"}
-            </dt>
-          </div>
-          <span aria-hidden className="h-10 w-px bg-border" />
-          <Link
-            href="/profile/circle"
-            aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
-            className="press flex min-h-11 flex-col items-center"
-          >
-            <dd className="text-xl font-semibold">{count}</dd>
-            <dt className="text-sm text-muted">Circle</dt>
-          </Link>
-        </dl>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="truncate font-serif text-title font-semibold tracking-tight">
+            {viewer.displayName}
+          </p>
+          <p className="truncate text-xs text-muted">@{viewer.username}</p>
+          <dl className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-meta">
+            <div className="flex items-baseline gap-1">
+              <dd className="font-semibold">{moments}</dd>
+              <dt className="text-muted">
+                {moments === 1 ? "Moment" : "Moments"}
+              </dt>
+            </div>
+            <span aria-hidden className="text-border-strong">
+              ·
+            </span>
+            <Link
+              href="/profile/circle"
+              aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
+              className="press -my-2 flex items-baseline gap-1 py-2 hover:text-accent"
+            >
+              <dd className="font-semibold">{count}</dd>
+              <dt className="text-muted">in Circle</dt>
+            </Link>
+          </dl>
+        </div>
+        <Link
+          href="/settings/profile"
+          className="press -mr-2 inline-flex min-h-11 items-center self-start px-2 text-meta font-medium text-muted hover:text-foreground"
+        >
+          Edit
+        </Link>
       </header>
 
       <ProfileTabs tabs={TABS} active={tab} basePath="/profile" />

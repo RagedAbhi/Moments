@@ -239,7 +239,7 @@ function TabItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[10px] font-medium tracking-wide transition-colors duration-200 ease-out",
+        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-label font-medium tracking-normal transition-colors duration-200 ease-out",
         active ? "text-foreground" : "text-muted",
       )}
     >
@@ -395,6 +395,34 @@ function ProfileBody({
         size={36}
         labelled={false}
       />
+    </Link>
+  );
+}
+
+/**
+ * Design test: the Settings gear sits in the top bar, but only on your own profile (the You tab). The address is only
+ * known at request time on some pages, so it reads it inside Suspense and shows nothing until then.
+ */
+export function ProfileSettingsLink() {
+  return (
+    <Suspense fallback={null}>
+      <PathAwareSettingsLink />
+    </Suspense>
+  );
+}
+
+function PathAwareSettingsLink() {
+  const pathname = usePathname();
+  if (pathname !== "/profile") return null;
+  return (
+    <Link
+      href="/settings"
+      transitionTypes={["nav-forward"]}
+      aria-label="Settings"
+      title="Settings"
+      className="press relative inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-(--duration-fast) ease-(--ease-soft) hover:bg-raised hover:text-foreground"
+    >
+      <SettingsIcon className="size-6" />
     </Link>
   );
 }

@@ -13,9 +13,12 @@ async function Content() {
     <SubPage title="Appearance" intro="A familiar feeling, in any light.">
       <AppearanceChoices />
       <section className="flex flex-col gap-2">
-        <h2 className="text-h3 font-sans">When the theme changes</h2>
+        <h2 className="text-label font-medium uppercase text-muted">
+          When the theme changes
+        </h2>
         <p className="text-muted">
-          Ink spreads across the screen. Normal switches at once. Your choice is remembered on this device.
+          Ink spreads across the screen. Normal switches at once. Your choice is
+          remembered on this device.
         </p>
         <ThemeEffectToggle className="self-start" />
       </section>

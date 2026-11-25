@@ -12,6 +12,7 @@ import {
   SearchIcon,
 } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
+import { WordsTile } from "@/components/ui/words-tile";
 import type { SearchResult } from "@/lib/data/search";
 import { formatEventDate } from "@/lib/event-date";
 
@@ -50,7 +51,7 @@ function writeRecent(key: string, list: string[]) {
   }
 }
 
-const LABEL = "text-[10px] font-medium uppercase tracking-[0.1em] text-muted";
+const LABEL = "text-label font-medium uppercase text-muted";
 const ROW =
   "press flex w-full items-center gap-3 py-2 text-left hover:bg-raised/40";
 
@@ -178,7 +179,7 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
         </button>
       </div>
 
-      <div className="flex flex-col gap-6 px-5 pb-10 pt-4">
+      <div className="flex flex-col gap-6 px-4 pb-10 pt-4">
         {!active ? (
           recent.length > 0 ? (
             <section>
@@ -257,7 +258,7 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
                         onClick={() => remember(query)}
                         className={ROW}
                       >
-                        <span className="relative size-11 shrink-0 overflow-hidden rounded-[2px] bg-raised">
+                        <span className="relative size-11 shrink-0 overflow-hidden rounded-photo bg-raised">
                           {m.cover ? (
                             <Photo
                               src={m.cover}
@@ -265,7 +266,9 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
                               seed={m.id}
                               fit="fill"
                             />
-                          ) : null}
+                          ) : (
+                            <WordsTile className="text-base" />
+                          )}
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="truncate font-serif text-sm font-semibold">

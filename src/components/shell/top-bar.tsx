@@ -2,7 +2,12 @@ import { Suspense } from "react";
 import { ThemeSwitch } from "@/components/ui/theme-toggle";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
-import { BellLink, NavLinks, SearchLink } from "./nav-links";
+import {
+  BellLink,
+  NavLinks,
+  ProfileSettingsLink,
+  SearchLink,
+} from "./nav-links";
 import { ProfileSlot } from "./profile-slot";
 import { TopBarTitle, TopBarTitleFallback } from "./top-bar-title";
 
@@ -42,6 +47,7 @@ export function TopBar({
           <div className="hidden md:block">
             <ThemeSwitch />
           </div>
+          <ProfileSettingsLink />
           <SearchLink />
           <BellLink badges={badges} />
           {/* Design test: on phones your picture moved to the tab bar (You); wide screens keep it here. */}

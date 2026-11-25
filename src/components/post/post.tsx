@@ -97,10 +97,10 @@ function TextCard({
     (post.story?.length ?? 0) > 240 ||
     (post.story?.split("\n").length ?? 0) > 6;
   return (
-    <div className="px-4 sm:px-0">
+    <div>
       <div className="flex flex-col gap-2">
         {hasTitle ? (
-          <Heading className="font-serif text-h3 font-medium">
+          <Heading className="font-serif text-title font-semibold tracking-tight">
             {variant === "feed" ? (
               <Link href={post.href}>{post.title}</Link>
             ) : (
@@ -113,7 +113,7 @@ function TextCard({
         {post.story ? (
           <p
             className={cn(
-              "whitespace-pre-line break-words font-serif text-lg leading-relaxed",
+              "whitespace-pre-line break-words font-serif text-lead italic leading-relaxed text-foreground/80",
               variant === "feed" && "line-clamp-6",
             )}
           >
@@ -203,7 +203,7 @@ export function Post({
     <PostMosaic photos={post.photos} href={post.href} title={label} />
   ) : (
     // A single photo sits inside the side margins with rounded corners. On the Moment page a strip of thumbnails follows.
-    <div className="px-4 sm:px-0 [&>*]:rounded-2xl">
+    <div className="[&>*]:rounded-2xl">
       <PostCarousel
         photos={post.photos}
         seed={post.id}
@@ -228,7 +228,7 @@ export function Post({
         data-post-id={post.id}
         className={cn("flex flex-col", flash && "post-highlight")}
       >
-        <header className="mb-2 flex items-center gap-2.5 px-4 sm:px-0">
+        <header className="mb-2 flex items-center gap-2.5">
           <Link
             href={authorHref}
             transitionTypes={["nav-forward"]}
@@ -242,14 +242,14 @@ export function Post({
             <Link
               href={authorHref}
               transitionTypes={["nav-forward"]}
-              className="truncate text-[13px] font-semibold leading-tight"
+              className="truncate text-meta font-semibold leading-tight"
             >
               {authorName}
             </Link>
             <Link
               href={post.href}
               transitionTypes={["nav-forward"]}
-              className="truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted"
+              className="truncate text-label font-medium uppercase text-muted"
             >
               {formatEventDate(post.eventDate)}
               {post.place ? (
@@ -273,7 +273,7 @@ export function Post({
         </header>
 
         {hasTitle && !textOnly ? (
-          <h3 className="mb-3 px-4 font-serif text-[19px] font-semibold leading-snug tracking-tight sm:px-0">
+          <h3 className="mb-3 font-serif text-title font-semibold leading-snug tracking-tight">
             <Link href={post.href} transitionTypes={["nav-forward"]}>
               {post.title}
             </Link>
@@ -283,7 +283,7 @@ export function Post({
         {textOnly ? (
           <TextCard post={post} variant="feed" />
         ) : (
-          <div className="px-4 sm:px-0">
+          <div>
             <PostCarousel
               photos={post.photos}
               seed={post.id}
@@ -302,13 +302,13 @@ export function Post({
           <Link
             href={post.href}
             transitionTypes={["nav-forward"]}
-            className="mt-3 line-clamp-2 whitespace-pre-line break-words px-4 font-serif text-[14px] italic leading-relaxed text-foreground/80 sm:px-0"
+            className="mt-3 line-clamp-2 whitespace-pre-line break-words font-serif text-sm italic leading-relaxed text-foreground/80"
           >
             {post.story}
           </Link>
         ) : null}
 
-        <div className="mx-4 mt-3 flex items-center gap-2 border-t border-border pt-0.5 sm:mx-0">
+        <div className="mt-1 flex items-center gap-2">
           <div className="-ml-3 shrink-0">
             <PostActions
               relation={post.relation}
@@ -326,7 +326,7 @@ export function Post({
           </div>
         </div>
         {/* The top line is when the Moment happened; this is when it was shared. */}
-        <p className="px-4 text-[10px] text-muted sm:px-0">
+        <p className="text-label tracking-normal text-muted">
           Shared{" "}
           {/* Time ago needs the viewer's clock, so the browser corrects the server's text. */}
           <time dateTime={post.sharedAt} suppressHydrationWarning>
@@ -334,17 +334,17 @@ export function Post({
           </time>
         </p>
         {like.error ? (
-          <p role="alert" className="px-4 text-sm text-danger sm:px-0">
+          <p role="alert" className="text-sm text-danger">
             {like.error}
           </p>
         ) : null}
         {gone ? (
-          <p role="alert" className="px-4 text-sm text-danger sm:px-0">
+          <p role="alert" className="text-sm text-danger">
             {MESSAGES.momentGone}
           </p>
         ) : null}
         {post.relation === "former_friend" ? (
-          <p className="px-4 text-xs text-muted sm:px-0">
+          <p className="text-xs text-muted">
             {formerFriendLine(post.author.displayName)}
           </p>
         ) : null}
@@ -355,7 +355,7 @@ export function Post({
   return (
     <article aria-label={label} className="flex flex-col gap-3">
       {feed ? (
-        <header className="flex items-center gap-3 px-4 sm:px-0">
+        <header className="flex items-center gap-3">
           <Avatar {...post.author} size={feed ? 48 : 36} labelled={false} />
           <div className="min-w-0 flex-1">
             <p className="truncate">
@@ -390,14 +390,14 @@ export function Post({
 
       {/* In the feed the words come first and the photos after, as in the Figma. On the Moment page the photo leads. */}
       {feed && !textOnly ? (
-        <div className="px-4 sm:px-0">
+        <div>
           <PostCaption post={post} variant={variant} />
         </div>
       ) : null}
       {media}
 
       {feed ? null : (
-        <div className="flex flex-col gap-2 px-4 sm:px-0">
+        <div className="flex flex-col gap-2">
           {textOnly ? null : (
             <PostCaption post={post} variant={variant} part="title" />
           )}
@@ -421,7 +421,7 @@ export function Post({
         </div>
       )}
 
-      <div className="flex flex-col gap-1 px-4 sm:px-0">
+      <div className="flex flex-col gap-1">
         <PostActions
           relation={post.relation}
           liked={like.liked}

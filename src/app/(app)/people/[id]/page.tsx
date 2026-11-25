@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageMotion } from "@/components/shell/page-motion";
+import { Reveal } from "@/components/shell/page-motion";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -32,21 +32,21 @@ type Props = {
 
 export default function FriendProfilePage(props: Props) {
   return (
-    <PageMotion>
-      <Suspense
-        fallback={
-          <PageContainer width="feed">
-            <Skeleton className="flex flex-col gap-4">
-              <SkeletonBlock className="size-16 rounded-full" />
-              <SkeletonBlock className="h-6 w-1/3" />
-              <SkeletonBlock className="aspect-[3/1] w-full" />
-            </Skeleton>
-          </PageContainer>
-        }
-      >
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="size-16 rounded-full" />
+            <SkeletonBlock className="h-6 w-1/3" />
+            <SkeletonBlock className="aspect-[3/1] w-full" />
+          </Skeleton>
+        </PageContainer>
+      }
+    >
+      <Reveal>
         <FriendProfile {...props} />
-      </Suspense>
-    </PageMotion>
+      </Reveal>
+    </Suspense>
   );
 }
 
@@ -76,18 +76,21 @@ async function FriendProfile({ params, searchParams }: Props) {
       >
         Back to your Circle
       </Link>
-      <header className="flex flex-col items-center gap-1 text-center">
+      {/* Design test: the same compact header as your own profile. */}
+      <header className="flex items-center gap-4">
         <Avatar
           id={friend.id}
           displayName={friend.displayName}
-          size={96}
+          size={64}
           labelled={false}
         />
-        <h1 className="mt-2 font-serif text-h2 font-medium">
-          {friend.displayName}
-        </h1>
-        <p className="text-sm text-muted">@{friend.username}</p>
-        <div className="mt-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="truncate font-serif text-title font-semibold tracking-tight">
+            {friend.displayName}
+          </h1>
+          <p className="truncate text-xs text-muted">@{friend.username}</p>
+        </div>
+        <div className="shrink-0">
           <FriendActions
             friend={{ id: friend.id, displayName: friend.displayName }}
           />

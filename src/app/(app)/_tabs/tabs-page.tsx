@@ -1,5 +1,4 @@
 import { TabPager } from "@/components/shell/tab-pager";
-import { PageMotion } from "@/components/shell/page-motion";
 import { CircleView } from "./circle-view";
 import { HearthView } from "./hearth-view";
 
@@ -16,11 +15,9 @@ export function TabsPage({
   }>;
 }) {
   return (
-    <PageMotion>
-      <TabPager
-        hearth={<HearthView searchParams={searchParams} />}
-        circle={<CircleView />}
-      />
-    </PageMotion>
+    <TabPager
+      hearth={<HearthView searchParams={searchParams} />}
+      circle={<CircleView />}
+    />
   );
 }

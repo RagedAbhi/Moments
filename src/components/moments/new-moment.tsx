@@ -389,7 +389,7 @@ export function NewMoment({
           // Photo first: an empty square the size of the finished post, with the two ways to add photos.
           <div
             className={cn(
-              "flex aspect-square w-full flex-col items-center justify-center gap-3.5 rounded-[3px] bg-card ring-1",
+              "flex aspect-square w-full flex-col items-center justify-center gap-3.5 rounded-photo bg-card ring-1",
               dragging ? "ring-accent" : "ring-border",
             )}
           >
@@ -403,7 +403,7 @@ export function NewMoment({
               <button
                 type="button"
                 onClick={() => cameraInput.current?.click()}
-                className="press inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] font-medium hover:bg-raised"
+                className="press inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-meta font-medium hover:bg-raised"
               >
                 <CameraIcon className="size-4" />
                 Camera
@@ -412,7 +412,7 @@ export function NewMoment({
                 type="button"
                 aria-label="Add photos"
                 onClick={() => fileInput.current?.click()}
-                className="press inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background"
+                className="press inline-flex h-9 items-center rounded-full bg-foreground px-4 text-meta font-semibold text-background"
               >
                 Choose photos
               </button>
@@ -437,7 +437,7 @@ export function NewMoment({
           autoComplete="off"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          className="mt-5 w-full border-0 bg-transparent p-0 font-serif text-[19px] font-semibold tracking-tight text-foreground outline-none placeholder:text-muted/70"
+          className="mt-5 w-full border-0 bg-transparent p-0 font-serif text-title font-semibold tracking-tight text-foreground outline-none placeholder:text-muted/70"
         />
         {shown.title ? (
           <p className="text-sm text-danger">{shown.title}</p>
@@ -451,7 +451,7 @@ export function NewMoment({
           placeholder="What happened?"
           value={story}
           onChange={(event) => setStory(event.target.value)}
-          className="mt-1.5 w-full resize-none border-0 bg-transparent p-0 font-serif text-[15px] italic leading-relaxed text-foreground/85 outline-none placeholder:text-muted/70"
+          className="mt-1.5 w-full resize-none border-0 bg-transparent p-0 font-serif text-lead italic leading-relaxed text-foreground/85 outline-none placeholder:text-muted/70"
         />
         {shown.story ? (
           <p className="text-sm text-danger">{shown.story}</p>
@@ -525,7 +525,7 @@ export function NewMoment({
               autoComplete="off"
               value={place}
               onChange={(event) => setPlace(event.target.value)}
-              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-none placeholder:text-muted"
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-meta text-foreground outline-none placeholder:text-muted"
             />
           </label>
           {shown.place ? (
@@ -537,7 +537,7 @@ export function NewMoment({
             aria-label="Who was there"
             aria-expanded={panel === "who"}
             onClick={() => setPanel("who")}
-            className="press flex min-h-12 items-center gap-3 border-b border-border text-left text-[13px]"
+            className="press flex min-h-12 items-center gap-3 border-b border-border text-left text-meta"
           >
             {people.length > 0 ? (
               <span aria-hidden className="flex shrink-0 pr-1.5">

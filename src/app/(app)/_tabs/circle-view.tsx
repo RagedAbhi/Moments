@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Reveal } from "@/components/shell/page-motion";
 import { CircleSearch } from "@/components/circle/circle-search";
 import { FriendRow } from "@/components/circle/friend-row";
 import {
@@ -24,7 +25,9 @@ export function CircleView() {
         </PageContainer>
       }
     >
-      <Circle />
+      <Reveal>
+        <Circle />
+      </Reveal>
     </Suspense>
   );
 }
@@ -52,7 +55,7 @@ async function Circle() {
       >
         <h2
           id="requests-heading"
-          className="flex items-center gap-2 text-h3 font-sans"
+          className="flex items-center gap-2 text-label font-medium uppercase text-muted"
         >
           Friend requests{waiting > 0 ? ` (${waiting})` : ""}
         </h2>
@@ -64,8 +67,10 @@ async function Circle() {
         ) : null}
         {requests.incoming.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted">Waiting on you</h3>
-            <ul className="divide-y divide-border rounded-lg bg-card px-4">
+            <h3 className="text-label font-medium uppercase text-muted">
+              Waiting on you
+            </h3>
+            <ul className="divide-y divide-border border-y border-border">
               {requests.incoming.map((person) => (
                 <IncomingRequestRow
                   key={person.id}
@@ -78,8 +83,10 @@ async function Circle() {
         ) : null}
         {requests.outgoing.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted">Waiting on them</h3>
-            <ul className="divide-y divide-border rounded-lg bg-card px-4">
+            <h3 className="text-label font-medium uppercase text-muted">
+              Waiting on them
+            </h3>
+            <ul className="divide-y divide-border border-y border-border">
               {requests.outgoing.map((person) => (
                 <OutgoingRequestRow key={person.id} person={person} />
               ))}
@@ -89,7 +96,10 @@ async function Circle() {
       </section>
 
       <section aria-labelledby="circle-heading" className="flex flex-col gap-2">
-        <h2 id="circle-heading" className="font-sans text-h3">
+        <h2
+          id="circle-heading"
+          className="text-label font-medium uppercase text-muted"
+        >
           Your Circle ({friends.length})
         </h2>
         {friends.length === 0 ? (

@@ -109,7 +109,7 @@ export function PostCarousel({
         <div
           className={cn(
             "relative overflow-hidden bg-border",
-            square ? "rounded-[3px] ring-1 ring-border" : "sm:rounded-lg",
+            square ? "rounded-photo ring-1 ring-border" : "sm:rounded-lg",
           )}
           style={{ aspectRatio: String(ratio) }}
           onClick={tap}

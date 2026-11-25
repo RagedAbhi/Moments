@@ -55,20 +55,21 @@ function Row({
     <li>
       <Link
         href={href}
-        className="press flex min-h-16 items-center gap-3 rounded-control border border-border bg-card px-4 py-2 hover:bg-raised"
+        transitionTypes={["nav-forward"]}
+        className="press flex min-h-14 items-center gap-3 py-2 transition-colors hover:text-accent"
       >
         <span
           aria-hidden
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent"
+          className="inline-flex size-9 shrink-0 items-center justify-center text-muted"
         >
           {icon}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{title}</span>
-          <span className="block truncate text-sm text-muted">{line}</span>
+          <span className="block text-sm font-medium">{title}</span>
+          <span className="block truncate text-xs text-muted">{line}</span>
         </span>
         {mark ? (
-          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-label font-medium uppercase text-accent">
             {mark}
           </span>
         ) : null}
@@ -81,10 +82,10 @@ function Row({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-accent">
-        {title}
-      </h2>
-      <ul className="flex flex-col gap-2">{children}</ul>
+      <h2 className="text-label font-medium uppercase text-muted">{title}</h2>
+      <ul className="flex flex-col divide-y divide-border border-y border-border">
+        {children}
+      </ul>
     </section>
   );
 }

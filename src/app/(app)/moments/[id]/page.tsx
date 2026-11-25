@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageMotion } from "@/components/shell/page-motion";
+import { Reveal } from "@/components/shell/page-motion";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { HideChrome } from "@/components/shell/hide-chrome";
@@ -26,20 +26,20 @@ export const metadata: Metadata = { title: "Moment" };
 
 export default function MomentPage(props: PageProps<"/moments/[id]">) {
   return (
-    <PageMotion>
-      <Suspense
-        fallback={
-          <PageContainer width="feed">
-            <Skeleton className="flex flex-col gap-4">
-              <SkeletonBlock className="h-9 w-2/3" />
-              <SkeletonBlock className="h-64 w-full" />
-            </Skeleton>
-          </PageContainer>
-        }
-      >
+    <Suspense
+      fallback={
+        <PageContainer width="feed">
+          <Skeleton className="flex flex-col gap-4">
+            <SkeletonBlock className="h-9 w-2/3" />
+            <SkeletonBlock className="h-64 w-full" />
+          </Skeleton>
+        </PageContainer>
+      }
+    >
+      <Reveal>
         <Moment {...props} />
-      </Suspense>
-    </PageMotion>
+      </Reveal>
+    </Suspense>
   );
 }
 

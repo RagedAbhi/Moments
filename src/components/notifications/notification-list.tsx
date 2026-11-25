@@ -266,7 +266,7 @@ export function NotificationList({
         {announce}
       </p>
 
-      <ul className="flex flex-col">
+      <ul className="flex flex-col divide-y divide-border">
         {items.map((item) => {
           const href = notificationHref(item);
           return (

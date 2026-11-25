@@ -25,10 +25,10 @@ export function ProfileTabs({
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "press -mb-px inline-flex min-h-11 flex-1 items-center justify-center border-b-2 text-sm transition-colors duration-(--duration-fast) ease-(--ease-soft)",
+              "press -mb-px inline-flex min-h-11 flex-1 items-center justify-center border-b-2 text-label font-medium uppercase transition-colors duration-(--duration-fast) ease-(--ease-soft)",
               current
-                ? "border-accent font-semibold text-foreground"
-                : "border-transparent font-medium text-muted hover:text-foreground",
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted hover:text-foreground",
             )}
           >
             {tab.label}

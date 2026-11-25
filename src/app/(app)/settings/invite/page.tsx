@@ -18,7 +18,9 @@ async function Content() {
       <CreateInvite />
       {invites.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted">Open links</h2>
+          <h2 className="text-label font-medium uppercase text-muted">
+            Open links
+          </h2>
           <ul className="divide-y divide-border">
             {invites.map((invite) => (
               <InviteRow

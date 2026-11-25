@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Reveal } from "@/components/shell/page-motion";
 import { Suspense } from "react";
 import { InstallBanner } from "@/components/install/install-banner";
 import { FeedList } from "@/components/post/feed-list";
@@ -42,7 +43,9 @@ export function HearthView(props: {
         </PageContainer>
       }
     >
-      <Hearth {...props} />
+      <Reveal>
+        <Hearth {...props} />
+      </Reveal>
     </Suspense>
   );
 }
@@ -69,12 +72,12 @@ async function Hearth({
     <PageContainer width="feed" className="flex flex-col gap-8">
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
-      <h1 className="sr-only">The Hearth</h1>
+      <h1 className="sr-only">Album</h1>
       <InstallBanner />
       <OnThisDay />
       {posts.length === 0 ? (
         <EmptyState
-          title="The Hearth is empty"
+          title="Your Album is empty"
           action={
             <Link href="/new" className={buttonClass("primary")}>
               New Moment

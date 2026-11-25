@@ -150,6 +150,23 @@
   --text-base--line-height: 1.6;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.4;
+
+  /*
+    Design test (album look): the small named scale every screen shares, so pages stop drifting apart.
+    label: section labels and the date line (small capitals). lead: captions and text Moments. title: a Moment's
+    title in a list or card. page: the big year on Lifeline.
+  */
+  --text-label: 0.625rem;
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.1em;
+  --text-lead: 0.9375rem;
+  --text-lead--line-height: 1.55;
+  --text-title: 1.1875rem;
+  --text-title--line-height: 1.3;
+  --text-page: 1.625rem;
+  --text-page--line-height: 1.15;
+  /* Photos and thumbnails everywhere: a print with barely rounded corners. */
+  --radius-photo: 4px;
 }
 
 @layer base {
@@ -485,6 +502,17 @@
 }
 ::view-transition-new(.nav-back) {
   animation: 340ms var(--ease-sheet) both vt-pop-in;
+}
+/* Any page change with no direction: the old page fades quickly, the new one fades up a few pixels. */
+::view-transition-old(.page) {
+  animation: 120ms ease-out both vt-fade-out;
+}
+::view-transition-new(.page) {
+  animation: 200ms ease-out 40ms both vt-fade-rise;
+}
+/* Real content replacing a skeleton. */
+::view-transition-new(.reveal) {
+  animation: 240ms ease-out both vt-fade-rise;
 }
 ::view-transition-old(.tab) {
   animation: 140ms ease-out both vt-fade-out;
