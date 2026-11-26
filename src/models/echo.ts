@@ -23,6 +23,8 @@ echoSchema.index({ momentId: 1, createdAt: 1, _id: 1 });
 echoSchema.index({ momentId: 1, mentionIds: 1 });
 // The "Mentioned in" list (AC-7, AC-16).
 echoSchema.index({ mentionIds: 1, createdAt: -1, _id: -1 });
+// Spec 0024: the admin console lists every Echo, newest first.
+echoSchema.index({ createdAt: -1, _id: -1 });
 
 export type EchoDoc = InferSchemaType<typeof echoSchema>;
 export const Echo: Model<EchoDoc> = (models.Echo as Model<EchoDoc>) ?? model<EchoDoc>("Echo", echoSchema);

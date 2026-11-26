@@ -3,8 +3,11 @@ import { connectDb } from "@/lib/db";
 import { Friendship } from "@/models/friendship";
 import { User } from "@/models/user";
 import { isEmailConfirmedElsewhere } from "./account";
+import { recordAuditBestEffort } from "./audit";
 import { DataError } from "./errors";
+import { isHeld } from "./hold-check";
 import { parseObjectId } from "./ids";
+import { finishAccountDeletion } from "./account-deletion";
 import { markInviteUsedBy, redeemInvite, releaseInvite } from "./invites";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password";
 import {
@@ -53,7 +56,8 @@ export type CreatedUser = {
 export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
   const username = normalizeUsername(input.username);
   if (!isValidUsername(username)) throw new DataError("INVALID_USERNAME");
-  if (!isValidDisplayName(input.displayName)) throw new DataError("INVALID_DISPLAY_NAME");
+  if (!isValidDisplayName(input.displayName))
+    throw new DataError("INVALID_DISPLAY_NAME");
   if (!isValidPassword(input.password)) throw new DataError("INVALID_PASSWORD");
 
   let email: string | undefined;
@@ -64,11 +68,15 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
 
   await connectDb();
   // Spec 0017 AC-3: only a CONFIRMED address on another account blocks this one.
-  if (email && (await isEmailConfirmedElsewhere(email))) throw new DataError("EMAIL_TAKEN");
+  if (email && (await isEmailConfirmedElsewhere(email)))
+    throw new DataError("EMAIL_TAKEN");
 
   // Hash first: it is the slow step, and the invite should be held for as short a time as possible.
   const passwordHash = await hashPassword(input.password);
-  const invite = input.inviteToken === undefined ? null : await redeemInvite(input.inviteToken);
+  const invite =
+    input.inviteToken === undefined
+      ? null
+      : await redeemInvite(input.inviteToken);
 
   // Spec 0017: an account with an email is pending until it is confirmed. It owns nothing, so an invite's
   // friendship waits for the confirmation (`pendingInviterId`, used by `verifyEmail`).
@@ -97,9 +105,19 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
     try {
       if (!pending) {
         // The newcomer is brand new, so no friendship row can exist for this pair yet.
-        const { userIds, pairKey } = friendshipPair(invite.inviterId.toString(), user._id.toString());
+        const { userIds, pairKey } = friendshipPair(
+          invite.inviterId.toString(),
+          user._id.toString(),
+        );
         const now = new Date();
-        await Friendship.create({ userIds, pairKey, requesterId: invite.inviterId, status: "accepted", createdAt: now, respondedAt: now });
+        await Friendship.create({
+          userIds,
+          pairKey,
+          requesterId: invite.inviterId,
+          status: "accepted",
+          createdAt: now,
+          respondedAt: now,
+        });
       }
       await markInviteUsedBy(invite.id, user._id);
     } catch (error) {
@@ -110,12 +128,37 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
     }
   }
 
-  return { id: user._id.toString(), sessionVersion: user.sessionVersion, pending, ...(email ? { email } : {}) };
+  return {
+    id: user._id.toString(),
+    sessionVersion: user.sessionVersion,
+    pending,
+    ...(email ? { email } : {}),
+  };
 }
 
-export type VerifiedLogin = { pending?: false; id: string; sessionVersion: number };
+export type VerifiedLogin = {
+  pending?: false;
+  deletedRestorable?: false;
+  id: string;
+  sessionVersion: number;
+};
+/**
+ * Spec 0021 AC-7: the right password for an account deleted less than 14 days ago. No session is made. The caller
+ * sends the person to the Restore my account page. Every other caller must treat this as a refusal.
+ */
+export type DeletedRestorableLogin = {
+  deletedRestorable: true;
+  pending?: false;
+  id: string;
+};
 /** Spec 0017 AC-4: the right password, but the email is not confirmed yet. No session is made for this. */
-export type PendingLogin = { pending: true; id: string; username: string; maskedEmail: string };
+export type PendingLogin = {
+  pending: true;
+  deletedRestorable?: false;
+  id: string;
+  username: string;
+  maskedEmail: string;
+};
 
 /**
  * Public, throttled (AC-13). A wrong username and a wrong password give the same
@@ -124,15 +167,28 @@ export type PendingLogin = { pending: true; id: string; username: string; masked
  * Spec 0017 AC-4: a pending account with the right password gets the `PendingLogin` result, not a
  * session, and it is not counted as a failure.
  */
-export async function verifyLogin(input: { username: string; password: string; ip: string }): Promise<VerifiedLogin | PendingLogin> {
-  return checkCredentials(input);
+export async function verifyLogin(input: {
+  username: string;
+  password: string;
+  ip: string;
+  userAgent?: string;
+}): Promise<VerifiedLogin | PendingLogin | DeletedRestorableLogin> {
+  return checkCredentials(input, { audit: true });
 }
 
 /**
  * The shared, throttled password check. `verifyLogin` and `changePendingEmail` both use it so they
  * share one limit and one wrong credentials answer.
  */
-export async function checkCredentials(input: { username: string; password: string; ip: string }): Promise<VerifiedLogin | PendingLogin> {
+export async function checkCredentials(
+  input: {
+    username: string;
+    password: string;
+    ip: string;
+    userAgent?: string;
+  },
+  options: { audit?: boolean } = {},
+): Promise<VerifiedLogin | PendingLogin | DeletedRestorableLogin> {
   const username = normalizeUsername(input.username);
   const keys = [ipKey(input.ip), userKey(username)];
 
@@ -140,17 +196,55 @@ export async function checkCredentials(input: { username: string; password: stri
   await connectDb();
 
   // Oversized passwords are refused before hashing so they cannot be used to burn CPU.
-  const user = isValidUsername(username) && isValidPassword(input.password) ? await User.findOne({ username }) : null;
+  // deleted:ok the sign in check itself decides what a deleted account gets (spec 0021 AC-7)
+  const user =
+    isValidUsername(username) && isValidPassword(input.password)
+      ? await User.findOne({ username })
+      : null;
 
-  const ok = user ? await verifyPassword(user.passwordHash, input.password) : await verifyAgainstDummy(input.password);
+  const ok = user
+    ? await verifyPassword(user.passwordHash, input.password)
+    : await verifyAgainstDummy(input.password);
+
+  // Spec 0023 AC-8. A refused try for a real account is a line (best effort); an unknown name writes nothing.
+  const failedLine = (state?: "pending" | "deleted") =>
+    options.audit && user
+      ? recordAuditBestEffort({
+          actor: { kind: "user", id: user._id },
+          kind: "user.sign_in_failed",
+          target: { kind: "session" },
+          subjectIds: [user._id],
+          detail: state ? `state=${state}` : undefined,
+          ip: input.ip,
+          userAgent: (input.userAgent ?? "").slice(0, 200),
+        })
+      : Promise.resolve();
 
   if (!user || !ok) {
     await recordFailure(keys);
+    await failedLine(user?.deletedAt ? "deleted" : user?.pendingUntil ? "pending" : undefined);
+    throw new DataError("INVALID_CREDENTIALS");
+  }
+
+  if (user.deletedAt) {
+    // Spec 0021 AC-7: within the undo window the right password leads to Restore my account. After it, the same
+    // plain refusal as a wrong password, and not a throttle failure (the password was right).
+    // Spec 0025 AC-7. A held account is treated like one past its window: no Restore is offered, and nothing says why.
+    if (user.undoUntil && user.undoUntil.getTime() > Date.now() && !(await isHeld({ kind: "user", id: user._id }))) {
+      await finishAccountDeletion(user._id.toString()); // the batch must be complete before it can be restored
+      return { deletedRestorable: true, id: user._id.toString() };
+    }
+    await failedLine("deleted");
     throw new DataError("INVALID_CREDENTIALS");
   }
 
   if (user.pendingUntil) {
-    return { pending: true, id: user._id.toString(), username: user.username, maskedEmail: maskEmail(user.email ?? "") };
+    return {
+      pending: true,
+      id: user._id.toString(),
+      username: user.username,
+      maskedEmail: maskEmail(user.email ?? ""),
+    };
   }
 
   await User.updateOne({ _id: user._id }, { $set: { lastSeenAt: new Date() } });
@@ -158,20 +252,31 @@ export async function checkCredentials(input: { username: string; password: stri
 }
 
 function isDuplicateKey(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: number }).code === 11000;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: number }).code === 11000
+  );
 }
 
 /**
  * Spec 0018 AC-19. Changes the display name. The name is checked by the same rule as sign up (1 to 40
  * characters after trimming, no control characters). An unknown id is NOT_FOUND. Returns the saved name.
  */
-export async function changeDisplayName(userId: string, displayName: string): Promise<string> {
-  if (!isValidDisplayName(displayName)) throw new DataError("INVALID_DISPLAY_NAME");
+export async function changeDisplayName(
+  userId: string,
+  displayName: string,
+): Promise<string> {
+  if (!isValidDisplayName(displayName))
+    throw new DataError("INVALID_DISPLAY_NAME");
   const id = parseObjectId(userId);
   if (!id) throw new DataError("NOT_FOUND");
   await connectDb();
   const trimmed = displayName.trim();
-  const result = await User.updateOne({ _id: id }, { $set: { displayName: trimmed } });
+  const result = await User.updateOne(
+    { _id: id },
+    { $set: { displayName: trimmed } },
+  );
   if (result.matchedCount === 0) throw new DataError("NOT_FOUND");
   return trimmed;
 }

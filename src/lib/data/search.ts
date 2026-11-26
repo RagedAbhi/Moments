@@ -7,7 +7,7 @@ import { Moment } from "@/models/moment";
 import { User } from "@/models/user";
 import { DataError } from "./errors";
 import { describePosts } from "./feed";
-import { searchPeople, type PersonResult } from "./friends";
+import { personFrom, searchPeople, type PersonResult } from "./friends";
 import { parseObjectId } from "./ids";
 import { hydrate } from "./moments";
 
@@ -128,11 +128,12 @@ export async function searchAll(
 
   const authorIds = [...new Set([...echoHit.values()].map((e) => e.authorId))];
   const authors = authorIds.length
-    ? await User.find({ _id: { $in: authorIds } })
-        .select({ displayName: 1 })
+    ? // deleted:ok names only: an Echo by a deleted account is shown as Former member (spec 0021 AC-9).
+      await User.find({ _id: { $in: authorIds } })
+        .select({ displayName: 1, deletedAt: 1 })
         .lean()
     : [];
-  const nameOf = new Map(authors.map((u) => [String(u._id), u.displayName]));
+  const authorById = new Map(authors.map((u) => [String(u._id), u]));
 
   const moments: SearchMoment[] = posts.map((post) => {
     const hit = echoHit.get(post.id);
@@ -147,7 +148,8 @@ export async function searchAll(
             author:
               hit.authorId === viewerId
                 ? "You"
-                : (nameOf.get(hit.authorId) ?? "Someone"),
+                : personFrom(hit.authorId, authorById.get(hit.authorId))
+                    .displayName,
             text: hit.text,
           }
         : undefined,

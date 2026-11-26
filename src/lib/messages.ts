@@ -10,17 +10,54 @@ export const MESSAGES = {
   displayNameInvalid: "Enter a name between 1 and 40 characters.",
   passwordInvalid: "Use 8 to 128 characters.",
   wrongCurrentPassword: "That is not your current password.",
+  // Delete my account and Restore my account (spec 0021)
+  // Admin sign in (spec 0022)
+  adminWrongCode: "That code is not right. Check the email and try again.",
+  adminCodeGone: "That code no longer works. Sign in again to get a new one.",
+  auditFailed: "Something went wrong, nothing was changed. Please try again.",
+  adminMailFailed: "We could not send the code. Please try again.",
+  // Admin console (spec 0024)
+  adminAlreadyDeleted: "Already deleted. Nothing was changed.",
+  adminAlreadyRestored: "Already restored. Nothing was changed.",
+  adminNeedReason: "Choose why, and write a note of 1 to 500 characters.",
+  adminNeedNote: "Write a note of 1 to 500 characters.",
+  adminGone: "That item is not there any more.",
+  adminDeleted: "Deleted. It is held for the retention period and can be restored.",
+  adminRestored: "Restored.",
+  // Legal holds and authority requests (spec 0025)
+  holdBadInput: "Check the fields. Each one needs text within its limit.",
+  holdNeedReason: "Write a reason of 1 to 500 characters.",
+  holdBadDay: "Use a day that is today or earlier, like 2026-11-26.",
+  holdAlreadyDone: "That was already done. Nothing was changed.",
+  holdHoldsActive: "Release every active hold before closing this request.",
+  holdLimit: "That limit is reached. Nothing was changed.",
+  holdRequestClosed: "This request is closed. It takes notes only.",
+  holdNotFound: "That is not there, or it cannot be held.",
+  holdNotRestorable: "Under legal hold. Release it first.",
+  holdBadDate: "Pick a day later than the current date and within 5 years.",
+  holdTooLarge: "That file is over 3 MB. Export the items one by one.",
+  holdPlaced: "Hold placed.",
+  holdReleased: "Hold released.",
+  holdNoted: "Note added.",
+  holdClosed: "Request closed.",
+  holdExtended: "Purge date moved.",
+  restoreGone:
+    "This account cannot be restored here. Sign in again, or ask the person who runs Moments.",
   emailInvalid: "Enter a valid email address.",
   emailTaken: "That address cannot be used. Try another.",
   emailSendFailed: "We could not send the email, try again.",
   noSendingDomain:
     "Email cannot be sent to this address yet. Moments does not have a sending domain set up.",
-  forgotReply: "If that account has a confirmed email, a reset link is on its way.",
+  forgotReply:
+    "If that account has a confirmed email, a reset link is on its way.",
   // Email required at sign up (spec 0017)
-  checkYourEmail: "Check your email and open the link to finish creating your account.",
-  confirmEmailFirst: "Confirm your email first. We sent a link when you signed up.",
+  checkYourEmail:
+    "Check your email and open the link to finish creating your account.",
+  confirmEmailFirst:
+    "Confirm your email first. We sent a link when you signed up.",
   emailConfirmed: "Email confirmed. Sign in now.",
-  verifyResendReply: "If that account is waiting for confirmation, a new link is on its way.",
+  verifyResendReply:
+    "If that account is waiting for confirmation, a new link is on its way.",
   alreadyConfirmed: "That account is already confirmed. Sign in instead.",
   emailTakenAtConfirm:
     "That address is already used on another account. Sign in, then choose Use a different address.",
@@ -52,10 +89,13 @@ export const MESSAGES = {
   inviteEmailInvalid: "Enter a valid email address.",
   inviteEmailExists: "They already have a Moments account.",
   inviteEmailAlreadySent: "You already sent an invite to that address today.",
-  inviteEmailLimit: "You already have 20 open invites by email. Cancel one first.",
-  inviteEmailThrottled: "You have reached today's limit of invite emails. Please try again tomorrow.",
+  inviteEmailLimit:
+    "You already have 20 open invites by email. Cancel one first.",
+  inviteEmailThrottled:
+    "You have reached today's limit of invite emails. Please try again tomorrow.",
   inviteEmailFailed: "We could not send the invite. Please try again.",
-  inviteEmailMomentFull: "This Moment already has as many people as it can hold.",
+  inviteEmailMomentFull:
+    "This Moment already has as many people as it can hold.",
   // New Moment (spec 0006)
   badReservation: "Start a new Moment. This one can't be saved.",
   momentInvalid: "Check the highlighted fields and try again.",
@@ -102,7 +142,8 @@ export const MESSAGES = {
   likersTitle: "Liked by",
   noOneToMention: "There is no one to mention yet.",
   // Notifications (spec 0011)
-  notificationsFailed: "We could not load your notifications. Please try again.",
+  notificationsFailed:
+    "We could not load your notifications. Please try again.",
   allMarkedRead: "All notifications marked read",
   markAllFailed: "We could not mark them read. Please try again.",
   notificationsEmptyTitle: "Nothing yet",

@@ -1,6 +1,7 @@
 import "server-only";
 import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { ADMIN } from "@/lib/data/admin-rules";
 
 // Photo storage through the S3 API, so any S3 compatible store works by changing settings only
 // (spec 0007): check an object exists at its declared size, delete objects, and sign upload and
@@ -102,6 +103,18 @@ export async function signedPhotoUrl(key: string, now: number = Date.now()): Pro
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
     expiresIn: 2 * 24 * 60 * 60,
     signingDate,
+  });
+}
+
+/**
+ * Spec 0024 AC-9. A read link for the admin console. Signed with the current time and good for 15 minutes, so a link
+ * left in a browser tab stops working and a page refresh makes a new one. The caller has already checked the admin.
+ */
+export async function signedAdminPhotoUrl(key: string, now: number = Date.now()): Promise<string> {
+  const { client, bucket } = storage();
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+    expiresIn: ADMIN.photoLinkSeconds,
+    signingDate: new Date(now),
   });
 }
 

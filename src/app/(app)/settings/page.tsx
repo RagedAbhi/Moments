@@ -14,6 +14,7 @@ import {
   PhoneIcon,
   PlusIcon,
   SunIcon,
+  TrashIcon,
 } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getEmailStatus } from "@/lib/data/auth-flows";
@@ -133,6 +134,12 @@ async function Settings() {
           icon={<LinkIcon className={icon} />}
           title="Invite someone"
           line="Make a one time link"
+        />
+        <Row
+          href="/settings/delete-account"
+          icon={<TrashIcon className={icon} />}
+          title="Delete my account"
+          line="Hide everything, undo for 14 days"
         />
       </Group>
 

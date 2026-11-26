@@ -12,10 +12,17 @@ const isUnder = (path: string, prefixes: string[]) =>
  * - `/sign-up` with a non empty `invite`: the page tells a signed in person what the link means
  *   instead (spec 0005 AC-8). Nothing else on these pages changes.
  */
-export function bouncesSignedIn(pathname: string, searchParams: URLSearchParams): boolean {
+export function bouncesSignedIn(
+  pathname: string,
+  searchParams: URLSearchParams,
+): boolean {
   if (!isUnder(pathname, GUEST_ONLY)) return false;
   if (searchParams.has("expired")) return false;
-  if (isUnder(pathname, ["/sign-up"]) && (searchParams.get("invite") ?? "") !== "") return false;
+  if (
+    isUnder(pathname, ["/sign-up"]) &&
+    (searchParams.get("invite") ?? "") !== ""
+  )
+    return false;
   return true;
 }
 
@@ -26,7 +33,11 @@ export function bouncesSignedIn(pathname: string, searchParams: URLSearchParams)
  * - anything under `/api/uploads/` or `/api/people/` (Circle search, spec 0016)
  * - a Server Action POST to `/new` (Server Actions carry a `next-action` header)
  */
-export function handlesOwnSession(pathname: string, method: string, isServerAction: boolean): boolean {
+export function handlesOwnSession(
+  pathname: string,
+  method: string,
+  isServerAction: boolean,
+): boolean {
   if (isUnder(pathname, ["/api/uploads", "/api/people"])) return true;
   return method === "POST" && isServerAction && pathname === "/new";
 }
@@ -42,4 +53,9 @@ export function sendsToWelcome(pathname: string, search: string): boolean {
 /** A signed in person never sees the welcome page (spec 0018 AC-7). */
 export function isWelcomePath(pathname: string): boolean {
   return pathname === "/welcome" || pathname.startsWith("/welcome/");
+}
+
+/** Spec 0022 AC-1. Everything at `/admin` or under it is the admin area; the normal session rules never apply to it. */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
 }

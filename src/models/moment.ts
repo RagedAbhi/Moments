@@ -58,6 +58,8 @@ momentSchema.index({ authorId: 1, pendingCompanionIds: 1 });
 
 // Finds the Moment an invite came with when the new person confirms their email (spec 0020).
 momentSchema.index({ pendingInviteIds: 1 }, { sparse: true });
+// Spec 0024: the admin console lists every Moment, newest first.
+momentSchema.index({ createdAt: -1, _id: -1 });
 
 // A dev server keeps the first compiled model across hot reloads. Without this, a Moment model compiled before
 // `likedByIds` existed would strip it from every update, and likes would silently never save (spec 0010).

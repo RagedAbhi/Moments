@@ -45,3 +45,13 @@ describe("Avatar", () => {
     );
   });
 });
+
+describe("Avatar for a former member (spec 0021 AC-9)", () => {
+  it("shows a plain circle with no initials and no person colour", () => {
+    const { container } = render(<Avatar id="user-42" displayName="Former member" former />);
+    const circle = container.firstElementChild as HTMLElement;
+    expect(circle.textContent).toBe("");
+    expect(circle.className).toContain("bg-raised");
+    expect(circle.className).not.toMatch(/bg-avatar-\d/);
+  });
+});

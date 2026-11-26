@@ -39,6 +39,15 @@ export type DataErrorCode =
   | "BAD_RESERVATION"
   | "RESERVATION_USER_MISMATCH"
   | "PHOTO_MISSING"
+  | "NOT_RESTORABLE"
+  | "ALREADY_DELETED"
+  | "INVALID_DATE"
+  | "INVALID_INPUT"
+  | "AUDIT_FAILED"
+  | "ALREADY_DONE"
+  | "HOLDS_ACTIVE"
+  | "LIMIT_REACHED"
+  | "TOO_LARGE"
   | "NOT_FOUND";
 
 /**
@@ -55,6 +64,11 @@ export class DataError extends Error {
   }
 }
 
-export function isDataError(error: unknown, code?: DataErrorCode): error is DataError {
-  return error instanceof DataError && (code === undefined || error.code === code);
+export function isDataError(
+  error: unknown,
+  code?: DataErrorCode,
+): error is DataError {
+  return (
+    error instanceof DataError && (code === undefined || error.code === code)
+  );
 }

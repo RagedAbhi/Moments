@@ -1,6 +1,14 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { isDataError } from "./errors";
 
 // Storage is replaced with an in memory bucket: key -> size in bytes.
@@ -30,7 +38,11 @@ beforeAll(async () => {
   const { User } = await import("@/models/user");
   models = { Moment, Keepsake, User };
   await (await import("@/lib/db")).connectDb();
-  await Promise.all([Moment.syncIndexes(), Keepsake.syncIndexes(), User.syncIndexes()]);
+  await Promise.all([
+    Moment.syncIndexes(),
+    Keepsake.syncIndexes(),
+    User.syncIndexes(),
+  ]);
 }, 120_000);
 
 afterAll(async () => {
@@ -41,11 +53,19 @@ afterAll(async () => {
 beforeEach(async () => {
   bucket.clear();
   deleted.length = 0;
-  await Promise.all([models.Moment.deleteMany({}), models.Keepsake.deleteMany({}), models.User.deleteMany({})]);
+  await Promise.all([
+    models.Moment.deleteMany({}),
+    models.Keepsake.deleteMany({}),
+    models.User.deleteMany({}),
+  ]);
 });
 
 async function person(username: string) {
-  const user = await models.User.create({ username, displayName: username.toUpperCase(), passwordHash: "x" });
+  const user = await models.User.create({
+    username,
+    displayName: username.toUpperCase(),
+    passwordHash: "x",
+  });
   return user._id.toString();
 }
 
@@ -58,9 +78,17 @@ function photo(momentId: string, bytes = 1000) {
   return { key, thumbKey, width: 800, height: 600, bytes };
 }
 
-async function pin(viewer: string, overrides: Partial<Parameters<typeof data.pinMoment>[1]> = {}) {
+async function pin(
+  viewer: string,
+  overrides: Partial<Parameters<typeof data.pinMoment>[1]> = {},
+) {
   const id = data.reserveMomentId();
-  return data.pinMoment(viewer, { id, title: "Beach day", eventDate: "2019-07-14", ...overrides });
+  return data.pinMoment(viewer, {
+    id,
+    title: "Beach day",
+    eventDate: "2019-07-14",
+    ...overrides,
+  });
 }
 
 describe("pinMoment and getMoment (AC-2, AC-3)", () => {
@@ -69,49 +97,77 @@ describe("pinMoment and getMoment (AC-2, AC-3)", () => {
     const stranger = await person("stranger");
     const moment = await pin(abhi, { story: "  Sunny  ", place: "Goa" });
 
-    expect(moment).toMatchObject({ title: "Beach day", story: "Sunny", place: "Goa", authorId: abhi });
+    expect(moment).toMatchObject({
+      title: "Beach day",
+      story: "Sunny",
+      place: "Goa",
+      authorId: abhi,
+    });
     expect(moment.companions).toEqual([{ id: abhi, displayName: "ABHI" }]);
     expect(moment.keepsakes).toEqual([]);
 
     expect((await data.getMoment(abhi, moment.id)).title).toBe("Beach day");
-    await expect(data.getMoment(stranger, moment.id)).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+    await expect(data.getMoment(stranger, moment.id)).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
   });
 
   it("gives a stranger the same answer for a Moment that does not exist", async () => {
     const abhi = await person("abhi");
-    await expect(data.getMoment(abhi, new Types.ObjectId().toString())).rejects.toSatisfy((e) =>
+    await expect(
+      data.getMoment(abhi, new Types.ObjectId().toString()),
+    ).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+    await expect(data.getMoment(abhi, "not-an-id")).rejects.toSatisfy((e) =>
       isDataError(e, "NOT_FOUND"),
     );
-    await expect(data.getMoment(abhi, "not-an-id")).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
   });
 
   it("stores the derived sort date for a full, month only and year only date", async () => {
     const abhi = await person("abhi");
     const full = await pin(abhi, { eventDate: "1998-06-15" });
     const year = await pin(abhi, { eventDate: "1998" });
-    const rows = await models.Moment.find({ _id: { $in: [full.id, year.id] } }).lean();
-    const key = (id: string) => rows.find((r) => r._id.toString() === id)!.eventSortKey.toISOString();
+    const rows = await models.Moment.find({
+      _id: { $in: [full.id, year.id] },
+    }).lean();
+    const key = (id: string) =>
+      rows.find((r) => r._id.toString() === id)!.eventSortKey.toISOString();
     expect(key(full.id)).toBe("1998-06-15T00:00:00.000Z");
     expect(key(year.id)).toBe("1998-01-01T00:00:00.000Z");
   });
 
   it("accepts a Moment with only a title, only a caption, or only a photo, and refuses one with none (spec 0014 AC-2)", async () => {
     const abhi = await person("abhi");
-    expect((await pin(abhi, { title: "", story: "Just words" })).title).toBe("");
+    expect((await pin(abhi, { title: "", story: "Just words" })).title).toBe(
+      "",
+    );
     expect((await pin(abhi, { title: "Only a title" })).story).toBeUndefined();
     const id = data.reserveMomentId();
-    const photoOnly = await data.pinMoment(abhi, { id, title: "", eventDate: "2020", keepsakes: [photo(id)] });
+    const photoOnly = await data.pinMoment(abhi, {
+      id,
+      title: "",
+      eventDate: "2020",
+      keepsakes: [photo(id)],
+    });
     expect(photoOnly.keepsakes).toHaveLength(1);
     // Whitespace only title and caption, no photo: refused, nothing written.
     const before = await models.Moment.countDocuments();
-    await expect(pin(abhi, { title: "  ", story: "  " })).rejects.toSatisfy((e) => isDataError(e, "MOMENT_EMPTY"));
+    await expect(pin(abhi, { title: "  ", story: "  " })).rejects.toSatisfy(
+      (e) => isDataError(e, "MOMENT_EMPTY"),
+    );
     expect(await models.Moment.countDocuments()).toBe(before);
   });
 
   it("requires a real date and a title within the limit, and writes nothing when refused", async () => {
     const abhi = await person("abhi");
-    for (const bad of [{ title: "x".repeat(121) }, { eventDate: "2019-02-30" }, { eventDate: "1700" }, { eventDate: "soon" }]) {
-      await expect(pin(abhi, bad)).rejects.toSatisfy((e) => isDataError(e, "INVALID_MOMENT"));
+    for (const bad of [
+      { title: "x".repeat(121) },
+      { eventDate: "2019-02-30" },
+      { eventDate: "1700" },
+      { eventDate: "soon" },
+    ]) {
+      await expect(pin(abhi, bad)).rejects.toSatisfy((e) =>
+        isDataError(e, "INVALID_MOMENT"),
+      );
     }
     expect(await models.Moment.countDocuments()).toBe(0);
   });
@@ -121,7 +177,11 @@ describe("pinMoment and getMoment (AC-2, AC-3)", () => {
     const other = await person("other");
     const first = await pin(abhi);
     await expect(
-      data.pinMoment(other, { id: first.id, title: "Mine now", eventDate: "2020" }),
+      data.pinMoment(other, {
+        id: first.id,
+        title: "Mine now",
+        eventDate: "2020",
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "MOMENT_EXISTS"));
     expect((await data.getMoment(abhi, first.id)).title).toBe("Beach day");
   });
@@ -132,8 +192,15 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     const abhi = await person("abhi");
     const id = data.reserveMomentId();
     const photos = [photo(id), photo(id), photo(id)];
-    const moment = await data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: photos });
-    expect(moment.keepsakes.map((k) => k.key)).toEqual(photos.map((p) => p.key));
+    const moment = await data.pinMoment(abhi, {
+      id,
+      title: "T",
+      eventDate: "2020",
+      keepsakes: photos,
+    });
+    expect(moment.keepsakes.map((k) => k.key)).toEqual(
+      photos.map((p) => p.key),
+    );
   });
 
   it("refuses a key that belongs to another Moment", async () => {
@@ -141,7 +208,12 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     const id = data.reserveMomentId();
     const foreign = photo(data.reserveMomentId());
     await expect(
-      data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [foreign] }),
+      data.pinMoment(abhi, {
+        id,
+        title: "T",
+        eventDate: "2020",
+        keepsakes: [foreign],
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
     expect(await models.Moment.countDocuments()).toBe(0);
     expect(await models.Keepsake.countDocuments()).toBe(0);
@@ -161,11 +233,21 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     ];
     for (const bad of cases) {
       await expect(
-        data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [bad] }),
+        data.pinMoment(abhi, {
+          id,
+          title: "T",
+          eventDate: "2020",
+          keepsakes: [bad],
+        }),
       ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
     }
     await expect(
-      data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [good, good] }),
+      data.pinMoment(abhi, {
+        id,
+        title: "T",
+        eventDate: "2020",
+        keepsakes: [good, good],
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
   });
 
@@ -174,10 +256,20 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     // Same Moment id reused would fail earlier, so save the key under a Moment, then try it again.
     const id = data.reserveMomentId();
     const p = photo(id);
-    await data.pinMoment(abhi, { id, title: "First", eventDate: "2020", keepsakes: [p] });
+    await data.pinMoment(abhi, {
+      id,
+      title: "First",
+      eventDate: "2020",
+      keepsakes: [p],
+    });
     const other = await person("other");
     await expect(
-      data.pinMoment(other, { id, title: "Second", eventDate: "2020", keepsakes: [p] }),
+      data.pinMoment(other, {
+        id,
+        title: "Second",
+        eventDate: "2020",
+        keepsakes: [p],
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
     expect(await models.Keepsake.countDocuments()).toBe(1);
     expect(await models.Moment.countDocuments()).toBe(1);
@@ -189,13 +281,23 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     const missing = photo(id);
     bucket.delete(missing.key);
     await expect(
-      data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [missing] }),
+      data.pinMoment(abhi, {
+        id,
+        title: "T",
+        eventDate: "2020",
+        keepsakes: [missing],
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "MISSING_OBJECT"));
 
     const wrongSize = photo(id);
     bucket.set(wrongSize.key, wrongSize.bytes + 1);
     await expect(
-      data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [wrongSize] }),
+      data.pinMoment(abhi, {
+        id,
+        title: "T",
+        eventDate: "2020",
+        keepsakes: [wrongSize],
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
     expect(await models.Moment.countDocuments()).toBe(0);
   });
@@ -204,12 +306,26 @@ describe("Keepsakes (AC-3, AC-17)", () => {
     const abhi = await person("abhi");
     const id = data.reserveMomentId();
     const fifteen = Array.from({ length: 15 }, () => photo(id));
-    expect((await data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: fifteen })).keepsakes).toHaveLength(15);
+    expect(
+      (
+        await data.pinMoment(abhi, {
+          id,
+          title: "T",
+          eventDate: "2020",
+          keepsakes: fifteen,
+        })
+      ).keepsakes,
+    ).toHaveLength(15);
 
     const id2 = data.reserveMomentId();
     const sixteen = Array.from({ length: 16 }, () => photo(id2));
     await expect(
-      data.pinMoment(abhi, { id: id2, title: "T", eventDate: "2020", keepsakes: sixteen }),
+      data.pinMoment(abhi, {
+        id: id2,
+        title: "T",
+        eventDate: "2020",
+        keepsakes: sixteen,
+      }),
     ).rejects.toSatisfy((e) => isDataError(e, "INVALID_KEEPSAKE"));
   });
 });
@@ -223,8 +339,12 @@ describe("listHearth (AC-8)", () => {
     // Same createdAt for a few rows forces the _id tie breaker.
     const stamp = new Date("2024-01-01T00:00:00Z");
     const ids: string[] = [];
-    for (let i = 0; i < 25; i++) ids.push((await pin(abhi, { title: `M${i}` })).id);
-    await models.Moment.updateMany({ _id: { $in: ids.slice(0, 5) } }, { $set: { createdAt: stamp } });
+    for (let i = 0; i < 25; i++)
+      ids.push((await pin(abhi, { title: `M${i}` })).id);
+    await models.Moment.updateMany(
+      { _id: { $in: ids.slice(0, 5) } },
+      { $set: { createdAt: stamp } },
+    );
 
     const first = await data.listHearth(abhi);
     expect(first.moments).toHaveLength(20);
@@ -245,8 +365,13 @@ describe("listHearth (AC-8)", () => {
 
   it("returns an empty page when there is nothing, and refuses a bad cursor", async () => {
     const abhi = await person("abhi");
-    expect(await data.listHearth(abhi)).toEqual({ moments: [], nextCursor: null });
-    await expect(data.listHearth(abhi, "garbage")).rejects.toSatisfy((e) => isDataError(e, "INVALID_CURSOR"));
+    expect(await data.listHearth(abhi)).toEqual({
+      moments: [],
+      nextCursor: null,
+    });
+    await expect(data.listHearth(abhi, "garbage")).rejects.toSatisfy((e) =>
+      isDataError(e, "INVALID_CURSOR"),
+    );
   });
 });
 
@@ -279,21 +404,40 @@ describe("listOnThisDay (spec 0013 AC-11)", () => {
     const abhi = await person("abhi");
     const id = data.reserveMomentId();
     const keepsakes = [photo(id), photo(id)];
-    await data.pinMoment(abhi, { id, title: "Leap", eventDate: "2020-02-29", keepsakes });
-    expect(await data.listOnThisDay(abhi, { month: 2, day: 28, year: 2026 })).toEqual([]);
-    const tiles = await data.listOnThisDay(abhi, { month: 2, day: 29, year: 2028 });
+    await data.pinMoment(abhi, {
+      id,
+      title: "Leap",
+      eventDate: "2020-02-29",
+      keepsakes,
+    });
+    expect(
+      await data.listOnThisDay(abhi, { month: 2, day: 28, year: 2026 }),
+    ).toEqual([]);
+    const tiles = await data.listOnThisDay(abhi, {
+      month: 2,
+      day: 29,
+      year: 2028,
+    });
     expect(tiles).toHaveLength(1);
     expect(tiles[0].thumbKey).toBe(keepsakes[0].thumbKey);
     await pin(abhi, { title: "No photo", eventDate: "2021-03-05" });
-    expect((await data.listOnThisDay(abhi, { month: 3, day: 5, year: 2026 }))[0].thumbKey).toBeNull();
+    expect(
+      (await data.listOnThisDay(abhi, { month: 3, day: 5, year: 2026 }))[0]
+        .thumbKey,
+    ).toBeNull();
   });
 
   it("returns at most 8 and nothing for bad input", async () => {
     const abhi = await person("abhi");
-    for (let y = 2010; y < 2020; y++) await pin(abhi, { title: `Y${y}`, eventDate: `${y}-11-13` });
+    for (let y = 2010; y < 2020; y++)
+      await pin(abhi, { title: `Y${y}`, eventDate: `${y}-11-13` });
     expect(await data.listOnThisDay(abhi, today)).toHaveLength(8);
-    expect(await data.listOnThisDay(abhi, { month: 13, day: 1, year: 2026 })).toEqual([]);
-    expect(await data.listOnThisDay(abhi, { month: 1.5, day: 1, year: 2026 })).toEqual([]);
+    expect(
+      await data.listOnThisDay(abhi, { month: 13, day: 1, year: 2026 }),
+    ).toEqual([]);
+    expect(
+      await data.listOnThisDay(abhi, { month: 1.5, day: 1, year: 2026 }),
+    ).toEqual([]);
   });
 });
 
@@ -307,7 +451,10 @@ describe("listLifeline (AC-9)", () => {
 
     const lifeline = await data.listLifeline(abhi, abhi);
     expect(lifeline.map((g) => g.year)).toEqual(["1990", "1998", "2005"]);
-    expect(lifeline[1].moments.map((m) => m.title)).toEqual(["Year only", "June"]);
+    expect(lifeline[1].moments.map((m) => m.title)).toEqual([
+      "Year only",
+      "June",
+    ]);
   });
 
   it("shows only Moments both people are Companions in, and never leaks someone else's", async () => {
@@ -320,30 +467,56 @@ describe("listLifeline (AC-9)", () => {
 });
 
 describe("deleteMoment (AC-10)", () => {
-  it("lets only the author delete, and removes the Moment, its Keepsakes and its files", async () => {
+  it("lets only the author delete, and hides the Moment and its Keepsakes but keeps the files (spec 0021)", async () => {
     const abhi = await person("abhi");
     const other = await person("other");
     const id = data.reserveMomentId();
     const p = photo(id);
-    await data.pinMoment(abhi, { id, title: "T", eventDate: "2020", keepsakes: [p] });
+    await data.pinMoment(abhi, {
+      id,
+      title: "T",
+      eventDate: "2020",
+      keepsakes: [p],
+    });
 
-    await expect(data.deleteMoment(other, id)).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+    await expect(data.deleteMoment(other, id)).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
     expect(await models.Moment.countDocuments()).toBe(1);
 
     await data.deleteMoment(abhi, id);
     expect(await models.Moment.countDocuments()).toBe(0);
     expect(await models.Keepsake.countDocuments()).toBe(0);
-    expect(deleted.sort()).toEqual([p.key, p.thumbKey].sort());
-    await expect(data.getMoment(abhi, id)).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
-    await expect(data.deleteMoment(abhi, id)).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+    expect(deleted).toEqual([]);
+    await expect(data.getMoment(abhi, id)).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
+    // Running it again finishes from the archive row and makes no second one (spec 0021 AC-3).
+    await data.deleteMoment(abhi, id);
+    expect(
+      await mongoose.connection.collection("deleteditems").countDocuments(),
+    ).toBe(1);
+    await expect(data.deleteMoment(other, id)).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
   });
 
   it("does not touch another Moment's Keepsakes", async () => {
     const abhi = await person("abhi");
     const a = data.reserveMomentId();
     const b = data.reserveMomentId();
-    await data.pinMoment(abhi, { id: a, title: "A", eventDate: "2020", keepsakes: [photo(a)] });
-    await data.pinMoment(abhi, { id: b, title: "B", eventDate: "2020", keepsakes: [photo(b)] });
+    await data.pinMoment(abhi, {
+      id: a,
+      title: "A",
+      eventDate: "2020",
+      keepsakes: [photo(a)],
+    });
+    await data.pinMoment(abhi, {
+      id: b,
+      title: "B",
+      eventDate: "2020",
+      keepsakes: [photo(b)],
+    });
     await data.deleteMoment(abhi, a);
     expect(await models.Keepsake.countDocuments({ momentId: b })).toBe(1);
   });
@@ -361,6 +534,8 @@ describe("countAuthoredMoments (spec 0018 AC-16)", () => {
   });
 
   it("refuses a bad id", async () => {
-    await expect(data.countAuthoredMoments("nope")).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+    await expect(data.countAuthoredMoments("nope")).rejects.toSatisfy((e) =>
+      isDataError(e, "NOT_FOUND"),
+    );
   });
 });

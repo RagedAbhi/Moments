@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { Echo } from "@/models/echo";
 import { User } from "@/models/user";
-import { acceptedFriendsAmong } from "./friends";
+import { acceptedFriendsAmong, personFrom } from "./friends";
 import { parseObjectId } from "./ids";
 import type { MomentView } from "./moments";
 import { LIMITS } from "./rules";
@@ -13,7 +13,7 @@ export type PostRelation = "friend" | "former_friend" | "reader";
 
 export type EchoPreview = {
   id: string;
-  author: { id: string; displayName: string };
+  author: { id: string; displayName: string; former?: boolean };
   text: string;
   /** ISO string, so it can cross to the browser. */
   createdAt: string;
@@ -36,26 +36,25 @@ async function latestFor(momentId: Types.ObjectId): Promise<EchoPreview[]> {
     .sort({ createdAt: -1, _id: -1 })
     .limit(LIMITS.feedEchoPreview)
     .lean();
-  return rows
-    .reverse()
-    .map((r) => ({
-      id: r._id.toString(),
-      author: { id: r.authorId.toString(), displayName: "" },
-      text: r.text,
-      createdAt: r.createdAt.toISOString(),
-    }));
+  return rows.reverse().map((r) => ({
+    id: r._id.toString(),
+    author: { id: r.authorId.toString(), displayName: "" },
+    text: r.text,
+    createdAt: r.createdAt.toISOString(),
+  }));
 }
 
 async function nameAuthors(previews: EchoPreview[][]): Promise<void> {
   const ids = [...new Set(previews.flat().map((p) => p.author.id))];
   if (ids.length === 0) return;
+  // deleted:ok names only: an Echo by a deleted account is shown as Former member (spec 0021 AC-9).
   const users = await User.find(
     { _id: { $in: ids.map((i) => new Types.ObjectId(i)) } },
-    { displayName: 1 },
+    { displayName: 1, deletedAt: 1 },
   ).lean();
-  const names = new Map(users.map((u) => [u._id.toString(), u.displayName]));
+  const byId = new Map(users.map((u) => [u._id.toString(), u]));
   for (const p of previews.flat())
-    p.author.displayName = names.get(p.author.id) ?? "Someone";
+    p.author = personFrom(p.author.id, byId.get(p.author.id));
 }
 
 /**
@@ -73,9 +72,7 @@ export async function describePosts(
   const ids = moments.map((m) => new Types.ObjectId(m.id));
   const authorIds = [
     ...new Set(
-      moments
-        .filter((m) => m.authorId !== viewerId)
-        .map((m) => m.authorId),
+      moments.filter((m) => m.authorId !== viewerId).map((m) => m.authorId),
     ),
   ].map((a) => new Types.ObjectId(a));
 

@@ -7,28 +7,63 @@ import { DataError } from "./errors";
 import { parseObjectId } from "./ids";
 import { markFriendRequestsRead, notify } from "./notify";
 import { countTagsBy, onFriendshipChanged } from "./tags";
-import { SEARCH, USERNAME_PATTERN, LIMITS, friendshipPair, isValidUsername, normalizeUsername } from "./rules";
+import {
+  SEARCH,
+  USERNAME_PATTERN,
+  LIMITS,
+  friendshipPair,
+  isValidUsername,
+  normalizeUsername,
+} from "./rules";
 
 // The Circle is simply a person's accepted friendships. Friendship rows are the only place a
 // link between two people is stored, and the pair key makes a second row for a pair impossible.
 // A request tells the other person; an accept tells the original requester (AC-12).
 
-export type PersonView = { id: string; displayName: string };
+export type PersonView = {
+  id: string;
+  displayName: string;
+  /** Spec 0021 AC-9: a deleted account. Shown as "Former member", with no link and no avatar. */
+  former?: boolean;
+};
 export type FriendView = PersonView & { username: string };
 
 /** Spec 0017 AC-9: a pending account (email not confirmed yet) is never found, asked, or listed. */
 const NOT_PENDING = { pendingUntil: { $exists: false } } as const;
+/**
+ * Spec 0021 AC-8: a deleted account is never found, asked, listed or counted when one person looks up another.
+ * Add this to every `User` lookup of other people (a test walks the data layer and fails on one that has neither
+ * this nor a reason comment beside it).
+ */
+export const NOT_DELETED = { deletedAt: { $exists: false } } as const;
+
+export const FORMER_MEMBER = "Former member";
+
+/** The one name helper (spec 0021 AC-9): a deleted account is "Former member", a missing row keeps "Someone". */
+export function personFrom(
+  id: string,
+  user: { displayName: string; deletedAt?: Date | null } | undefined,
+): PersonView {
+  if (user?.deletedAt) return { id, displayName: FORMER_MEMBER, former: true };
+  return { id, displayName: user?.displayName ?? "Someone" };
+}
 export type FriendStatusWith = "none" | "sent" | "received" | "accepted";
 export type FriendStatus = "pending" | "accepted";
 
 /** Exact username only. There is no browsable list of everyone in the app. */
-export async function findUserByUsername(viewerId: string, username: string): Promise<PersonView> {
+export async function findUserByUsername(
+  viewerId: string,
+  username: string,
+): Promise<PersonView> {
   if (!parseObjectId(viewerId)) throw new DataError("NOT_FOUND");
   const name = normalizeUsername(typeof username === "string" ? username : "");
   if (!isValidUsername(name)) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  const user = await User.findOne({ username: name, ...NOT_PENDING }, { displayName: 1 }).lean();
+  const user = await User.findOne(
+    { username: name, ...NOT_PENDING, ...NOT_DELETED },
+    { displayName: 1 },
+  ).lean();
   if (!user) throw new DataError("NOT_FOUND");
   return { id: user._id.toString(), displayName: user.displayName };
 }
@@ -38,26 +73,47 @@ export async function findUserByUsername(viewerId: string, username: string): Pr
  * the same time end as one accepted friendship: the unique pair key decides the race, and the
  * loser of the insert reads the winner's row and treats its own request as an accept.
  */
-export async function requestFriend(viewerId: string, otherId: string): Promise<FriendStatus> {
+export async function requestFriend(
+  viewerId: string,
+  otherId: string,
+): Promise<FriendStatus> {
   const viewer = parseObjectId(viewerId);
   const other = parseObjectId(otherId);
-  if (!viewer || !other || viewer.equals(other)) throw new DataError("NOT_FOUND");
+  if (!viewer || !other || viewer.equals(other))
+    throw new DataError("NOT_FOUND");
 
   await connectDb();
-  if (!(await User.exists({ _id: other, ...NOT_PENDING }))) throw new DataError("NOT_FOUND");
+  if (!(await User.exists({ _id: other, ...NOT_PENDING, ...NOT_DELETED })))
+    throw new DataError("NOT_FOUND");
 
-  const { userIds, pairKey } = friendshipPair(viewer.toString(), other.toString());
+  const { userIds, pairKey } = friendshipPair(
+    viewer.toString(),
+    other.toString(),
+  );
   let created: { _id: Types.ObjectId } | null = null;
   try {
-    created = await Friendship.create({ userIds, pairKey, requesterId: viewer, status: "pending" });
+    created = await Friendship.create({
+      userIds,
+      pairKey,
+      requesterId: viewer,
+      status: "pending",
+    });
   } catch (error) {
     if ((error as { code?: number })?.code !== 11000) throw error;
   }
   if (created) {
-    await notify([{ recipientId: other, type: "friend_request", actorId: viewer, friendshipId: created._id }]);
+    await notify([
+      {
+        recipientId: other,
+        type: "friend_request",
+        actorId: viewer,
+        friendshipId: created._id,
+      },
+    ]);
     return "pending";
   }
 
+  // deleted:ok the other person was checked just above with NOT_DELETED
   const row = await Friendship.findOne({ pairKey }).lean();
   if (!row) return requestFriend(viewerId, otherId); // the row vanished (declined) between the two calls
   if (row.status === "accepted") throw new DataError("ALREADY_FRIENDS");
@@ -72,21 +128,36 @@ export async function requestFriend(viewerId: string, otherId: string): Promise<
   ).lean();
   if (accepted) {
     await markFriendRequestsRead(viewer, row.requesterId);
-    await notify([{ recipientId: row.requesterId, type: "friend_accepted", actorId: viewer, friendshipId: row._id }]);
+    await notify([
+      {
+        recipientId: row.requesterId,
+        type: "friend_accepted",
+        actorId: viewer,
+        friendshipId: row._id,
+      },
+    ]);
     await onFriendshipChanged(viewer.toString(), other.toString(), "accepted");
   }
   return "accepted";
 }
 
 /** AC-5. Only the person who was asked can accept or decline. Declining deletes the row. */
-export async function respondFriend(viewerId: string, requesterId: string, accept: boolean): Promise<FriendStatus | "declined"> {
+export async function respondFriend(
+  viewerId: string,
+  requesterId: string,
+  accept: boolean,
+): Promise<FriendStatus | "declined"> {
   const viewer = parseObjectId(viewerId);
   const requester = parseObjectId(requesterId);
   if (!viewer || !requester) throw new DataError("NO_SUCH_REQUEST");
 
   await connectDb();
   const { pairKey } = friendshipPair(viewer.toString(), requester.toString());
-  const filter = { pairKey, status: "pending" as const, requesterId: requester };
+  const filter = {
+    pairKey,
+    status: "pending" as const,
+    requesterId: requester,
+  };
 
   if (accept) {
     const row = await Friendship.findOneAndUpdate(
@@ -96,8 +167,19 @@ export async function respondFriend(viewerId: string, requesterId: string, accep
     ).lean();
     if (!row) throw new DataError("NO_SUCH_REQUEST");
     await markFriendRequestsRead(viewer, requester);
-    await notify([{ recipientId: requester, type: "friend_accepted", actorId: viewer, friendshipId: row._id }]);
-    await onFriendshipChanged(viewer.toString(), requester.toString(), "accepted");
+    await notify([
+      {
+        recipientId: requester,
+        type: "friend_accepted",
+        actorId: viewer,
+        friendshipId: row._id,
+      },
+    ]);
+    await onFriendshipChanged(
+      viewer.toString(),
+      requester.toString(),
+      "accepted",
+    );
     return "accepted";
   }
   const result = await Friendship.deleteOne(filter);
@@ -111,7 +193,10 @@ export async function respondFriend(viewerId: string, requesterId: string, accep
  * AC-5. Removes the row between you and the other person: unfriend when accepted, cancel when
  * you sent a pending request. Existing Moments and Echoes are not touched.
  */
-export async function unfriend(viewerId: string, otherId: string): Promise<void> {
+export async function unfriend(
+  viewerId: string,
+  otherId: string,
+): Promise<void> {
   const viewer = parseObjectId(viewerId);
   const other = parseObjectId(otherId);
   if (!viewer || !other) throw new DataError("NOT_FOUND");
@@ -136,17 +221,32 @@ export async function listFriends(viewerId: string): Promise<FriendView[]> {
   if (!viewer) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  const rows = await Friendship.find({ userIds: viewer, status: "accepted" }, { userIds: 1 }).lean();
-  const friendIds = rows.flatMap((r) => r.userIds.filter((id) => !id.equals(viewer)));
-  const users = await User.find({ _id: { $in: friendIds } }, { displayName: 1, username: 1 }).lean();
+  const rows = await Friendship.find(
+    { userIds: viewer, status: "accepted" },
+    { userIds: 1 },
+  ).lean();
+  const friendIds = rows.flatMap((r) =>
+    r.userIds.filter((id) => !id.equals(viewer)),
+  );
+  const users = await User.find(
+    { _id: { $in: friendIds }, ...NOT_DELETED },
+    { displayName: 1, username: 1 },
+  ).lean();
   return users
-    .map((u) => ({ id: u._id.toString(), displayName: u.displayName, username: u.username }))
+    .map((u) => ({
+      id: u._id.toString(),
+      displayName: u.displayName,
+      username: u.username,
+    }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
 /** `taggedCount`: Moments the sender tagged you in while waiting for you to accept (spec 0006 AC-12). Never a title or content. */
 export type IncomingRequest = FriendView & { taggedCount: number };
-export type FriendRequests = { incoming: IncomingRequest[]; outgoing: FriendView[] };
+export type FriendRequests = {
+  incoming: IncomingRequest[];
+  outgoing: FriendView[];
+};
 
 /** Pending requests in both directions, for the friends screen. */
 export async function listRequests(viewerId: string): Promise<FriendRequests> {
@@ -154,9 +254,15 @@ export async function listRequests(viewerId: string): Promise<FriendRequests> {
   if (!viewer) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  const rows = await Friendship.find({ userIds: viewer, status: "pending" }).sort({ createdAt: -1 }).lean();
-  const otherOf = (r: (typeof rows)[number]) => r.userIds.find((id) => !id.equals(viewer))!;
-  const users = await User.find({ _id: { $in: rows.map(otherOf) } }, { displayName: 1, username: 1 }).lean();
+  const rows = await Friendship.find({ userIds: viewer, status: "pending" })
+    .sort({ createdAt: -1 })
+    .lean();
+  const otherOf = (r: (typeof rows)[number]) =>
+    r.userIds.find((id) => !id.equals(viewer))!;
+  const users = await User.find(
+    { _id: { $in: rows.map(otherOf) }, ...NOT_DELETED },
+    { displayName: 1, username: 1 },
+  ).lean();
   const found = new Map(users.map((u) => [u._id.toString(), u]));
   const view = (r: (typeof rows)[number]): FriendView => ({
     id: otherOf(r).toString(),
@@ -168,7 +274,10 @@ export async function listRequests(viewerId: string): Promise<FriendRequests> {
   return {
     incoming: rows
       .filter((r) => !r.requesterId.equals(viewer))
-      .map((r) => ({ ...view(r), taggedCount: tagged.get(otherOf(r).toString()) ?? 0 })),
+      .map((r) => ({
+        ...view(r),
+        taggedCount: tagged.get(otherOf(r).toString()) ?? 0,
+      })),
     outgoing: rows.filter((r) => r.requesterId.equals(viewer)).map(view),
   };
 }
@@ -179,33 +288,62 @@ export async function countIncomingRequests(viewerId: string): Promise<number> {
   if (!viewer) return 0;
 
   await connectDb();
-  return Friendship.countDocuments({ userIds: viewer, status: "pending", requesterId: { $ne: viewer } });
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
+  return Friendship.countDocuments({
+    userIds: viewer,
+    status: "pending",
+    requesterId: { $ne: viewer },
+  });
 }
 
 /** Where the viewer and another person stand: drives the lookup result and the invite landing panel. */
-export async function friendStatusWith(viewerId: string, otherId: string): Promise<FriendStatusWith> {
+export async function friendStatusWith(
+  viewerId: string,
+  otherId: string,
+): Promise<FriendStatusWith> {
   const viewer = parseObjectId(viewerId);
   const other = parseObjectId(otherId);
-  if (!viewer || !other || viewer.equals(other)) throw new DataError("NOT_FOUND");
+  if (!viewer || !other || viewer.equals(other))
+    throw new DataError("NOT_FOUND");
 
   await connectDb();
   const { pairKey } = friendshipPair(viewer.toString(), other.toString());
-  const row = await Friendship.findOne({ pairKey }, { status: 1, requesterId: 1 }).lean();
+  // deleted:ok Friendship rows of a deleted account are archived and removed (spec 0021), so a deleted person is "none".
+  const row = await Friendship.findOne(
+    { pairKey },
+    { status: 1, requesterId: 1 },
+  ).lean();
   if (!row) return "none";
   if (row.status === "accepted") return "accepted";
   return row.requesterId.equals(viewer) ? "sent" : "received";
 }
 
 /** Which of these people are accepted friends of `personId`? Used to check tags and mentions. */
-export async function acceptedFriendsAmong(personId: Types.ObjectId, candidates: Types.ObjectId[]): Promise<Set<string>> {
+export async function acceptedFriendsAmong(
+  personId: Types.ObjectId,
+  candidates: Types.ObjectId[],
+): Promise<Set<string>> {
   if (candidates.length === 0) return new Set();
-  const pairKeys = candidates.map((c) => friendshipPair(personId.toString(), c.toString()).pairKey);
-  const rows = await Friendship.find({ pairKey: { $in: pairKeys }, status: "accepted" }, { userIds: 1 }).lean();
-  return new Set(rows.flatMap((r) => r.userIds.map(String)).filter((id) => id !== personId.toString()));
+  const pairKeys = candidates.map(
+    (c) => friendshipPair(personId.toString(), c.toString()).pairKey,
+  );
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
+  const rows = await Friendship.find(
+    { pairKey: { $in: pairKeys }, status: "accepted" },
+    { userIds: 1 },
+  ).lean();
+  return new Set(
+    rows
+      .flatMap((r) => r.userIds.map(String))
+      .filter((id) => id !== personId.toString()),
+  );
 }
 
 /** One person in a Circle search (spec 0016 AC-8). `status` is where they stand with the viewer. */
-export type PersonResult = PersonView & { username: string; status: FriendStatusWith };
+export type PersonResult = PersonView & {
+  username: string;
+  status: FriendStatusWith;
+};
 
 /**
  * Spec 0016 AC-8, widened later. People whose username starts with what was typed come first, then people whose
@@ -214,15 +352,31 @@ export type PersonResult = PersonView & { username: string; status: FriendStatus
  * the pattern is safe. Both reads run on the unique username index (the second scans its keys, which is fine for a
  * family sized app). Fewer than `SEARCH.minChars` characters, or any other character, gives no one.
  */
-export async function searchPeople(viewerId: string, query: string): Promise<PersonResult[]> {
+export async function searchPeople(
+  viewerId: string,
+  query: string,
+): Promise<PersonResult[]> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
   const text = normalizeUsername(typeof query === "string" ? query : "");
-  if (text.length < SEARCH.minChars || text.length > LIMITS.usernameMax || !USERNAME_PATTERN.test(text)) return [];
+  if (
+    text.length < SEARCH.minChars ||
+    text.length > LIMITS.usernameMax ||
+    !USERNAME_PATTERN.test(text)
+  )
+    return [];
 
   await connectDb();
   const fields = { displayName: 1, username: 1 };
-  const starts = await User.find({ username: { $regex: `^${text}` }, _id: { $ne: viewer }, ...NOT_PENDING }, fields)
+  const starts = await User.find(
+    {
+      username: { $regex: `^${text}` },
+      _id: { $ne: viewer },
+      ...NOT_PENDING,
+      ...NOT_DELETED,
+    },
+    fields,
+  )
     .sort({ username: 1 })
     .limit(SEARCH.maxResults)
     .lean();
@@ -230,7 +384,12 @@ export async function searchPeople(viewerId: string, query: string): Promise<Per
   const inside =
     starts.length < SEARCH.maxResults
       ? await User.find(
-          { username: { $regex: text }, _id: { $nin: [viewer, ...starts.map((u) => u._id)] }, ...NOT_PENDING },
+          {
+            username: { $regex: text },
+            _id: { $nin: [viewer, ...starts.map((u) => u._id)] },
+            ...NOT_PENDING,
+            ...NOT_DELETED,
+          },
           fields,
         )
           .sort({ username: 1 })
@@ -240,13 +399,29 @@ export async function searchPeople(viewerId: string, query: string): Promise<Per
   const users = [...starts, ...inside];
   if (users.length === 0) return [];
 
-  const pairs = new Map(users.map((u) => [friendshipPair(viewer.toString(), u._id.toString()).pairKey, u._id.toString()]));
-  const rows = await Friendship.find({ pairKey: { $in: [...pairs.keys()] } }, { pairKey: 1, status: 1, requesterId: 1 }).lean();
+  const pairs = new Map(
+    users.map((u) => [
+      friendshipPair(viewer.toString(), u._id.toString()).pairKey,
+      u._id.toString(),
+    ]),
+  );
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
+  const rows = await Friendship.find(
+    { pairKey: { $in: [...pairs.keys()] } },
+    { pairKey: 1, status: 1, requesterId: 1 },
+  ).lean();
   const status = new Map<string, FriendStatusWith>();
   for (const row of rows) {
     const other = pairs.get(row.pairKey);
     if (!other) continue;
-    status.set(other, row.status === "accepted" ? "accepted" : row.requesterId.equals(viewer) ? "sent" : "received");
+    status.set(
+      other,
+      row.status === "accepted"
+        ? "accepted"
+        : row.requesterId.equals(viewer)
+          ? "sent"
+          : "received",
+    );
   }
   return users.map((u) => ({
     id: u._id.toString(),
@@ -261,6 +436,7 @@ export async function countCircle(viewerId: string): Promise<number> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
   await connectDb();
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
   return Friendship.countDocuments({ userIds: viewer, status: "accepted" });
 }
 
@@ -268,15 +444,29 @@ export async function countCircle(viewerId: string): Promise<number> {
  * Spec 0016 AC-10. One friend, for their profile. Anyone who is not an accepted friend (a stranger, a pending request,
  * a former friend, yourself, an unknown id) is the same NOT_FOUND, so the answer never says who exists.
  */
-export async function getFriend(viewerId: string, friendId: string): Promise<FriendView> {
+export async function getFriend(
+  viewerId: string,
+  friendId: string,
+): Promise<FriendView> {
   const viewer = parseObjectId(viewerId);
   const friend = parseObjectId(friendId);
-  if (!viewer || !friend || viewer.equals(friend)) throw new DataError("NOT_FOUND");
+  if (!viewer || !friend || viewer.equals(friend))
+    throw new DataError("NOT_FOUND");
   await connectDb();
   const { pairKey } = friendshipPair(viewer.toString(), friend.toString());
-  const row = await Friendship.findOne({ pairKey, status: "accepted" }, { _id: 1 }).lean();
+  const row = await Friendship.findOne(
+    { pairKey, status: "accepted" },
+    { _id: 1 },
+  ).lean();
   if (!row) throw new DataError("NOT_FOUND");
-  const user = await User.findById(friend, { displayName: 1, username: 1 }).lean();
+  const user = await User.findOne(
+    { _id: friend, ...NOT_DELETED },
+    { displayName: 1, username: 1 },
+  ).lean();
   if (!user) throw new DataError("NOT_FOUND");
-  return { id: user._id.toString(), displayName: user.displayName, username: user.username };
+  return {
+    id: user._id.toString(),
+    displayName: user.displayName,
+    username: user.username,
+  };
 }

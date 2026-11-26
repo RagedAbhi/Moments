@@ -31,3 +31,6 @@ if (typeof document !== "undefined") {
     };
   }
 }
+
+// Spec 0023: deletes and admin changes write an audit line first, which needs the hash key.
+process.env.AUDIT_SECRET ??= "test-audit-secret-0123456789abcdefghij";

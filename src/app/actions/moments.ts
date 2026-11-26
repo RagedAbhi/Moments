@@ -220,6 +220,8 @@ export async function deleteMomentAction(id: string): Promise<DeleteResult> {
     await deleteMoment(viewer.id, id);
   } catch (error) {
     if (isDataError(error, "NOT_FOUND")) return { message: "This Moment could not be deleted. It may already be gone." };
+    // Spec 0023: no audit line, no delete.
+    if (isDataError(error, "AUDIT_FAILED")) return { message: MESSAGES.auditFailed };
     throw error;
   }
   revalidatePath("/", "layout");

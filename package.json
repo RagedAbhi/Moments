@@ -12,6 +12,11 @@
     "test": "vitest run",
     "icons:build": "tsx scripts/make-icons.ts",
     "db:indexes": "tsx --env-file=.env.local scripts/sync-indexes.ts",
+    "admin:create": "tsx --conditions=react-server --env-file=.env.local scripts/admin-create.ts",
+    "admin:password": "tsx --conditions=react-server --env-file=.env.local scripts/admin-password.ts",
+    "admin:unlock": "tsx --conditions=react-server --env-file=.env.local scripts/admin-unlock.ts",
+    "audit:verify": "tsx --conditions=react-server --env-file=.env.local scripts/audit-verify.ts",
+    "audit:backfill": "tsx --conditions=react-server --env-file=.env.local scripts/audit-backfill.ts",
     "storage:check": "tsx --conditions=react-server --env-file=.env.local scripts/storage-check.ts"
   },
   "dependencies": {

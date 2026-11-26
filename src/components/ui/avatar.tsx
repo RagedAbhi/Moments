@@ -21,12 +21,13 @@ const SIZE = {
   96: "size-24 text-h1",
 } as const;
 
-export type Person = { id: string; displayName: string };
+export type Person = { id: string; displayName: string; former?: boolean };
 
 /** A circle with up to two initials. The color is the same for the same person everywhere. */
 export function Avatar({
   id,
   displayName,
+  former = false,
   size = 36,
   labelled = true,
   className,
@@ -42,12 +43,13 @@ export function Avatar({
       aria-hidden={labelled ? undefined : true}
       className={cn(
         "inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-avatar-text",
-        FILL[avatarIndex(id) - 1],
+        // Spec 0021 AC-9: a deleted account has no colour and no initials, only a plain circle.
+        former ? "bg-raised text-muted" : FILL[avatarIndex(id) - 1],
         SIZE[size],
         className,
       )}
     >
-      {initials(displayName)}
+      {former ? null : initials(displayName)}
     </span>
   );
 }

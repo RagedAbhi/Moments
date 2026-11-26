@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import { Inter, Lora } from "next/font/google";
 import { InstallProvider } from "@/components/install/install-provider";
+import { Analytics } from "@/components/ui/analytics";
 import { KeyboardInset } from "@/components/ui/keyboard-inset";
 import { ThemeSync } from "@/components/ui/theme-sync";
 import { ToastProvider } from "@/components/ui/toast";

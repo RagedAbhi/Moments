@@ -15,14 +15,21 @@ import { friendshipPair } from "./rules";
 // This file must not import friends.ts or moments.ts: friends.ts calls `onFriendshipChanged` below
 // and moments.ts already imports friends.ts, so either import would make a cycle.
 
-export type Taggable = { friends: string[]; pending: string[]; invalid: string[] };
+export type Taggable = {
+  friends: string[];
+  pending: string[];
+  invalid: string[];
+};
 
 /**
  * AC-10. Sorts the people an author wants to tag. Accepted friends become Companions, a person the
  * author has a pending request to becomes a pending tag, anything else (a stranger, a request the
  * author received, a malformed id) is invalid. The author, if listed, is ignored. Each id appears once.
  */
-export async function classifyTaggable(authorId: string, ids: readonly unknown[]): Promise<Taggable> {
+export async function classifyTaggable(
+  authorId: string,
+  ids: readonly unknown[],
+): Promise<Taggable> {
   const author = parseObjectId(authorId);
   const result: Taggable = { friends: [], pending: [], invalid: [] };
   if (!author) return { ...result, invalid: ids.map(String) };
@@ -42,14 +49,24 @@ export async function classifyTaggable(authorId: string, ids: readonly unknown[]
   if (candidates.length === 0) return result;
 
   await connectDb();
-  const keys = new Map(candidates.map((c) => [friendshipPair(author.toString(), c.toString()).pairKey, c.toString()]));
-  const rows = await Friendship.find({ pairKey: { $in: [...keys.keys()] } }, { pairKey: 1, status: 1, requesterId: 1 }).lean();
+  const keys = new Map(
+    candidates.map((c) => [
+      friendshipPair(author.toString(), c.toString()).pairKey,
+      c.toString(),
+    ]),
+  );
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
+  const rows = await Friendship.find(
+    { pairKey: { $in: [...keys.keys()] } },
+    { pairKey: 1, status: 1, requesterId: 1 },
+  ).lean();
   const byPerson = new Map(rows.map((r) => [keys.get(r.pairKey)!, r]));
 
   for (const id of candidates) {
     const row = byPerson.get(id.toString());
     if (row?.status === "accepted") result.friends.push(id.toString());
-    else if (row?.status === "pending" && row.requesterId.equals(author)) result.pending.push(id.toString());
+    else if (row?.status === "pending" && row.requesterId.equals(author))
+      result.pending.push(id.toString());
     else result.invalid.push(id.toString());
   }
   return result;
@@ -61,28 +78,49 @@ export async function classifyTaggable(authorId: string, ids: readonly unknown[]
  * that is still pending leaves them alone. Each Moment is moved by one conditional update and a
  * "tagged" notification is written only when that update changed it, so two runs at once notify once.
  */
-export async function resolvePendingTags(authorId: string, personId: string): Promise<void> {
+export async function resolvePendingTags(
+  authorId: string,
+  personId: string,
+): Promise<void> {
   const author = parseObjectId(authorId);
   const person = parseObjectId(personId);
   if (!author || !person || author.equals(person)) return;
 
   await connectDb();
   const { pairKey } = friendshipPair(author.toString(), person.toString());
+  // deleted:ok rows of a deleted account are archived and removed (spec 0021), so no deleted person is reached through them
   const row = await Friendship.findOne({ pairKey }, { status: 1 }).lean();
   if (!row) {
-    await Moment.updateMany({ authorId: author, pendingCompanionIds: person }, { $pull: { pendingCompanionIds: person } });
+    await Moment.updateMany(
+      { authorId: author, pendingCompanionIds: person },
+      { $pull: { pendingCompanionIds: person } },
+    );
     return;
   }
   if (row.status !== "accepted") return;
 
-  const tagged = await Moment.find({ authorId: author, pendingCompanionIds: person }, { _id: 1 }).lean();
+  const tagged = await Moment.find(
+    { authorId: author, pendingCompanionIds: person },
+    { _id: 1 },
+  ).lean();
   for (const { _id } of tagged) {
     const moved = await Moment.findOneAndUpdate(
       { _id, pendingCompanionIds: person },
-      { $pull: { pendingCompanionIds: person }, $addToSet: { companionIds: person } },
+      {
+        $pull: { pendingCompanionIds: person },
+        $addToSet: { companionIds: person },
+      },
       { projection: { _id: 1 } },
     ).lean();
-    if (moved) await notify([{ recipientId: person, type: "tagged_companion", actorId: author, momentId: _id }]);
+    if (moved)
+      await notify([
+        {
+          recipientId: person,
+          type: "tagged_companion",
+          actorId: author,
+          momentId: _id,
+        },
+      ]);
   }
 }
 
@@ -92,17 +130,38 @@ export async function resolvePendingTags(authorId: string, personId: string): Pr
  * conditional update, so running it twice does nothing the second time, and writes the "tagged" notification
  * only when the update changed the Moment. A deleted Moment, or an invite with no Moment, does nothing.
  */
-export async function resolveInviteTag(inviteId: Types.ObjectId, personId: Types.ObjectId): Promise<void> {
+export async function resolveInviteTag(
+  inviteId: Types.ObjectId,
+  personId: Types.ObjectId,
+): Promise<void> {
   await connectDb();
-  const invite = await Invite.findById(inviteId, { momentId: 1, inviterId: 1 }).lean();
+  const invite = await Invite.findById(inviteId, {
+    momentId: 1,
+    inviterId: 1,
+  }).lean();
   if (!invite?.momentId) return;
 
   const moved = await Moment.findOneAndUpdate(
-    { _id: invite.momentId, authorId: invite.inviterId, pendingInviteIds: inviteId },
-    { $pull: { pendingInviteIds: inviteId }, $addToSet: { companionIds: personId } },
+    {
+      _id: invite.momentId,
+      authorId: invite.inviterId,
+      pendingInviteIds: inviteId,
+    },
+    {
+      $pull: { pendingInviteIds: inviteId },
+      $addToSet: { companionIds: personId },
+    },
     { projection: { _id: 1 } },
   ).lean();
-  if (moved) await notify([{ recipientId: personId, type: "tagged_companion", actorId: invite.inviterId, momentId: moved._id }]);
+  if (moved)
+    await notify([
+      {
+        recipientId: personId,
+        type: "tagged_companion",
+        actorId: invite.inviterId,
+        momentId: moved._id,
+      },
+    ]);
 }
 
 /** AC-11. Removes each person from the other's pending lists, since either could have sent the request. */
@@ -113,8 +172,14 @@ export async function dropPendingTags(a: string, b: string): Promise<void> {
 
   await connectDb();
   await Promise.all([
-    Moment.updateMany({ authorId: first, pendingCompanionIds: second }, { $pull: { pendingCompanionIds: second } }),
-    Moment.updateMany({ authorId: second, pendingCompanionIds: first }, { $pull: { pendingCompanionIds: first } }),
+    Moment.updateMany(
+      { authorId: first, pendingCompanionIds: second },
+      { $pull: { pendingCompanionIds: second } },
+    ),
+    Moment.updateMany(
+      { authorId: second, pendingCompanionIds: first },
+      { $pull: { pendingCompanionIds: first } },
+    ),
   ]);
 }
 
@@ -126,7 +191,11 @@ export type FriendshipOutcome = "accepted" | "ended";
  * them. A failure is logged by type only and swallowed: the friendship is already saved, and the
  * repair functions below catch what this missed.
  */
-export async function onFriendshipChanged(a: string, b: string, outcome: FriendshipOutcome): Promise<void> {
+export async function onFriendshipChanged(
+  a: string,
+  b: string,
+  outcome: FriendshipOutcome,
+): Promise<void> {
   try {
     if (outcome === "accepted") {
       await resolvePendingTags(a, b);
@@ -135,7 +204,10 @@ export async function onFriendshipChanged(a: string, b: string, outcome: Friends
       await dropPendingTags(a, b);
     }
   } catch (error) {
-    console.error("pending tag update failed", error instanceof Error ? error.name : "unknown");
+    console.error(
+      "pending tag update failed",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 }
 
@@ -145,11 +217,19 @@ export async function repairPendingTags(authorId: string): Promise<void> {
   if (!author) return;
   try {
     await connectDb();
-    const rows = await Moment.find({ authorId: author, "pendingCompanionIds.0": { $exists: true } }, { pendingCompanionIds: 1 }).lean();
-    const people = new Set(rows.flatMap((r) => r.pendingCompanionIds.map(String)));
+    const rows = await Moment.find(
+      { authorId: author, "pendingCompanionIds.0": { $exists: true } },
+      { pendingCompanionIds: 1 },
+    ).lean();
+    const people = new Set(
+      rows.flatMap((r) => r.pendingCompanionIds.map(String)),
+    );
     for (const person of people) await resolvePendingTags(authorId, person);
   } catch (error) {
-    console.error("pending tag repair failed", error instanceof Error ? error.name : "unknown");
+    console.error(
+      "pending tag repair failed",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 }
 
@@ -159,15 +239,23 @@ export async function repairPendingTagsFor(personId: string): Promise<void> {
   if (!person) return;
   try {
     await connectDb();
-    const authors = await Moment.distinct("authorId", { pendingCompanionIds: person });
-    for (const author of authors) await resolvePendingTags(String(author), personId);
+    const authors = await Moment.distinct("authorId", {
+      pendingCompanionIds: person,
+    });
+    for (const author of authors)
+      await resolvePendingTags(String(author), personId);
   } catch (error) {
-    console.error("pending tag repair failed", error instanceof Error ? error.name : "unknown");
+    console.error(
+      "pending tag repair failed",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 }
 
 /** AC-12. How many Moments each author has tagged this person in as pending, by author id. One grouped query. */
-export async function countTagsBy(personId: string): Promise<Map<string, number>> {
+export async function countTagsBy(
+  personId: string,
+): Promise<Map<string, number>> {
   const person = parseObjectId(personId);
   if (!person) return new Map();
   await connectDb();

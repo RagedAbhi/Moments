@@ -243,6 +243,9 @@ export async function deleteEchoAction(
   } catch (error) {
     if (isDataError(error, "NOT_FOUND"))
       return { status: "error", message: MESSAGES.echoDeleteFailed };
+    // Spec 0023: no audit line, no delete.
+    if (isDataError(error, "AUDIT_FAILED"))
+      return { status: "error", message: MESSAGES.auditFailed };
     throw error;
   }
   refresh(momentId);

@@ -1,15 +1,13 @@
 import "server-only";
 import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
-import { deleteObjects } from "@/lib/storage";
 import { Echo, type EchoDoc } from "@/models/echo";
 import { Keepsake } from "@/models/keepsake";
 import { Moment, type MomentDoc } from "@/models/moment";
-import { Notification } from "@/models/notification";
 import { User } from "@/models/user";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { DataError } from "./errors";
-import type { PersonView } from "./friends";
+import { personFrom, type PersonView } from "./friends";
 import { parseObjectId } from "./ids";
 import {
   assertObjectsMatch,
@@ -21,6 +19,7 @@ import {
   type KeepsakeView,
 } from "./keepsakes";
 import { notify } from "./notify";
+import { archiveMoment, hasActiveArchive } from "./retention";
 import { LIMITS, isMomentKeepsakeKey, parseEventDate } from "./rules";
 import { classifyTaggable } from "./tags";
 
@@ -55,7 +54,10 @@ export type EchoView = {
 };
 
 /** `pendingPeople` is filled only for the author: the people they tagged who have not accepted yet. */
-export type MomentDetail = MomentView & { echoes: EchoView[]; pendingPeople: PersonView[] };
+export type MomentDetail = MomentView & {
+  echoes: EchoView[];
+  pendingPeople: PersonView[];
+};
 
 export type PinMomentInput = {
   /** From `reserveMomentId`, so the photo keys could already contain it. */
@@ -82,31 +84,59 @@ export function reserveMomentId(): string {
  * is always a Companion. Every other tagged person must be an accepted friend (a Companion) or
  * someone the author has a pending request to (a pending tag, no access until they accept).
  */
-export async function pinMoment(viewerId: string, input: PinMomentInput): Promise<MomentView> {
+export async function pinMoment(
+  viewerId: string,
+  input: PinMomentInput,
+): Promise<MomentView> {
   const authorId = parseObjectId(viewerId);
   if (!authorId) throw new DataError("NOT_FOUND");
 
   const momentId = parseObjectId(input.id);
-  if (!momentId) throw new DataError("INVALID_MOMENT", "Moment id is not valid.");
+  if (!momentId)
+    throw new DataError("INVALID_MOMENT", "Moment id is not valid.");
 
   const title = typeof input.title === "string" ? input.title.trim() : "";
-  if (title.length > LIMITS.titleMax) throw new DataError("INVALID_MOMENT", "Title is too long.");
+  if (title.length > LIMITS.titleMax)
+    throw new DataError("INVALID_MOMENT", "Title is too long.");
 
-  const story = optionalText(input.story, LIMITS.storyMax, "story", "INVALID_MOMENT");
-  const place = optionalText(input.place, LIMITS.placeMax, "place", "INVALID_MOMENT");
+  const story = optionalText(
+    input.story,
+    LIMITS.storyMax,
+    "story",
+    "INVALID_MOMENT",
+  );
+  const place = optionalText(
+    input.place,
+    LIMITS.placeMax,
+    "place",
+    "INVALID_MOMENT",
+  );
 
-  const date = typeof input.eventDate === "string" ? parseEventDate(input.eventDate) : null;
-  if (!date) throw new DataError("INVALID_MOMENT", "Event date is not a real date.");
+  const date =
+    typeof input.eventDate === "string"
+      ? parseEventDate(input.eventDate)
+      : null;
+  if (!date)
+    throw new DataError("INVALID_MOMENT", "Event date is not a real date.");
 
-  const keepsakes = validateKeepsakes(input.keepsakes ?? [], LIMITS.momentKeepsakesMax, (key) =>
-    isMomentKeepsakeKey(key, momentId.toString()),
+  const keepsakes = validateKeepsakes(
+    input.keepsakes ?? [],
+    LIMITS.momentKeepsakesMax,
+    (key) => isMomentKeepsakeKey(key, momentId.toString()),
   );
 
   // Spec 0014 AC-2: a Moment needs a photo, a title or a caption. A date or tagged people alone do not count.
-  if (title === "" && !story && keepsakes.length === 0) throw new DataError("MOMENT_EMPTY", "A Moment needs a photo, a title or a caption.");
+  if (title === "" && !story && keepsakes.length === 0)
+    throw new DataError(
+      "MOMENT_EMPTY",
+      "A Moment needs a photo, a title or a caption.",
+    );
 
   await connectDb();
-  const { companionIds, pendingCompanionIds } = await resolveTags(authorId, input.companionIds);
+  const { companionIds, pendingCompanionIds } = await resolveTags(
+    authorId,
+    input.companionIds,
+  );
 
   // Files first: refuse before writing anything if an upload is missing or the wrong size.
   await assertObjectsMatch(keepsakes);
@@ -115,7 +145,13 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
 
   // No transactions: if either write fails, undo exactly the rows this call wrote (by _id, never by momentId).
   // insertKeepsakes undoes its own rows when it fails.
-  const keepsakeIds = await insertKeepsakes({ momentId, echoId: null, uploaderId: authorId, keepsakes, createdAt: now });
+  const keepsakeIds = await insertKeepsakes({
+    momentId,
+    echoId: null,
+    uploaderId: authorId,
+    keepsakes,
+    createdAt: now,
+  });
   try {
     await Moment.create({
       _id: momentId,
@@ -140,7 +176,12 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
   await notify(
     companionIds
       .filter((id) => !id.equals(authorId))
-      .map((recipientId) => ({ recipientId, type: "tagged_companion" as const, actorId: authorId, momentId })),
+      .map((recipientId) => ({
+        recipientId,
+        type: "tagged_companion" as const,
+        actorId: authorId,
+        momentId,
+      })),
     now,
   );
 
@@ -152,7 +193,10 @@ export async function pinMoment(viewerId: string, input: PinMomentInput): Promis
  * AC-2, AC-7. A person can read a Moment if they are a Companion, or are mentioned in one of its
  * Echoes. Anyone else gets NOT_FOUND, the same as for a Moment that does not exist.
  */
-export async function getMoment(viewerId: string, momentId: string): Promise<MomentDetail> {
+export async function getMoment(
+  viewerId: string,
+  momentId: string,
+): Promise<MomentDetail> {
   const viewer = parseObjectId(viewerId);
   const id = parseObjectId(momentId);
   if (!viewer || !id) throw new DataError("NOT_FOUND");
@@ -162,7 +206,9 @@ export async function getMoment(viewerId: string, momentId: string): Promise<Mom
   if (!moment) throw new DataError("NOT_FOUND");
 
   const [view] = await hydrate([moment]);
-  const pendingPeople = moment.authorId.equals(viewer) ? await namePeople(moment.pendingCompanionIds ?? []) : [];
+  const pendingPeople = moment.authorId.equals(viewer)
+    ? await namePeople(moment.pendingCompanionIds ?? [])
+    : [];
   return { ...view, echoes: await loadEchoes(moment._id), pendingPeople };
 }
 
@@ -170,8 +216,14 @@ export async function getMoment(viewerId: string, momentId: string): Promise<Mom
  * The single access rule: a Companion, or someone mentioned in an Echo on this Moment.
  * Mention access is never stored on the Moment, so deleting an Echo removes it with no extra step.
  */
-export async function findReadableMoment(viewer: Types.ObjectId, id: Types.ObjectId): Promise<MomentLean | null> {
-  const asCompanion = await Moment.findOne({ _id: id, companionIds: viewer }).lean();
+export async function findReadableMoment(
+  viewer: Types.ObjectId,
+  id: Types.ObjectId,
+): Promise<MomentLean | null> {
+  const asCompanion = await Moment.findOne({
+    _id: id,
+    companionIds: viewer,
+  }).lean();
   if (asCompanion) return asCompanion;
   if (!(await Echo.exists({ momentId: id, mentionIds: viewer }))) return null;
   return Moment.findById(id).lean();
@@ -193,7 +245,10 @@ export async function listHearth(
   const filter = after
     ? {
         companionIds: viewer,
-        $or: [{ createdAt: { $lt: after.createdAt } }, { createdAt: after.createdAt, _id: { $lt: after.id } }],
+        $or: [
+          { createdAt: { $lt: after.createdAt } },
+          { createdAt: after.createdAt, _id: { $lt: after.id } },
+        ],
       }
     : { companionIds: viewer };
 
@@ -236,13 +291,22 @@ export async function listOnThisDay(
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
   const { month, day, year } = today;
-  if (![month, day, year].every(Number.isInteger) || month < 1 || month > 12 || day < 1 || day > 31 || year < 1901 || year > 2200) {
+  if (
+    ![month, day, year].every(Number.isInteger) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    year < 1901 ||
+    year > 2200
+  ) {
     return [];
   }
   const mm = String(month).padStart(2, "0");
   const dd = String(day).padStart(2, "0");
   const dates: string[] = [];
-  for (let y = year - 1; y >= 1900; y -= 1) dates.push(`${String(y).padStart(4, "0")}-${mm}-${dd}`);
+  for (let y = year - 1; y >= 1900; y -= 1)
+    dates.push(`${String(y).padStart(4, "0")}-${mm}-${dd}`);
 
   await connectDb();
   const rows = await Moment.find(
@@ -254,7 +318,10 @@ export async function listOnThisDay(
     .lean();
   if (rows.length === 0) return [];
 
-  const first = await Keepsake.aggregate<{ _id: Types.ObjectId; thumbKey: string }>([
+  const first = await Keepsake.aggregate<{
+    _id: Types.ObjectId;
+    thumbKey: string;
+  }>([
     { $match: { momentId: { $in: rows.map((r) => r._id) }, echoId: null } },
     { $sort: { _id: 1 } },
     { $group: { _id: "$momentId", thumbKey: { $first: "$thumbKey" } } },
@@ -270,7 +337,7 @@ export async function listOnThisDay(
   }));
 }
 
-export type LifelineYear ={ year: string; moments: MomentView[] };
+export type LifelineYear = { year: string; moments: MomentView[] };
 
 /**
  * AC-9: Moments where both the viewer and the person are Companions, oldest to newest by
@@ -279,7 +346,10 @@ export type LifelineYear ={ year: string; moments: MomentView[] };
  * characters of `eventDate`. The viewer is always in the filter, so this can never show a
  * Moment the viewer cannot read.
  */
-export async function listLifeline(viewerId: string, personId: string): Promise<LifelineYear[]> {
+export async function listLifeline(
+  viewerId: string,
+  personId: string,
+): Promise<LifelineYear[]> {
   const viewer = parseObjectId(viewerId);
   const person = parseObjectId(personId);
   if (!viewer || !person) throw new DataError("NOT_FOUND");
@@ -302,28 +372,27 @@ export async function listLifeline(viewerId: string, personId: string): Promise<
 }
 
 /**
- * AC-10: author only. Anyone else, or a missing Moment, gets NOT_FOUND.
- * Order: collect the file keys, remove the Moment (so it disappears for everyone first),
- * remove its Echoes and Keepsake rows (Echo photos included), then delete the files and ignore
- * failures (an orphan file is accepted). Notifications about the Moment or its Echoes go too.
+ * Spec 0021 AC-1, AC-3. Author only. Anyone else, or a missing Moment, gets NOT_FOUND. The Moment is copied into
+ * the archive first (with its Echoes and Keepsake rows), then removed, so it disappears for everyone. Photo files
+ * stay in storage. Running it again after a failure finishes the removal from the archive row.
  */
-export async function deleteMoment(viewerId: string, momentId: string): Promise<void> {
+export async function deleteMoment(
+  viewerId: string,
+  momentId: string,
+): Promise<void> {
   const viewer = parseObjectId(viewerId);
   const id = parseObjectId(momentId);
   if (!viewer || !id) throw new DataError("NOT_FOUND");
 
   await connectDb();
-  const moment = await Moment.findOne({ _id: id, authorId: viewer }, { _id: 1 }).lean();
-  if (!moment) throw new DataError("NOT_FOUND");
+  const moment = await Moment.findOne(
+    { _id: id, authorId: viewer },
+    { _id: 1 },
+  ).lean();
+  if (!moment && !(await hasActiveArchive("moment", id, viewer)))
+    throw new DataError("NOT_FOUND");
 
-  const keepsakes = await Keepsake.find({ momentId: id }, { key: 1, thumbKey: 1 }).lean();
-  const keys = keepsakes.flatMap((k) => [k.key, k.thumbKey]);
-
-  await Moment.deleteOne({ _id: id, authorId: viewer });
-  await Echo.deleteMany({ momentId: id });
-  await Keepsake.deleteMany({ momentId: id });
-  await Notification.deleteMany({ momentId: id }); // includes the ones about its Echoes
-  await deleteObjects(keys);
+  await archiveMoment(id, { kind: "user", id: viewer }, "author_delete");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -336,45 +405,83 @@ export async function deleteMoment(viewerId: string, momentId: string): Promise<
 async function resolveTags(
   author: Types.ObjectId,
   requested: unknown,
-): Promise<{ companionIds: Types.ObjectId[]; pendingCompanionIds: Types.ObjectId[] }> {
-  if (requested === undefined || requested === null) return { companionIds: [author], pendingCompanionIds: [] };
-  if (!Array.isArray(requested)) throw new DataError("INVALID_MOMENT", "Shared with must be a list.");
+): Promise<{
+  companionIds: Types.ObjectId[];
+  pendingCompanionIds: Types.ObjectId[];
+}> {
+  if (requested === undefined || requested === null)
+    return { companionIds: [author], pendingCompanionIds: [] };
+  if (!Array.isArray(requested))
+    throw new DataError("INVALID_MOMENT", "Shared with must be a list.");
 
   const sorted = await classifyTaggable(author.toString(), requested);
   if (sorted.invalid.length > 0) throw new DataError("NOT_A_FRIEND");
-  if (sorted.friends.length + sorted.pending.length + 1 > LIMITS.companionsMax) {
-    throw new DataError("INVALID_MOMENT", `A Moment has at most ${LIMITS.companionsMax} people in Shared with.`);
+  if (
+    sorted.friends.length + sorted.pending.length + 1 >
+    LIMITS.companionsMax
+  ) {
+    throw new DataError(
+      "INVALID_MOMENT",
+      `A Moment has at most ${LIMITS.companionsMax} people in Shared with.`,
+    );
   }
   const toIds = (list: string[]) => list.map((id) => new Types.ObjectId(id));
-  return { companionIds: [author, ...toIds(sorted.friends)], pendingCompanionIds: toIds(sorted.pending) };
+  return {
+    companionIds: [author, ...toIds(sorted.friends)],
+    pendingCompanionIds: toIds(sorted.pending),
+  };
 }
 
 async function namePeople(ids: Types.ObjectId[]): Promise<PersonView[]> {
   if (ids.length === 0) return [];
-  const users = await User.find({ _id: { $in: ids } }, { displayName: 1 }).lean();
-  const names = new Map(users.map((u) => [u._id.toString(), u.displayName]));
-  return ids.map((id) => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" }));
+  // deleted:ok names only: a deleted account is shown as Former member by personFrom (spec 0021 AC-9).
+  const users = await User.find(
+    { _id: { $in: ids } },
+    { displayName: 1, deletedAt: 1 },
+  ).lean();
+  const byId = new Map(users.map((u) => [u._id.toString(), u]));
+  return ids.map((id) => personFrom(id.toString(), byId.get(id.toString())));
 }
 
 /** A Moment's Echoes in order (or just one of them), each with its author, mentioned people and photos. */
-export async function loadEchoes(momentId: Types.ObjectId, onlyEchoId?: Types.ObjectId): Promise<EchoView[]> {
-  const echoes = await Echo.find(onlyEchoId ? { momentId, _id: onlyEchoId } : { momentId }).sort({ createdAt: 1, _id: 1 }).lean();
+export async function loadEchoes(
+  momentId: Types.ObjectId,
+  onlyEchoId?: Types.ObjectId,
+): Promise<EchoView[]> {
+  const echoes = await Echo.find(
+    onlyEchoId ? { momentId, _id: onlyEchoId } : { momentId },
+  )
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
   if (echoes.length === 0) return [];
 
-  const personIds = [...new Set(echoes.flatMap((e) => [e.authorId, ...e.mentionIds]).map(String))].map((id) => new Types.ObjectId(id));
+  const personIds = [
+    ...new Set(
+      echoes.flatMap((e) => [e.authorId, ...e.mentionIds]).map(String),
+    ),
+  ].map((id) => new Types.ObjectId(id));
   const [people, keepsakes] = await Promise.all([
-    User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean(),
-    Keepsake.find({ momentId, echoId: { $in: echoes.map((e) => e._id) } }).sort({ _id: 1 }).lean(),
+    // deleted:ok names only: Echoes written by a deleted account stay, shown as Former member (spec 0021 AC-9).
+    User.find(
+      { _id: { $in: personIds } },
+      { displayName: 1, deletedAt: 1 },
+    ).lean(),
+    Keepsake.find({ momentId, echoId: { $in: echoes.map((e) => e._id) } })
+      .sort({ _id: 1 })
+      .lean(),
   ]);
-  const names = new Map(people.map((p) => [p._id.toString(), p.displayName]));
-  const person = (id: Types.ObjectId): PersonView => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" });
+  const byId = new Map(people.map((p) => [p._id.toString(), p]));
+  const person = (id: Types.ObjectId): PersonView =>
+    personFrom(id.toString(), byId.get(id.toString()));
 
   return echoes.map((e: EchoDoc & { _id: Types.ObjectId }) => ({
     id: e._id.toString(),
     author: person(e.authorId),
     text: e.text,
     mentions: e.mentionIds.map(person),
-    keepsakes: keepsakes.filter((k) => k.echoId?.equals(e._id)).map(toKeepsakeView),
+    keepsakes: keepsakes
+      .filter((k) => k.echoId?.equals(e._id))
+      .map(toKeepsakeView),
     createdAt: e.createdAt,
   }));
 }
@@ -386,13 +493,26 @@ export async function loadEchoes(momentId: Types.ObjectId, onlyEchoId?: Types.Ob
 export async function hydrate(moments: MomentLean[]): Promise<MomentView[]> {
   if (moments.length === 0) return [];
 
-  const personIds = [...new Map(moments.flatMap((m) => m.companionIds).map((id) => [id.toString(), id])).values()];
+  const personIds = [
+    ...new Map(
+      moments.flatMap((m) => m.companionIds).map((id) => [id.toString(), id]),
+    ).values(),
+  ];
   const [people, keepsakes] = await Promise.all([
-    User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean(),
-    Keepsake.find({ momentId: { $in: moments.map((m) => m._id) }, echoId: null }).sort({ _id: 1 }).lean(),
+    // deleted:ok names only: Shared with and likes by a deleted account stay, shown as Former member (spec 0021 AC-9).
+    User.find(
+      { _id: { $in: personIds } },
+      { displayName: 1, deletedAt: 1 },
+    ).lean(),
+    Keepsake.find({
+      momentId: { $in: moments.map((m) => m._id) },
+      echoId: null,
+    })
+      .sort({ _id: 1 })
+      .lean(),
   ]);
 
-  const names = new Map(people.map((p) => [p._id.toString(), p.displayName]));
+  const byUser = new Map(people.map((p) => [p._id.toString(), p]));
   const byMoment = new Map<string, KeepsakeView[]>();
   for (const k of keepsakes) {
     const list = byMoment.get(k.momentId.toString()) ?? [];
@@ -401,21 +521,25 @@ export async function hydrate(moments: MomentLean[]): Promise<MomentView[]> {
   }
 
   return moments.map((m) => {
-    const companions = m.companionIds.map((id) => ({ id: id.toString(), displayName: names.get(id.toString()) ?? "Someone" }));
+    const companions = m.companionIds.map((id) =>
+      personFrom(id.toString(), byUser.get(id.toString())),
+    );
     const byId = new Map(companions.map((c) => [c.id, c]));
     // Newest like is last in the stored list. Ids that are not Companions any more are dropped.
-    const likedBy = [...(m.likedByIds ?? [])].reverse().flatMap((id) => byId.get(id.toString()) ?? []);
+    const likedBy = [...(m.likedByIds ?? [])]
+      .reverse()
+      .flatMap((id) => byId.get(id.toString()) ?? []);
     return {
-    id: m._id.toString(),
-    title: m.title,
-    story: m.story ?? undefined,
-    eventDate: m.eventDate,
-    place: m.place ?? undefined,
-    authorId: m.authorId.toString(),
-    companions,
-    likedBy,
-    createdAt: m.createdAt,
-    keepsakes: byMoment.get(m._id.toString()) ?? [],
+      id: m._id.toString(),
+      title: m.title,
+      story: m.story ?? undefined,
+      eventDate: m.eventDate,
+      place: m.place ?? undefined,
+      authorId: m.authorId.toString(),
+      companions,
+      likedBy,
+      createdAt: m.createdAt,
+      keepsakes: byMoment.get(m._id.toString()) ?? [],
     };
   });
 }
@@ -423,7 +547,11 @@ export async function hydrate(moments: MomentLean[]): Promise<MomentView[]> {
 export type MomentLean = MomentDoc & { _id: Types.ObjectId };
 
 function isDuplicateKey(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: number }).code === 11000;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: number }).code === 11000
+  );
 }
 
 /** Spec 0018 AC-16. How many Moments the person shared (they are the author). Served by the `authorId` index. */
@@ -439,10 +567,17 @@ export async function countAuthoredMoments(userId: string): Promise<number> {
  * the Album page). Only Moments where the viewer is a Companion count, so it never reveals anything they cannot
  * open. Served by the `{ companionIds, createdAt }` index.
  */
-export async function countNewFromCircle(viewerId: string, days = 7): Promise<number> {
+export async function countNewFromCircle(
+  viewerId: string,
+  days = 7,
+): Promise<number> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   await connectDb();
-  return Moment.countDocuments({ companionIds: viewer, authorId: { $ne: viewer }, createdAt: { $gte: since } });
+  return Moment.countDocuments({
+    companionIds: viewer,
+    authorId: { $ne: viewer },
+    createdAt: { $gte: since },
+  });
 }

@@ -25,13 +25,15 @@ import {
   normalizeEmail,
   normalizeUsername,
 } from "@/lib/data/rules";
+import { recordAuditBestEffort } from "@/lib/data/audit";
 import { checkCredentials, createUser, verifyLogin } from "@/lib/data/users";
 import { EmailSendError, sendResetEmail, sendVerifyEmail } from "@/lib/email";
 import type { FormState } from "@/lib/form-state";
 import { clientIp } from "@/lib/ip";
 import { MESSAGES, type LinkReason } from "@/lib/messages";
 import { safeNextPath } from "@/lib/next-path";
-import { createSession, destroySession, verifySession } from "@/lib/session";
+import { setRestoreCookie } from "@/lib/restore-session";
+import { createSession, destroySession, getCurrentUser, verifySession } from "@/lib/session";
 
 // Every auth form posts to one of these. Passwords and tokens are never logged or sent back (spec 0003).
 
@@ -139,11 +141,13 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const username = text(formData, "username");
   const password = text(formData, "password");
   const next = safeNextPath(text(formData, "next"));
-  const ip = clientIp(await headers());
+  const requestHeaders = await headers();
+  const ip = clientIp(requestHeaders);
+  const userAgent = (requestHeaders.get("user-agent") ?? "").slice(0, 200);
 
   let user;
   try {
-    user = await verifyLogin({ username, password, ip });
+    user = await verifyLogin({ username, password, ip, userAgent });
   } catch (error) {
     if (isDataError(error, "THROTTLED")) {
       logAuth("sign_in_throttled");
@@ -156,6 +160,13 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     throw error;
   }
 
+  if (user.deletedRestorable) {
+    // Spec 0021 AC-7: right password for an account deleted within the undo window. No session; the restore page asks.
+    await setRestoreCookie(user.id);
+    logAuth("sign_in_deleted_account", user.id);
+    redirect("/restore-account");
+  }
+
   if (user.pending) {
     // Spec 0017 AC-4: right password, email not confirmed. No session, and not counted as a failure.
     return { pending: { username: user.username, maskedEmail: user.maskedEmail }, values: { username } };
@@ -163,11 +174,33 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   await createSession(user.id, user.sessionVersion);
   logAuth("sign_in", user.id);
+  // Spec 0023 AC-8. Best effort: a log problem never stops a sign in.
+  await recordAuditBestEffort({
+    actor: { kind: "user", id: user.id },
+    kind: "user.sign_in",
+    target: { kind: "session" },
+    subjectIds: [user.id],
+    ip,
+    userAgent,
+  });
   redirect(next);
 }
 
 export async function signOut(): Promise<void> {
+  // Spec 0023 AC-8. Read who is signing out before the session goes, and write the line before the redirect.
+  const current = await getCurrentUser();
   await destroySession();
+  if (current) {
+    const requestHeaders = await headers();
+    await recordAuditBestEffort({
+      actor: { kind: "user", id: current.id },
+      kind: "user.sign_out",
+      target: { kind: "session" },
+      subjectIds: [current.id],
+      ip: clientIp(requestHeaders),
+      userAgent: (requestHeaders.get("user-agent") ?? "").slice(0, 200),
+    });
+  }
   redirect("/sign-in");
 }
 
@@ -332,6 +365,7 @@ export async function changePendingEmailAction(_prev: FormState, formData: FormD
     if (isDataError(error, "INVALID_CREDENTIALS")) return { message: MESSAGES.wrongCredentials, values };
     throw error;
   }
+  if (account.deletedRestorable) return { message: MESSAGES.wrongCredentials, values };
   if (!account.pending) return { message: MESSAGES.alreadyConfirmed, values };
 
   let result;

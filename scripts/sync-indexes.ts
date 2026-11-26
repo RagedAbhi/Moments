@@ -13,13 +13,23 @@ import { Invite } from "../src/models/invite";
 import { EmailToken } from "../src/models/email-token";
 import { SignupAttempt } from "../src/models/signup-attempt";
 import { DailyAttempt } from "../src/models/daily-attempt";
+import { DeletedItem } from "../src/models/deleted-item";
+import { Admin } from "../src/models/admin";
+import { AdminSession } from "../src/models/admin-session";
+import { AdminDevice } from "../src/models/admin-device";
+import { AdminCode } from "../src/models/admin-code";
+import { AdminEvent } from "../src/models/admin-event";
+import { AuditEvent } from "../src/models/audit-event";
+import { AuditAnchor } from "../src/models/audit-anchor";
+import { AuthorityRequest } from "../src/models/authority-request";
+import { LegalHold } from "../src/models/legal-hold";
 
 async function main() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set. Put it in .env.local and run with --env-file.");
 
   await mongoose.connect(uri, { autoIndex: false });
-  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt, DailyAttempt]) {
+  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt, DailyAttempt, DeletedItem, Admin, AdminSession, AdminDevice, AdminCode, AdminEvent, AuditEvent, AuditAnchor, AuthorityRequest, LegalHold]) {
     // syncIndexes creates missing indexes and drops ones no longer in the schema.
     const dropped = await model.syncIndexes();
     const indexes = await model.listIndexes();

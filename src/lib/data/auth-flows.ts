@@ -18,7 +18,11 @@ export async function reserveSignup(ip: string): Promise<string> {
   const row = await SignupAttempt.create({ ip, at: new Date() });
   const since = new Date(Date.now() - THROTTLE.signupWindowMs);
   // Count only rows made before this one (ids grow with time), so parallel sign ups each get a clear rank.
-  const count = await SignupAttempt.countDocuments({ ip, at: { $gte: since }, _id: { $lte: row._id } });
+  const count = await SignupAttempt.countDocuments({
+    ip,
+    at: { $gte: since },
+    _id: { $lte: row._id },
+  });
   if (count > THROTTLE.signupsMax) {
     await SignupAttempt.deleteOne({ _id: row._id });
     throw new DataError("TOO_MANY_SIGNUPS");
@@ -31,7 +35,11 @@ export async function releaseSignup(reservationId: string): Promise<void> {
   await SignupAttempt.deleteOne({ _id: reservationId });
 }
 
-export type EmailStatus = { email: string | null; verified: boolean; pendingAddress: string | null };
+export type EmailStatus = {
+  email: string | null;
+  verified: boolean;
+  pendingAddress: string | null;
+};
 
 /** Settings: the saved address, and a change waiting for its link to be opened. */
 export async function getEmailStatus(viewerId: string): Promise<EmailStatus> {
@@ -39,8 +47,12 @@ export async function getEmailStatus(viewerId: string): Promise<EmailStatus> {
   if (!id) return { email: null, verified: false, pendingAddress: null };
   await connectDb();
   const [user, pending] = await Promise.all([
+    // deleted:ok the signed in person's own account (a deleted account has no session)
     User.findById(id, { email: 1, emailVerifiedAt: 1 }).lean(),
-    EmailToken.findOne({ userId: id, purpose: "verify", expiresAt: { $gt: new Date() } }, { email: 1 }).lean(),
+    EmailToken.findOne(
+      { userId: id, purpose: "verify", expiresAt: { $gt: new Date() } },
+      { email: 1 },
+    ).lean(),
   ]);
   return {
     email: user?.email ?? null,
@@ -50,23 +62,49 @@ export async function getEmailStatus(viewerId: string): Promise<EmailStatus> {
 }
 
 /** Bump the version so every device but the one that asks (it gets a new cookie) is signed out (AC-14). */
-export async function bumpSessionVersion(viewerId: string): Promise<{ sessionVersion: number }> {
+export async function bumpSessionVersion(
+  viewerId: string,
+): Promise<{ sessionVersion: number }> {
   const id = parseObjectId(viewerId);
   if (!id) throw new DataError("NOT_FOUND");
   await connectDb();
-  const user = await User.findByIdAndUpdate(id, { $inc: { sessionVersion: 1 } }, { returnDocument: "after", projection: { sessionVersion: 1 } });
+  const user = await User.findByIdAndUpdate(
+    id,
+    { $inc: { sessionVersion: 1 } },
+    { returnDocument: "after", projection: { sessionVersion: 1 } },
+  );
   if (!user) throw new DataError("NOT_FOUND");
   return { sessionVersion: user.sessionVersion };
 }
 
 /** For the session check: one indexed lookup by id (0003 verifySession). */
-export async function findSessionUser(userId: string): Promise<{ id: string; displayName: string; username: string; sessionVersion: number } | null> {
+export async function findSessionUser(
+  userId: string,
+): Promise<{
+  id: string;
+  displayName: string;
+  username: string;
+  sessionVersion: number;
+} | null> {
   const id = parseObjectId(userId);
   if (!id) return null;
   await connectDb();
-  const user = await User.findById(id, { displayName: 1, username: 1, sessionVersion: 1, pendingUntil: 1 }).lean();
+  // deleted:ok the check itself: a deleted account never passes (spec 0021 AC-7)
+  const user = await User.findById(id, {
+    displayName: 1,
+    username: 1,
+    sessionVersion: 1,
+    pendingUntil: 1,
+    deletedAt: 1,
+  }).lean();
   // Spec 0017: a pending account never has a session, even if a cookie were somehow made.
-  return user && !user.pendingUntil
-    ? { id: user._id.toString(), displayName: user.displayName, username: user.username, sessionVersion: user.sessionVersion }
+  // Spec 0021 AC-7: a deleted account never passes, whatever its session version.
+  return user && !user.pendingUntil && !user.deletedAt
+    ? {
+        id: user._id.toString(),
+        displayName: user.displayName,
+        username: user.username,
+        sessionVersion: user.sessionVersion,
+      }
     : null;
 }

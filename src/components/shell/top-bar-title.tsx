@@ -26,6 +26,7 @@ const PAGES: Record<string, Entry> = {
   "/settings/password": { title: "Change password", back: "/settings" },
   "/settings/invite": { title: "Invite someone", back: "/settings" },
   "/settings/profile": { title: "Edit profile", back: "/settings" },
+  "/settings/delete-account": { title: "Delete my account", back: "/settings" },
 };
 
 const TITLE = "font-serif text-xl font-semibold tracking-tight";

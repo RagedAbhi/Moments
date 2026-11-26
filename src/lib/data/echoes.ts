@@ -5,7 +5,6 @@ import { deleteObjects } from "@/lib/storage";
 import { Echo } from "@/models/echo";
 import { Keepsake } from "@/models/keepsake";
 import { Moment } from "@/models/moment";
-import { Notification } from "@/models/notification";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { DataError } from "./errors";
 import { acceptedFriendsAmong, listFriends } from "./friends";
@@ -25,6 +24,7 @@ import {
   type MomentLean,
 } from "./moments";
 import { notify } from "./notify";
+import { archiveEcho, hasActiveArchive } from "./retention";
 import { LIMITS, THROTTLE, isEchoKeepsakeKey } from "./rules";
 import { consumeRate, echoKey } from "./throttle";
 
@@ -359,10 +359,10 @@ export async function listMentionable(
 }
 
 /**
- * AC-10 (spec 0002 and spec 0009): the Echo's author, or the author of the Moment it is on (anyone else gets
- * NOT_FOUND). Removes the Echo, its Keepsake rows and files.
- * People it mentioned lose access automatically, because access is read from Echoes, unless
- * another Echo mentions them. Notifications about the Echo go too.
+ * Spec 0021 AC-2, AC-3 (amends spec 0002 AC-10): the Echo's author, or the author of the Moment it is on (anyone
+ * else gets NOT_FOUND). The Echo and its Keepsake rows are copied into the archive first, then removed. Photo files
+ * stay in storage. People it mentioned lose access automatically, because access is read from Echoes, unless
+ * another Echo mentions them. Notifications about the Echo go too. Running it again finishes a failed delete.
  */
 export async function deleteEcho(
   viewerId: string,
@@ -374,21 +374,24 @@ export async function deleteEcho(
 
   await connectDb();
   const echo = await Echo.findById(id, { authorId: 1, momentId: 1 }).lean();
-  if (!echo) throw new DataError("NOT_FOUND");
-  if (!echo.authorId.equals(viewer)) {
+  if (!echo) {
+    if (!(await hasActiveArchive("echo", id, viewer)))
+      throw new DataError("NOT_FOUND");
+    await archiveEcho(id, { kind: "user", id: viewer }, "author_delete");
+    return;
+  }
+  const isAuthor = echo.authorId.equals(viewer);
+  if (!isAuthor) {
     const moment = await Moment.findById(echo.momentId, { authorId: 1 }).lean();
     if (!moment || !moment.authorId.equals(viewer))
       throw new DataError("NOT_FOUND");
   }
 
-  const keepsakes = await Keepsake.find(
-    { echoId: id },
-    { key: 1, thumbKey: 1 },
-  ).lean();
-  await Echo.deleteOne({ _id: id });
-  await Keepsake.deleteMany({ echoId: id });
-  await Notification.deleteMany({ echoId: id });
-  await deleteObjects(keepsakes.flatMap((k) => [k.key, k.thumbKey]));
+  await archiveEcho(
+    id,
+    { kind: "user", id: viewer },
+    isAuthor ? "author_delete" : "moment_author_removed_echo",
+  );
 }
 
 export type MentionedInPage = {

@@ -21,6 +21,7 @@ This folder is the only place that talks to MongoDB for app rules. Server Action
 | likes.ts, feed.ts | Likes on a Moment (`setLike`), feed post data for the Hearth |
 | notifications.ts, notify.ts | Inbox reads, mark read and mark all read; writes (`notify`, once per liker `notifyLike`, `markFriendRequestsRead`). Writers never throw |
 | cursor.ts, ids.ts | Stable list cursors, ObjectId parsing |
+| audit.ts, audit-rules.ts | The audit log (spec 0023): `recordAudit` (the only writer, insert only, hash chained), `recordAuditBestEffort`, `verifyAuditChain`, `searchAudit`, `backfillAdminEvents` |
 
 ## Conventions
 
@@ -33,6 +34,7 @@ This folder is the only place that talks to MongoDB for app rules. Server Action
 - Limits that count every request (not only failures) use `consumeRate` with a key from `throttle.ts` (`lookupKey`, `requestKey`, `resendIpKey`). Their caps live in `THROTTLE` and `INVITE_OPEN_MAX` in `rules.ts`.
 - A pending account (`pendingUntil` set, email not confirmed yet) owns nothing and must never show up when one person looks up another. `friends.ts` filters it out in `findUserByUsername`, `requestFriend` and `searchPeople`; do the same in any new lookup of other people. Check a confirmed email with `isEmailConfirmedElsewhere`, never a bare `email` match (the unique index covers confirmed addresses only).
 - Use the Moments words from `docs/scope/scope.md` (Moment, Keepsake, Companion, Echo, Circle) in names and code. On screen a Companion is called **Shared with** and the Album is called **Home** (2026-11-26); the code and database keep the old names, so do not rename `companionIds`.
+- Audit log (spec 0023): a delete (`archiveMoment`, `archiveEcho`, `deleteAccount`) or an admin change (`restoreDeleted`, `extendPurge`, `restoreAccountAsAdmin`, `getDeleted`) writes its line with `recordAudit` BEFORE it acts, and stops if the line fails (`AUDIT_FAILED`); sign in, sign out and the admin sign in mirror use `recordAuditBestEffort`. Admin changes take a written reason (`requireReason`). A line holds ids, kinds and the admin's reason, never content or typed text. Nothing may update or delete an `AuditEvent` (a walk test checks). `AUDIT_SECRET` must never change.
 - Invites sent by email never log an address, a token, a link or a body, and a mail failure never undoes a saved Moment. An address with a confirmed account is never mailed. Limits: 10 a day per person (every check and send counts), one per address per day (only sent ones count), 20 open emailed invites, which do not count toward the 5 copied links (spec 0020).
 
 ## Gotchas
