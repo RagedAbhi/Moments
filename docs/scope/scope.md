@@ -61,6 +61,12 @@ Tagline: Every moment has a story. Every story has people.
 | 28 | Redesign: the album look | Release 3 | in-progress |
 | 26 | Email required at sign up | Release 4 | in-progress |
 | 29 | Invite by email | Release 4 | in-progress |
+| 30 | Soft delete and the retention clock | Release 5 | in-progress |
+| 31 | Admin sign in at /admin | Release 5 | in-progress |
+| 32 | Admin audit trail | Release 5 | in-progress |
+| 33 | Admin console: see everything | Release 5 | in-progress |
+| 34 | Legal holds and authority requests | Release 5 | in-progress |
+| 35 | Scheduled permanent purge | Release 5 | planned |
 
 ## Foundations
 
@@ -386,13 +392,103 @@ spec [0020](../specs/0020-invite-by-email/index.md) (builds on the invite links 
   - [x] Tagging: the blurred picture, pending invites on the Moment, sending at Share, resolving at confirmation, the joined notification, and the picker row (AC-4 to AC-6, AC-8, AC-9, AC-12)
 - [ ] Verify it: `/check verify invite by email`
 
+## Release 5: Admin and compliance
+
+A private admin area, and a rule that nothing is erased from the database the moment someone deletes it. Deleted things are hidden from people at once, kept for a set time, then removed for good. Planned on 2026-11-26 after reading the rules below. This is a plan, not legal advice: have an Indian lawyer confirm the retention periods before you open Moments beyond family and close friends.
+
+**What the rules say (checked 2026-11-26, confirm against the official text):**
+- **India, IT Rules 2021, rule 3(1)(g):** when content is taken down, keep it and related records for at least 180 days, or longer if a court or agency asks. Rule 3(1)(h): keep account registration details for 180 days after an account is cancelled. A March 2026 draft amendment would make 180 days a minimum, and I could not confirm if it is final. Sources: [Indian Kanoon, rule 3](https://indiankanoon.org/doc/45988656/), [Trilegal analysis](https://trilegal.com/knowledge-repository/information-technology-rules-2021/), [IFF on the 2026 draft](https://internetfreedom.in/iffs-comments-on-the-meitys-proposed-amendments-to-the-2021-it-rules/).
+- **India, CERT In directions 2022:** keep system logs for a rolling 180 days and hand them over when CERT In asks. Source: [Khaitan note](https://khaitanco.com/sites/default/files/2022-04/Ergo_30042022.pdf).
+- **India, DPDP Rules 2025:** a person can ask for erasure and must get 48 hours notice before data is erased, but personal data, traffic data and logs must be kept one year for certain purposes (rule 8(3)). The retention parts start about May 2027. Sources: [NALSAR analysis](https://techlawforum.nalsar.ac.in/privacy-with-a-footnote-data-retention-under-the-dpdp-framework/), [rule 8 text](https://dpdpa.wiki/rules/rule-8).
+- **Police requests and section 67C of the IT Act:** I could not verify these by search. They are understood to let police and courts require preserved records. Ask your lawyer.
+- **Outside India (if friends abroad join):** the EU GDPR lets a person ask for erasure but allows keeping data for a legal duty or legal claims ([Article 17](https://gdpr-info.eu/art-17/)). US and EU preservation and notice rules were not verified.
+
+**What that means for the plan:** your 3 to 6 months is too short. India points to at least 180 days (about 6 months) and the new data rules point to one year for logs. So the default clock is **180 days**, and the admin can extend any item, with a written reason, or place a legal hold that stops the purge entirely. The activity log of admin actions should be kept longer than the content, because it is your proof of what happened. A person asking to erase their data must be told plainly that some of it is kept for the legal period.
+
+### 30. Soft delete and the retention clock · Beta · in-progress
+Change every delete (Moment, Echo, account, Keepsake, like) so the thing is hidden from people at once but stays in the database, marked deleted, with who deleted it, why, when, and the date it may be purged (default 180 days). Nothing is removed from the database or the photo bucket until the purge in feature 35. Everything people see must treat these as gone. Decisions: what a deleted account looks like to its Circle, what happens to photos in private storage, what the person is told, and how this ties to the deferred account deletion and data export.
+**Done when:** deleting a Moment, Echo or account hides it everywhere people look and in search, the record stays with its deleted by, reason, time and purge date, restoring is possible, tests show no screen or query leaks a deleted item, and the photo files stay in storage.
+spec [0021](../specs/0021-soft-delete-retention-clock/index.md) (amends the delete rules of [0002](../specs/0002-data-model/index.md)) · code in ../../src/lib/data, ../../src/models, ../../src/app/actions, ../../src/app/(app)/settings
+- [x] Design it (spec): `/architect soft delete and the retention clock`
+- [x] Build it: `/develop soft delete and the retention clock`
+  - [x] Model, settings, then the archive for Moment and Echo deletes with the safe remove order (AC-1 to AC-5, AC-14, AC-15, AC-18)
+  - [x] Admin side data functions: list, read, restore, extend (AC-10 to AC-12, AC-17)
+  - [x] Account deletion, restore and sign in changes (AC-6, AC-7, AC-10, AC-16, AC-17)
+  - [x] Former member and the shared deleted filter on every person lookup, with the walk test (AC-8, AC-9, AC-13, AC-16)
+  - [x] Settings screen, Restore page, confirmation email, tests and indexes (AC-6, AC-7, AC-13, AC-15)
+- [ ] Verify it: `/check verify soft delete and the retention clock`
+- [ ] Test it: `/test soft delete and the retention clock`
+
+### 31. Admin sign in at /admin · GA · in-progress
+A separate admin login at `/admin`, with its own admin accounts that are not normal user accounts, its own short session, a strict attempt limit, and a second step such as an email code. Anyone not signed in as admin sees nothing that hints the area exists. Decisions: how the first admin is created safely, how the second step works, how long a session lasts, and which devices or networks may reach it.
+**Done when:** `/admin` and everything under it refuse anyone who is not a signed in admin, a normal user account can never become admin by signing in, too many wrong tries lock the attempt, sessions end on their own, and every sign in and failure is recorded.
+spec [0022](../specs/0022-admin-sign-in/index.md) (the door the admin functions of [0021](../specs/0021-soft-delete-retention-clock/index.md) wait on) · code in ../../src/proxy.ts, ../../src/lib/data, ../../src/app/admin, ../../scripts
+- [x] Design it (spec): `/architect admin sign in`
+- [x] Build it: `/develop admin sign in`
+  - [x] Models, settings and `pnpm admin:create` (AC-2, AC-3, AC-8)
+  - [x] The open /admin page and the cross check fixes: proxy pass through and headers, one page for sign in or home, `verifyAdmin` redirect, drop the private address, keyed username key, new caps, daily code cap, Lax session cookie, sign out to /admin (AC-1, AC-3, AC-4, AC-5, AC-7, AC-10, AC-11)
+  - [x] Password and email code sign in, atomic limits, events and mail (AC-3, AC-4, AC-5, AC-8)
+  - [x] Remembered devices and the home page (AC-3, AC-6, AC-7)
+  - [x] `pnpm admin:password`, `pnpm admin:unlock` and tests (AC-9, AC-12)
+- [ ] Verify it: `/check verify admin sign in`
+- [ ] Test it: `/test admin sign in`
+- [ ] Review it (fresh model): `/check review admin sign in`
+- [ ] Document it: `/document admin sign in`
+
+### 32. Admin audit trail · Beta · in-progress
+Every admin action (looking at a person's data, deleting, restoring, extending, holding, exporting) writes a line to a log that admins cannot edit or delete: who, what, which item, why, when. Also keeps user side activity worth showing (sign ins, deletes, sharing, invites). Kept longer than the content it describes. Decisions: what counts as user activity, how long to keep the log, and how to make it clearly untampered.
+**Done when:** every admin action and every delete leaves a log line, no screen or action can change or remove a line, and the log can be searched by person, item and date.
+spec [0023](../specs/0023-admin-audit-trail/index.md) (the log that the delete and restore functions of [0021](../specs/0021-soft-delete-retention-clock/index.md) and the sign in events of [0022](../specs/0022-admin-sign-in/index.md) wait on) · code in ../../src/lib/data, ../../src/models, ../../src/app/admin, ../../scripts
+- [x] Design it (spec): `/architect admin audit trail`
+- [x] Build it: `/develop admin audit trail`
+  - [x] Models, `AUDIT_SECRET`, the log writer with the hash chain and retry, and the chain check (AC-1, AC-3, AC-4, AC-12)
+  - [x] Admin sign in lines, the backfill, the `/admin/audit` page with search and the Check button, `pnpm audit:verify` (AC-9, AC-10, AC-13)
+  - [x] User sign in and sign out lines (AC-8)
+  - [x] Delete lines and admin change lines with reasons (AC-5, AC-6, AC-7, AC-11, AC-14)
+  - [x] Tests, walk tests and the data layer note (AC-1 to AC-14)
+- [ ] Verify it: `/check verify admin audit trail`
+- [ ] Test it: `/test admin audit trail`
+
+### 33. Admin console: see everything · Beta · in-progress
+A calm, clear admin area: a home page with counts and what needs attention, then lists you can search and filter for people, Moments and Echoes, each with a detail page (Keepsakes show inside their Moment or Echo, the activity log is at /admin/audit, and an invites list is not part of this release). Deleted items show in the same lists with a clear Deleted label, who deleted them, and the days left before purge. The admin can delete or restore an item with a reason. The admin can look at everything but cannot edit anyone's words or photos. Photos open only by short lived private links. Decisions: how to keep it simple on a phone and desktop, what to show about people (email, sign in history), and whether to blur photos until the admin chooses to open them.
+**Done when:** the admin can find any person, Moment or Echo, live or deleted, in a few taps, see its full history, delete or restore it with a reason, and nothing in the console lets text or photos be edited.
+spec [0024](../specs/0024-admin-console/index.md) (the screens that the data functions of [0021](../specs/0021-soft-delete-retention-clock/index.md), the door of [0022](../specs/0022-admin-sign-in/index.md) and the log of [0023](../specs/0023-admin-audit-trail/index.md) wait on) · code in ../../src/app/admin, ../../src/components/admin, ../../src/lib/data
+- [x] Design it (spec): `/architect admin console`
+- [ ] Build it: `/develop admin console`
+  - [x] Rules, the admin reason field, indexes, short photo links, then admin delete and restore in the data layer (AC-9, AC-10, AC-11, AC-14, AC-16)
+  - [x] Moments reads, then the first usable slice: nav, Moments list and detail with photos, delete and restore forms (AC-1, AC-4, AC-7, AC-12, AC-15)
+  - [x] Echoes screens (AC-5, AC-8)
+  - [x] People screens with recent sign ins (AC-3, AC-6)
+  - [ ] Home counts and close to purge, the no edit walk test, the access test and a phone pass (AC-1, AC-2, AC-13, AC-15)
+- [ ] Verify it: `/check verify admin console`
+- [ ] Test it: `/test admin console`
+
+### 34. Legal holds and authority requests · Beta · in-progress
+When police, a court or another authority asks about something, the admin can place a legal hold on a deleted Moment, Echo or account (always under a recorded request, never shown to the person) so it is never purged, extend a normal clock with a reason, write down the request (who asked, reference number, date, what was asked), and download a fingerprinted JSON export of one item or of everything under one request (no photo files), with dates. Releasing a hold is logged. Decisions: what the export contains and its format, whether a hold needs a request reference, and whether the person is told or not (the law may say not to tell them).
+**Done when:** a held item survives past its purge date, any clock can be extended with a reason, a request can be recorded against items, an export lists everything about an item including deleted and who deleted it, and every step is in the audit trail.
+spec [0025](../specs/0025-legal-holds-authority-requests/index.md) (builds on [0021](../specs/0021-soft-delete-retention-clock/index.md), [0023](../specs/0023-admin-audit-trail/index.md) and the console of [0024](../specs/0024-admin-console/index.md); feature 35 must call its `isHeld` check) · code in ../../src/lib/data, ../../src/models, ../../src/app/admin, ../../src/components/admin
+- [x] Design it (spec): `/architect legal holds and authority requests`
+- [ ] Build it: `/develop legal holds and authority requests`
+  - [x] Models, rules, audit kinds, then the requests data and the holds data with the restore guards and the sign in change (AC-1 to AC-9, AC-13, AC-14, AC-16)
+  - [x] First usable slice: Requests screens and the Legal hold block with place and release (AC-1, AC-2, AC-3, AC-6, AC-9, AC-15, AC-17)
+  - [x] Extend and deleted accounts (AC-4, AC-8, AC-15)
+  - [x] Exports with the fingerprint (AC-10, AC-11, AC-12, AC-13)
+  - [ ] Held labels, home counts, walk tests and a phone pass (AC-14, AC-15, AC-17)
+- [ ] Verify it: `/check verify legal holds and authority requests`
+- [ ] Test it: `/test legal holds and authority requests`
+
+### 35. Scheduled permanent purge · Beta · needs a decision
+A daily job that permanently removes items past their purge date and not under a hold: the database record, the photo files, and anything that points only to them. It keeps a short stub line in the audit trail (what, when, by which rule) with no personal content. Dry run mode first, a daily cap, and a clear failure alert. Decisions: how to run a daily job on the host, how backups are handled so purged data does not live on in them, and what the stub keeps.
+**Done when:** items past their date and without a hold are removed for good in the database and storage, held and unexpired items are never touched, each purge leaves a stub in the audit trail, and a dry run shows what would go before anything is removed.
+- [ ] Design it (spec): `/architect scheduled permanent purge`
+
 ## Deferred
 
 Out of scope for the one day build, kept so the plan stays honest.
 - **Once Upon Today**: Moments from this date in earlier years. Cheap to add once Moments have dates, so it is the best first addition after release 2. A small On This Day strip on the Hearth is enrolled in feature 16; a fuller version stays here. · needs a decision
 - **Crossroads**: every Moment you and one other person share · needs a decision
 - **Vault**: sealed Moments that open on a future date. Needs reveal timing and some care about what stays hidden until then. · needs a decision
-- **Account deletion and data export**: not designed yet. Decide before inviting anyone outside the family. · needs a decision
+- **Account deletion and data export**: not designed yet. Decide before inviting anyone outside the family. Feature 30 now decides what deletion means (hidden at once, kept for the retention period), so settle this together with it. · needs a decision
 - **Unfriending rules**: decided in spec [0009](../specs/0009-echoes.md): a former friend who was a Companion keeps read access but cannot add new Echoes.
 - **Cleanup of abandoned uploads**: photos uploaded but never attached to a Moment. Can follow once uploads exist.
 
