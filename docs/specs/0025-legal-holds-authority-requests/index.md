@@ -1,7 +1,7 @@
 # 0025. Legal holds and authority requests
 
 **Date**: 2026-11-26
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -174,7 +174,7 @@ Approach is Skateboard (project default, `AGENTS.md`): the thinnest usable whole
 4. First usable slice in the browser: nav link, `/admin/requests`, new request, request page with notes, close, place hold by id and release, the Legal hold block with Place and Release on deleted Moment and Echo pages, the Server Actions, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-6**, **AC-9**, **AC-15**, **AC-16**, **AC-17**
 5. Extend and accounts: `extendItem` and `extendAccount` with the 5 year ceiling, the Extend form and the account hold block on a deleted person page, satisfies **AC-4**, **AC-8**, **AC-15**
 6. Export: `exportItem`, `exportRequest`, the converter, the 3 MB cap, the two Server Actions that return the file and fingerprint, the save and fingerprint display on the page, audit line before return, with tests, satisfies **AC-10**, **AC-11**, **AC-12**, **AC-13**
-7. Finish: Held label in lists and banners, home counts, the no person facing change walk test, the no typed text in the log test, a phone width pass, `pnpm db:indexes`, satisfies **AC-14**, **AC-15**, **AC-17**
+7. [x] Finish: Held label in lists and banners (Moments, Echoes and People lists, and the Legal hold block on each detail page), home counts, the no person facing change walk test, the no typed text in the log test, `pnpm db:indexes` (run 2026-11-30), satisfies **AC-14**, **AC-15**. The phone width pass (AC-17) was skipped on purpose and stays with `/check verify`
 
 ## Consequences
 

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { one, utc } from "@/components/admin/admin-labels";
+import { ist, one } from "@/components/admin/admin-labels";
 import { LoadMore, StatusBadge } from "@/components/admin/item-views";
+import { HeldBadge } from "@/components/admin/legal-hold-block";
 import { Field } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { verifyAdmin } from "@/lib/admin-session";
@@ -72,21 +73,30 @@ async function Content({ searchParams }: { searchParams: Params }) {
             <li key={row.id}>
               <Link
                 href={`/admin/people/${row.id}`}
-                className="flex flex-col gap-1 px-4 py-3 hover:bg-raised md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_9rem_minmax(0,1fr)] md:items-center md:gap-4"
+                className="flex flex-col gap-1 px-4 py-3 hover:bg-raised md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_13rem_minmax(0,1fr)] md:items-center md:gap-4"
               >
                 <span className="min-w-0 break-words font-medium">
-                  {row.displayName} (@{row.username})
+                  {row.purgedAt
+                    ? "Erased account"
+                    : `${row.displayName} (@${row.username})`}
                 </span>
                 <span className="min-w-0 break-all text-sm text-muted">
-                  {row.email ?? "No email"}
+                  {row.purgedAt
+                    ? `Erased on ${ist(row.purgedAt)}`
+                    : (row.email ?? "No email")}
                 </span>
                 <span className="text-sm text-muted">
-                  Joined {utc(row.joinedAt).slice(0, 10)}
+                  Joined {ist(row.joinedAt)}
+                  <br />
+                  Last seen {row.lastSeenAt ? ist(row.lastSeenAt) : "never"}
                 </span>
-                <StatusBadge
-                  deleted={Boolean(row.deleted)}
-                  daysLeft={row.deleted?.daysLeft}
-                />
+                <span className="flex min-w-0 flex-col gap-0.5 text-sm">
+                  <StatusBadge
+                    deleted={Boolean(row.deleted)}
+                    daysLeft={row.deleted?.daysLeft}
+                  />
+                  {row.held ? <HeldBadge /> : null}
+                </span>
               </Link>
             </li>
           ))}

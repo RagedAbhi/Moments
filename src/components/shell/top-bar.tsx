@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { ThemeSwitch } from "@/components/ui/theme-toggle";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
 import {
@@ -13,9 +12,9 @@ import { TopBarTitle, TopBarTitleFallback } from "./top-bar-title";
 
 /**
  * Spec 0016 AC-1 to AC-3. Sticky, solid, with a thin bottom edge. Three zones: the logo on the left; in the centre
- * (from 768px up) Hearth and Circle; on the right the New Moment button (from 768px up), the theme switch (from 768px
- * up), search (opens the people search on Circle), the bell and your picture. Below 768px the destinations live in the tab bar (in `AppShell`), with New Moment as
- * its raised middle tab, and the theme switch is only in Settings.
+ * (from 768px up) Hearth and Circle; on the right the New Moment button (from 768px up), search (opens the people
+ * search on Circle), the bell and your picture. Below 768px the destinations live in the tab bar (in `AppShell`), with
+ * New Moment as its raised middle tab. The theme switch is not in the bar at any width: it is only in Settings.
  */
 export function TopBar({
   previewNav = false,
@@ -43,13 +42,6 @@ export function TopBar({
         <div className="col-start-3 flex items-center justify-end gap-1 md:gap-2">
           <div className="hidden md:block">
             <NavLinks variant="action" preview={previewNav} />
-          </div>
-          <div className="hidden md:block">
-            <ThemeSwitch />
-          </div>
-          {/* Phones: the same Light, Dark, Use device setting switch, as a round glass button beside search. */}
-          <div className="md:hidden">
-            <ThemeSwitch className="glass size-10! hover:bg-transparent" />
           </div>
           {/* Phones only: on wide screens your picture already turns into the Settings gear on your profile. */}
           <div className="md:hidden">

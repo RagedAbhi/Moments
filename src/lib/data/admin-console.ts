@@ -675,6 +675,8 @@ export type EchoDetail = {
   momentId: string;
   madeAt: Date;
   mentions: PersonRef[];
+  /** How many people liked it. A number only: who liked it is not shown. */
+  likes: number;
   photos: Photo[];
   history: AuditRow[];
 };
@@ -746,6 +748,7 @@ export async function getEchoDetail(
       mentions: ids(echo.mentionIds).map(
         (m) => people.get(String(m)) ?? unknownPerson(String(m)),
       ),
+      likes: ids(echo.likedByIds).length,
       photos,
       history: trail,
     },
@@ -762,7 +765,12 @@ export type PersonRow = {
   displayName: string;
   email: string | null;
   joinedAt: Date;
+  lastSeenAt: Date | null;
   deleted: { at: Date; daysLeft: number } | null;
+  /** Spec 0025 AC-15: a deleted account under an active legal hold. */
+  held: boolean;
+  /** Spec 0026 AC-14: the date the account was erased by the purge. Then there is no name, username or email. */
+  purgedAt: Date | null;
 };
 
 export type PersonPage = {
@@ -817,8 +825,10 @@ export async function listPeople(
       displayName: 1,
       email: 1,
       createdAt: 1,
+      lastSeenAt: 1,
       deletedAt: 1,
       purgeAfter: 1,
+      purgedAt: 1,
     },
   )
     .sort({ createdAt: -1, _id: -1 })
@@ -826,19 +836,26 @@ export async function listPeople(
     .lean();
   const page = found.slice(0, size);
   const last = page[page.length - 1];
+  // Spec 0025 AC-15. The Held label, asked for the deleted accounts on this page only.
+  const deletedUsers = page.filter((u) => u.deletedAt);
+  const heldFlags = await heldTargets(deletedUsers.map((u) => ({ kind: "user" as const, id: u._id })));
+  const heldIds = new Set(deletedUsers.filter((_, i) => heldFlags[i]).map((u) => u._id.toString()));
   return {
     rows: page.map((u) => ({
       id: u._id.toString(),
-      username: u.username,
-      displayName: u.displayName,
+      username: u.username ?? "",
+      displayName: u.displayName ?? "Erased account",
       email: u.email ?? null,
+      purgedAt: u.purgedAt ?? null,
       joinedAt: u.createdAt,
+      lastSeenAt: u.lastSeenAt ?? null,
       deleted: u.deletedAt
         ? {
             at: u.deletedAt,
             daysLeft: u.purgeAfter ? daysLeft(u.purgeAfter) : 0,
           }
         : null,
+      held: heldIds.has(u._id.toString()),
     })),
     next:
       found.length > size && last
@@ -885,6 +902,8 @@ export type PersonDetail = {
   } | null;
   counts: { moments: number; echoes: number; circle: number; invites: number };
   signIns: SignInLine[];
+  /** Spec 0026 AC-14: the date the account was erased by the purge. */
+  purgedAt: Date | null;
 };
 
 /** AC-6. Never selects the password hash, the session version or any token. */
@@ -909,6 +928,7 @@ export async function getPerson(
       deletedAt: 1,
       undoUntil: 1,
       purgeAfter: 1,
+      purgedAt: 1,
     },
   ).lean();
   if (!user) throw new DataError("NOT_FOUND");
@@ -922,9 +942,10 @@ export async function getPerson(
   ]);
   return {
     id: user._id.toString(),
-    username: user.username,
-    displayName: user.displayName,
+    username: user.username ?? "",
+    displayName: user.displayName ?? "Erased account",
     email: user.email ?? null,
+    purgedAt: user.purgedAt ?? null,
     emailConfirmed: Boolean(user.emailVerifiedAt),
     joinedAt: user.createdAt,
     lastSeenAt: user.lastSeenAt ?? null,

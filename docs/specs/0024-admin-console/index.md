@@ -1,7 +1,7 @@
 # 0024. Admin console
 
 **Date**: 2026-11-26
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -133,7 +133,7 @@ Approach is Skateboard (project default, `AGENTS.md`): the thinnest usable whole
 5. [x] Echoes: `listEchoes`, `getEchoDetail`, `/admin/echoes` and `/admin/echoes/[id]`, satisfies **AC-5**, **AC-8**
 6. [x] People: `listPeople`, `getPerson`, `recentSignIns`, `/admin/people` and `/admin/people/[id]`, satisfies **AC-3**, **AC-6**
 7. [x] Home: `consoleCounts`, `closeToPurge`, and the new blocks on `AdminHome` beside the existing events, satisfies **AC-2**
-8. [ ] Guards and finish: the no edit walk test, the access test across every route and action, a phone width pass, `pnpm db:indexes`, satisfies **AC-1**, **AC-13**, **AC-15** (the walk tests are done; still open: `pnpm db:indexes` against your database and a look at the pages on a phone width screen)
+8. [x] Guards and finish: the no edit walk test, the access test across every route and action, `pnpm db:indexes` (run 2026-11-30), satisfies **AC-1**, **AC-13**, **AC-15** (the phone width pass was skipped on purpose and stays with `/check verify`)
 
 ## Consequences
 

@@ -24,6 +24,48 @@ export const EVENT_WORDS: Record<AdminEventKind, string> = {
 export const one = (value: string | string[] | undefined): string =>
   (Array.isArray(value) ? value[0] : value) ?? "";
 
+const IST_FORMAT = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** Indian time, like `27 Nov 2026, 11:41 pm IST`. */
+export const ist = (date: Date) => `${IST_FORMAT.format(date)} IST`;
+
+/** A short device name from a browser string, like `Chrome on Windows`. */
+export function deviceName(userAgent: string | null | undefined): string {
+  const ua = userAgent ?? "";
+  if (!ua) return "Unknown device";
+  const os = /Windows/.test(ua)
+    ? "Windows"
+    : /iPhone|iPad|iPod/.test(ua)
+      ? "iPhone"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Mac OS X|Macintosh/.test(ua)
+          ? "Mac"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\/|Opera/.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\/|CriOS/.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : "Browser";
+  return os ? `${browser} on ${os}` : browser;
+}
+
 /** `YYYY-MM-DD HH:mm UTC` */
 export const utc = (date: Date) =>
   `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;

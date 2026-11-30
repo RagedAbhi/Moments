@@ -21,6 +21,7 @@ This folder is the only place that talks to MongoDB for app rules. Server Action
 | likes.ts, feed.ts | Likes on a Moment (`setLike`), feed post data for the Hearth |
 | notifications.ts, notify.ts | Inbox reads, mark read and mark all read; writes (`notify`, once per liker `notifyLike`, `markFriendRequestsRead`). Writers never throw |
 | cursor.ts, ids.ts | Stable list cursors, ObjectId parsing |
+| purge.ts, purge-rules.ts | The daily purge (spec 0026): `runPurge` (dry unless `PURGE_LIVE=1`), `previewPurge`, `lastPurgeRuns`, `purgeHealth`. An erase is claimed first (`purgeStartedAt`), then `isHeld`, then files (`deleteAllVersions`), the `purge.done` stub, the row. A claimed row cannot be restored, held or extended. An erased account stays as a tombstone (`purgedAt`) |
 | audit.ts, audit-rules.ts | The audit log (spec 0023): `recordAudit` (the only writer, insert only, hash chained), `recordAuditBestEffort`, `verifyAuditChain`, `searchAudit`, `backfillAdminEvents` |
 
 ## Conventions

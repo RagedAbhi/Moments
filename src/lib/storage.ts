@@ -1,5 +1,12 @@
 import "server-only";
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ADMIN } from "@/lib/data/admin-rules";
 
@@ -88,6 +95,44 @@ export async function deleteObjects(keys: string[]): Promise<void> {
   } catch (error) {
     console.error("Storage delete failed, files left as orphans:", (error as { name?: string }).name ?? "Error");
   }
+}
+
+/**
+ * Spec 0026 AC-8. Erases every stored version of each key, and every delete marker, for good. A normal delete on a
+ * versioned store (Backblaze B2 keeps old versions) only hides the file, so this lists the versions of the exact key
+ * and deletes each one by its version id. Unlike `deleteObjects` it is strict: any failed listing or delete throws, so
+ * the caller keeps the row and tries again. Safe to repeat: a key with nothing left to erase succeeds. Returns how many
+ * versions and markers were erased. Needs the `listFiles` and `deleteFiles` capabilities on the bucket key.
+ */
+export async function deleteAllVersions(keys: string[]): Promise<number> {
+  const { client, bucket } = storage();
+  let erased = 0;
+  for (const key of new Set(keys)) {
+    let keyMarker: string | undefined;
+    let versionMarker: string | undefined;
+    const found: { Key: string; VersionId?: string }[] = [];
+    for (;;) {
+      const page = await client.send(
+        new ListObjectVersionsCommand({ Bucket: bucket, Prefix: key, KeyMarker: keyMarker, VersionIdMarker: versionMarker }),
+      );
+      // A prefix match can return other keys that start with the same text, so keep only the exact key.
+      for (const item of [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])])
+        if (item.Key === key) found.push({ Key: key, VersionId: item.VersionId });
+      if (!page.IsTruncated) break;
+      keyMarker = page.NextKeyMarker;
+      versionMarker = page.NextVersionIdMarker;
+      if (!keyMarker && !versionMarker) break;
+    }
+    for (let i = 0; i < found.length; i += 1000) {
+      const batch = found.slice(i, i + 1000);
+      const result = await client.send(
+        new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: batch, Quiet: true } }),
+      );
+      if (result.Errors?.length) throw new Error("STORAGE_DELETE_FAILED");
+      erased += batch.length;
+    }
+  }
+  return erased;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

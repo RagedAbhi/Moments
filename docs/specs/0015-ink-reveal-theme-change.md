@@ -1,7 +1,7 @@
 # 0015. Ink reveal for the theme change
 
 **Date**: 2026-11-14
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

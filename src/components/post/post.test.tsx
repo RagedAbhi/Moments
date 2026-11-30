@@ -63,7 +63,7 @@ let restoreImages: () => void;
 beforeEach(() => {
   like.mockReset();
   thread.mockReset();
-  thread.mockResolvedValue({ status: "ok", echoes: [] });
+  thread.mockResolvedValue({ status: "ok", echoes: [], canLike: true, viewer: { id: "me", displayName: "Me" } });
   // happy-dom never loads images, so they would all read as already failed.
   restoreImages = stubImageComplete(false);
 });

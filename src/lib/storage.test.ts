@@ -99,3 +99,45 @@ describe("objectSize and deleteObjects", () => {
     await expect(deleteObjects([key])).resolves.toBeUndefined();
   });
 });
+
+describe("deleteAllVersions (spec 0026 AC-8)", () => {
+  it("erases every version and delete marker of the exact key across pages, and never another key", async () => {
+    const { S3Client } = await import("@aws-sdk/client-s3");
+    const calls: { name: string; input: Record<string, unknown> }[] = [];
+    vi.spyOn(S3Client.prototype, "send").mockImplementation((async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
+      calls.push({ name: command.constructor.name, input: command.input });
+      if (command.constructor.name === "ListObjectVersionsCommand") {
+        if (!command.input.KeyMarker)
+          return {
+            IsTruncated: true,
+            NextKeyMarker: key,
+            NextVersionIdMarker: "v2",
+            Versions: [{ Key: key, VersionId: "v1" }, { Key: `${key}.other`, VersionId: "x1" }],
+          };
+        return { IsTruncated: false, Versions: [{ Key: key, VersionId: "v2" }], DeleteMarkers: [{ Key: key, VersionId: "m1" }] };
+      }
+      return {};
+    }) as never);
+    const { deleteAllVersions } = await import("./storage");
+    expect(await deleteAllVersions([key, key])).toBe(3);
+    const deleted = calls.filter((c) => c.name === "DeleteObjectsCommand");
+    expect(deleted).toHaveLength(1);
+    expect((deleted[0]!.input.Delete as { Objects: unknown[] }).Objects).toEqual([
+      { Key: key, VersionId: "v1" },
+      { Key: key, VersionId: "v2" },
+      { Key: key, VersionId: "m1" },
+    ]);
+    expect(calls.filter((c) => c.name === "ListObjectVersionsCommand")[1]!.input).toMatchObject({ KeyMarker: key, VersionIdMarker: "v2" });
+  });
+
+  it("throws when the store reports an error, and succeeds when nothing is left", async () => {
+    const { S3Client } = await import("@aws-sdk/client-s3");
+    const send = vi.spyOn(S3Client.prototype, "send");
+    send.mockImplementationOnce((async () => ({ IsTruncated: false, Versions: [{ Key: key, VersionId: "v1" }] })) as never);
+    send.mockImplementationOnce((async () => ({ Errors: [{ Key: key, Code: "AccessDenied" }] })) as never);
+    const { deleteAllVersions } = await import("./storage");
+    await expect(deleteAllVersions([key])).rejects.toThrow("STORAGE_DELETE_FAILED");
+    send.mockImplementation((async () => ({ IsTruncated: false })) as never);
+    expect(await deleteAllVersions([key])).toBe(0);
+  });
+});

@@ -16,6 +16,7 @@ import { decodeCursor, encodeCursor } from "./cursor";
 import { DataError } from "./errors";
 import { isHeld } from "./hold-check";
 import { parseObjectId } from "./ids";
+import { PURGE_BEING_ERASED } from "./purge-rules";
 import { addDays, retentionDays } from "./rules";
 import type { AdminReasonType } from "./admin-rules";
 
@@ -471,12 +472,15 @@ export async function extendPurge(
   await connectDb();
   const row = await DeletedItem.findById(archiveId, {
     purgeAfter: 1,
+    purgeStartedAt: 1,
     kind: 1,
     sourceId: 1,
     ownerId: 1,
     subjectIds: 1,
   }).lean();
   if (!row) throw new DataError("NOT_FOUND");
+  // Spec 0026 AC-7: a claimed row is being erased and cannot be moved.
+  if (row.purgeStartedAt) throw new DataError("BEING_ERASED");
   if (newDate.getTime() <= row.purgeAfter.getTime())
     throw new DataError("INVALID_DATE");
   // Spec 0023 AC-6. The line first, with the admin's reason; no line, no change.
@@ -495,7 +499,7 @@ export async function extendPurge(
   });
   // Conditional on the stored date, so a racing extend can never move it earlier.
   const done = await DeletedItem.updateOne(
-    { _id: archiveId, purgeAfter: { $lt: newDate } },
+    { _id: archiveId, purgeAfter: { $lt: newDate }, purgeStartedAt: { $exists: false } },
     {
       $set: { purgeAfter: newDate },
       $push: {
@@ -558,8 +562,26 @@ export async function markRestored(
 ): Promise<void> {
   await DeletedItem.updateOne(
     { _id: archiveId, active: true },
-    { $set: { restoredAt: now }, $unset: { active: 1 } },
+    { $set: { restoredAt: now }, $unset: { active: 1, restoringAt: 1 } },
   );
+}
+
+/**
+ * Spec 0026 AC-7. A restore takes this guard before it inserts anything: it needs the row active and not claimed by the
+ * purge, and sets `restoringAt`, which the purge respects for 15 minutes. A refusal says why and changes nothing.
+ */
+export async function takeRestoreGuard(archiveId: Types.ObjectId): Promise<void> {
+  const taken = await DeletedItem.updateOne(
+    { _id: archiveId, active: true, purgeStartedAt: { $exists: false } },
+    { $set: { restoringAt: new Date() } },
+  );
+  if (taken.matchedCount > 0) return;
+  const now = await DeletedItem.findById(archiveId, { purgeStartedAt: 1 }).lean();
+  throw new DataError("NOT_RESTORABLE", now?.purgeStartedAt ? PURGE_BEING_ERASED : "Already restored.");
+}
+
+export async function dropRestoreGuard(archiveId: Types.ObjectId): Promise<void> {
+  await DeletedItem.updateOne({ _id: archiveId }, { $unset: { restoringAt: 1 } }).catch(() => undefined);
 }
 
 /**
@@ -568,6 +590,19 @@ export async function markRestored(
  * if it fails, and sets `restoredAt` last, so it is safe to repeat and to resume (AC-17).
  */
 export async function restoreMomentRow(
+  row: DeletedLean,
+  options: { ownerCheck: boolean },
+): Promise<void> {
+  await takeRestoreGuard(row._id);
+  try {
+    await restoreMomentRowGuarded(row, options);
+  } catch (error) {
+    await dropRestoreGuard(row._id);
+    throw error;
+  }
+}
+
+async function restoreMomentRowGuarded(
   row: DeletedLean,
   options: { ownerCheck: boolean },
 ): Promise<void> {
@@ -629,6 +664,16 @@ export const heldRow = (row: DeletedLean) =>
   isHeld({ kind: row.kind, sourceId: row.sourceId, batchId: row.batchId, momentId: row.momentId });
 
 async function restoreEchoRow(row: DeletedLean): Promise<void> {
+  await takeRestoreGuard(row._id);
+  try {
+    await restoreEchoRowGuarded(row);
+  } catch (error) {
+    await dropRestoreGuard(row._id);
+    throw error;
+  }
+}
+
+async function restoreEchoRowGuarded(row: DeletedLean): Promise<void> {
   const snap = row.snapshot as { echo: Row; keepsakes?: Row[] };
   const keepsakes = snap.keepsakes ?? [];
   if (!(await Moment.exists({ _id: row.momentId })))
@@ -680,6 +725,8 @@ export async function restoreDeleted(
   const row = await DeletedItem.findById(archiveId).lean();
   if (!row) throw new DataError("NOT_FOUND");
   if (!row.active) throw new DataError("NOT_RESTORABLE", "Already restored.");
+  // Spec 0026 AC-7. A claimed row is being erased; the check runs before the audit line, so a refusal changes nothing.
+  if (row.purgeStartedAt) throw new DataError("NOT_RESTORABLE", PURGE_BEING_ERASED);
   if (row.kind === "friendship")
     throw new DataError("NOT_RESTORABLE", "Restore the account instead.");
   // Spec 0025 AC-7. A held item cannot be restored; the check runs before the audit line, so a refusal changes nothing.

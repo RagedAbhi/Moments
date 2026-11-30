@@ -12,6 +12,7 @@ const LINKS = [
   { key: "moments", href: "/admin/moments", label: "Moments" },
   { key: "echoes", href: "/admin/echoes", label: "Echoes" },
   { key: "requests", href: "/admin/requests", label: "Requests" },
+  { key: "purge", href: "/admin/purge", label: "Purge" },
   { key: "audit", href: "/admin/audit", label: "Audit log" },
 ] as const;
 

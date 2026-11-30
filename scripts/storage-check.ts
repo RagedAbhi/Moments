@@ -1,7 +1,7 @@
 // Proves the photo bucket works end to end with the real signing code (spec 0007 AC-5):
 //   pnpm storage:check
 // Never prints keys, signed links or the secret. Exits non zero on any failed step.
-import { deleteObjects, objectSize, signedPhotoUrl, signedUploadUrl, UPLOAD_CACHE_CONTROL } from "../src/lib/storage";
+import { deleteAllVersions, deleteObjects, objectSize, signedPhotoUrl, signedUploadUrl, UPLOAD_CACHE_CONTROL } from "../src/lib/storage";
 
 const ORIGIN = "http://localhost:3000";
 const key = `moments/storage-check/${Date.now()}.jpg`;
@@ -81,6 +81,11 @@ async function main() {
   await step("6 object is gone", async () => {
     const size = await objectSize(key);
     if (size !== null) throw new Error("the file is still there after delete");
+  });
+  // Spec 0026: the purge erases every stored version. The key needs the listFiles and deleteFiles capabilities.
+  await step("7 erase every version (needed by the purge)", async () => {
+    const erased = await deleteAllVersions([key]);
+    return `${erased} hidden versions or markers erased`;
   });
 
   console.log(failed ? "\nStorage check FAILED." : "\nStorage check passed. Your bucket is ready.");

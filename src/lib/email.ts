@@ -297,6 +297,25 @@ export function sendAccountDeletedEmail(
   });
 }
 
+/** Spec 0026 AC-12: tells an admin the daily purge failed. Counts and a link only, never an id or any content. */
+export function sendPurgeAlertEmail(
+  to: string,
+  info: { mode: "dry" | "live"; status: "partial" | "failed"; failed: number; left: number },
+): Promise<void> {
+  const what =
+    info.status === "failed"
+      ? "The last purge run failed."
+      : `The last purge run finished, but ${info.failed} ${info.failed === 1 ? "item" : "items"} could not be erased. They stay and the next run tries again.`;
+  return send(to, "The Moments purge needs a look", {
+    preview: "The daily purge did not finish cleanly",
+    heading: "The daily purge needs a look",
+    intro: `${what} Mode: ${info.mode === "live" ? "live" : "dry run"}. Waiting for the next run: ${info.left}. Open the Purge page for the details.`,
+    buttonLabel: "Open the Purge page",
+    url: `${appUrl()}/admin/purge`,
+    footnote: "This mail is sent at most once a day and holds no names or content.",
+  });
+}
+
 /** Spec 0022 AC-4: the admin sign in code. The code is the only secret in the mail and is never logged. */
 export async function sendAdminCodeEmail(
   to: string,

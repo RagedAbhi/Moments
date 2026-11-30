@@ -50,6 +50,27 @@ export async function notifyLike(authorId: Types.ObjectId, likerId: Types.Object
   }
 }
 
+/** Like `notifyLike`, for an Echo: once per liker per Echo, never to yourself, never throws. */
+export async function notifyEchoLike(
+  authorId: Types.ObjectId,
+  likerId: Types.ObjectId,
+  momentId: Types.ObjectId,
+  echoId: Types.ObjectId,
+): Promise<void> {
+  if (authorId.equals(likerId)) return;
+  try {
+    await connectDb();
+    await Notification.updateOne(
+      { recipientId: authorId, actorId: likerId, echoId, type: "liked_echo" },
+      { $setOnInsert: { momentId, createdAt: new Date() } },
+      { upsert: true },
+    );
+  } catch (error) {
+    if ((error as { code?: number })?.code === 11000) return;
+    console.error("notification write failed", error instanceof Error ? error.name : "unknown");
+  }
+}
+
 /**
  * Spec 0011 AC-15. A friend request that has been dealt with (accepted, declined, cancelled or the
  * friendship ended) stops counting as unread. Never throws: the friendship change already happened.

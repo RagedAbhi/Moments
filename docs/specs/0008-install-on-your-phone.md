@@ -1,7 +1,7 @@
 # 0008. Install Moments on your phone and desktop
 
 **Date**: 2026-11-09
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

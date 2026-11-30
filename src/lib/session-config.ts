@@ -28,7 +28,9 @@ export function sessionOptions(): SessionOptions {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: SESSION_MAX_AGE_SECONDS,
+      // No maxAge: a browser session cookie, gone when the browser or app is closed. Signing in again is then
+      // needed on the next open. (An explicit undefined also makes iron-session stop expiring the sealed value.)
+      maxAge: undefined,
     },
   };
 }

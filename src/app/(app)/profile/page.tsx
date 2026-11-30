@@ -27,9 +27,7 @@ type Props = { searchParams: Promise<{ tab?: string | string[] }> };
 
 export default function ProfilePage(props: Props) {
   return (
-    <Suspense
-      fallback={<PageLoader />}
-    >
+    <Suspense fallback={<PageLoader />}>
       <Reveal>
         <Profile {...props} />
       </Reveal>
@@ -48,49 +46,61 @@ async function Profile({ searchParams }: Props) {
   ]);
 
   return (
-    <PageContainer width="feed" className="flex flex-col gap-6">
-      {/* Design test: a compact header. Picture on the left, name, username and the two numbers on one block,
-          Edit as a quiet text button. Settings is the gear in the top bar on this page. */}
-      <header className="flex items-center gap-4">
+    <PageContainer width="feed" className="relative flex flex-col gap-6">
+      {/* Design test: a centred hero. A soft accent wash behind a large picture, the name big and bold, the two
+          numbers under it, Edit as a pill, then a section title over the Moments. Settings is the gear in the top bar. */}
+      <header className="flex flex-col items-center pt-4 text-center">
         <h1 className="sr-only">Your profile</h1>
-        <Avatar
-          id={viewer.id}
-          displayName={viewer.displayName}
-          size={64}
-          labelled={false}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[26rem] bg-[radial-gradient(ellipse_80%_100%_at_50%_40%,color-mix(in_srgb,var(--accent)_28%,transparent),transparent)]"
         />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate font-serif text-title font-semibold tracking-tight">
-            {viewer.displayName}
-          </p>
-          <p className="truncate text-xs text-muted">@{viewer.username}</p>
-          <dl className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-meta">
-            <div className="flex items-baseline gap-1">
-              <dd className="font-semibold">{moments}</dd>
-              <dt className="text-muted">
-                {moments === 1 ? "Moment" : "Moments"}
-              </dt>
-            </div>
-            <span aria-hidden className="text-border-strong">
-              ·
-            </span>
-            <Link
-              href="/profile/circle"
-              aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
-              className="press -my-2 flex items-baseline gap-1 py-2 hover:text-accent"
-            >
-              <dd className="font-semibold">{count}</dd>
-              <dt className="text-muted">in Circle</dt>
-            </Link>
-          </dl>
+        <div className="rounded-full p-1.5 shadow-lg">
+          <Avatar
+            id={viewer.id}
+            displayName={viewer.displayName}
+            size={96}
+            labelled={false}
+          />
         </div>
+        <p className="mt-4 max-w-full truncate font-serif text-3xl font-bold tracking-tight">
+          {viewer.displayName}
+        </p>
+        <p className="max-w-full truncate text-sm text-muted">
+          @{viewer.username}
+        </p>
+        <dl className="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 text-sm">
+          <div className="flex items-baseline gap-1">
+            <dd className="font-semibold">{moments}</dd>
+            <dt className="text-muted">
+              {moments === 1 ? "Moment" : "Moments"}
+            </dt>
+          </div>
+          <Link
+            href="/profile/circle"
+            aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
+            className="press -my-2 flex items-baseline gap-1 py-2 hover:text-accent"
+          >
+            <dd className="font-semibold">{count}</dd>
+            <dt className="text-muted">in Circle</dt>
+          </Link>
+        </dl>
         <Link
           href="/settings/profile"
-          className="press -mr-2 inline-flex min-h-11 items-center self-start px-2 text-meta font-medium text-muted hover:text-foreground"
+          className="press glass mt-4 inline-flex min-h-11 items-center rounded-full px-6 text-sm font-medium text-foreground"
         >
-          Edit
+          Edit profile
         </Link>
       </header>
+
+      <div>
+        <h2 className="font-serif text-xl font-bold tracking-tight">
+          Your Moments
+        </h2>
+        <p className="text-xs text-muted">
+          What you shared, and where you are tagged
+        </p>
+      </div>
 
       <ProfileTabs tabs={TABS} active={tab} basePath="/profile" />
       <ProfileFeed

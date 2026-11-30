@@ -126,7 +126,10 @@ describe("verifyLogin (AC-13)", () => {
 describe("indexes (AC-16)", () => {
   it("builds the unique username, partial email and TTL indexes", async () => {
     const userIndexes = await models.User.listIndexes();
-    expect(userIndexes.find((i) => i.name === "username_1")?.unique).toBe(true);
+    // Spec 0026: partial, so a purged tombstone (no username) does not collide.
+    const username = userIndexes.find((i) => i.name === "username_live_1");
+    expect(username?.unique).toBe(true);
+    expect(username?.partialFilterExpression).toEqual({ username: { $type: "string" } });
     const email = userIndexes.find((i) => i.name === "email_1");
     expect(email?.unique).toBe(true);
     // Spec 0017 AC-13: unique among CONFIRMED addresses only.

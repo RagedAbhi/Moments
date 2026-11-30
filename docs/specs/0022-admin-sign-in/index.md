@@ -1,7 +1,7 @@
 # 0022. Admin sign in at /admin
 
 **Date**: 2026-11-26 (updated 2026-11-26: the private address was dropped)
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

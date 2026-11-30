@@ -38,6 +38,8 @@ function failure(error: unknown, values?: Record<string, string>): FormState {
         return { message: error.message === "REQUEST_CLOSED" ? MESSAGES.holdRequestClosed : MESSAGES.holdAlreadyDone, values, stale: true };
       case "HOLDS_ACTIVE":
         return { message: MESSAGES.holdHoldsActive, values };
+      case "BEING_ERASED":
+        return { message: MESSAGES.holdBeingErased, values, stale: true };
       case "LIMIT_REACHED":
         return { message: MESSAGES.holdLimit, values };
       case "AUDIT_FAILED":

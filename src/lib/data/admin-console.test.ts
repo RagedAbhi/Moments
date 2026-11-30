@@ -459,6 +459,11 @@ describe("Echoes (AC-5, AC-8)", () => {
 
     const liveDetail = await con.getEchoDetail(admin, live.id);
     expect("detail" in liveDetail && liveDetail.detail.text).toBe("Stays");
+    // Spec 0026 follow up (feature 36): the like count of an Echo, a number only.
+    expect("detail" in liveDetail && liveDetail.detail.likes).toBe(0);
+    await M.Echo.updateOne({ _id: live.id }, { $set: { likedByIds: [a, b] } });
+    const liked = await con.getEchoDetail(admin, live.id);
+    expect("detail" in liked && liked.detail.likes).toBe(2);
     const deletedDetail = await con.getEchoDetail(admin, own.id);
     expect(
       "detail" in deletedDetail && deletedDetail.detail.banner?.reasonType,

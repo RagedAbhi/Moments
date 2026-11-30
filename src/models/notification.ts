@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES = [
   "mentioned_echo",
   "new_echo",
   "liked_moment",
+  "liked_echo",
   "invite_accepted",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -38,6 +39,12 @@ notificationSchema.index({ echoId: 1 }, { sparse: true });
 notificationSchema.index(
   { recipientId: 1, actorId: 1, momentId: 1 },
   { unique: true, partialFilterExpression: { type: "liked_moment" } },
+);
+
+// One like notification per liker per Echo.
+notificationSchema.index(
+  { recipientId: 1, actorId: 1, echoId: 1 },
+  { unique: true, partialFilterExpression: { type: "liked_echo" } },
 );
 
 export type NotificationDoc = InferSchemaType<typeof notificationSchema>;

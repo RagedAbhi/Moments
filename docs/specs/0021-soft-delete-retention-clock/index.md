@@ -1,7 +1,7 @@
 # 0021. Soft delete and the retention clock
 
 **Date**: 2026-11-26
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

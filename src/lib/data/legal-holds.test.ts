@@ -617,7 +617,8 @@ describe("nothing a person sees changes (AC-14) and no typed text in the log (AC
       .map(({ rel }) => rel)
       .filter((rel) => !/\.test\.tsx?$/.test(rel))
       .sort();
-    expect(readers).toEqual(["lib/data/account-deletion.ts", "lib/data/admin-console.ts", "lib/data/legal-holds.ts", "lib/data/retention.ts", "lib/data/users.ts"]);
+    // Spec 0026: the purge asks the same question, `isHeld`, before it erases anything.
+    expect(readers).toEqual(["lib/data/account-deletion.ts", "lib/data/admin-console.ts", "lib/data/legal-holds.ts", "lib/data/purge.ts", "lib/data/retention.ts", "lib/data/users.ts"]);
   });
 });
 
@@ -634,5 +635,18 @@ describe("Held label and home counts (AC-15)", () => {
     await lh.releaseHold(admin, holdId, "x");
     expect((await con.listMoments(admin, {})).rows.find((r) => r.id === w.id)?.held).toBe(false);
     expect(await con.consoleCounts(admin)).toMatchObject({ legallyHeld: 0 });
+  });
+
+  it("labels a held deleted account in the People list", async () => {
+    const con = await import("./admin-console");
+    const w = await setup();
+    await del.deleteAccount(w.a, { password: PASSWORD, ip: "1.1.1.1" });
+    const find = async () => (await con.listPeople(admin, {})).rows.find((r) => r.id === w.a);
+    expect((await find())?.held).toBe(false);
+    const { id } = await newRequest();
+    const { holdId } = await lh.placeHold(admin, { requestId: id, targetKind: "account", target: "ABHI", reason: "r" });
+    expect((await find())?.held).toBe(true);
+    await lh.releaseHold(admin, holdId, "x");
+    expect((await find())?.held).toBe(false);
   });
 });

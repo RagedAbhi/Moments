@@ -100,6 +100,7 @@ async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
               authorName={authorName}
               echoes={moment.echoes}
               viewerId={viewer.id}
+              viewerName={viewer.displayName}
               access={access}
             />
           }

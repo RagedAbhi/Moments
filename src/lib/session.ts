@@ -4,7 +4,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { findSessionUser } from "@/lib/data/auth-flows";
+import { findSessionUser, touchLastSeen } from "@/lib/data/auth-flows";
 import { isFreshSession, sessionOptions, type SessionData } from "@/lib/session-config";
 
 // Server Actions are the only place a cookie can be set while handling a request (spec 0003).
@@ -42,6 +42,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!isFreshSession(session)) return null;
   const user = await findSessionUser(session.userId);
   if (!user || user.sessionVersion !== session.sv) return null;
+  // Every visit (a page, an action, an upload) counts as "last seen". At most one write a minute.
+  await touchLastSeen(user.id);
   return user;
 });
 

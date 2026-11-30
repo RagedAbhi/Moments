@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
 import { NavLinks } from "./nav-links";
+import { CompactTabBar } from "./compact-tab-bar";
 import { NavDepth } from "./nav-depth";
 import { SwipePages } from "./swipe-pages";
 import { TopBar } from "./top-bar";
@@ -31,6 +32,7 @@ export function AppShell({
       <Suspense fallback={null}>
         <NavDepth />
       </Suspense>
+      <CompactTabBar />
       <TopBar previewNav={previewNav} badges={badges} user={user} />
 
       <SwipePages className="flex-1 py-4 md:py-8">{children}</SwipePages>

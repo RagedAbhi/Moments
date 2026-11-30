@@ -29,6 +29,7 @@ export const MESSAGES = {
   holdNeedReason: "Write a reason of 1 to 500 characters.",
   holdBadDay: "Use a day that is today or earlier, like 2026-11-26.",
   holdAlreadyDone: "That was already done. Nothing was changed.",
+  holdBeingErased: "This is being erased. Nothing was changed.",
   holdHoldsActive: "Release every active hold before closing this request.",
   holdLimit: "That limit is reached. Nothing was changed.",
   holdRequestClosed: "This request is closed. It takes notes only.",

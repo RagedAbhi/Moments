@@ -5,15 +5,18 @@ const userSchema = new Schema(
   {
     username: {
       type: String,
-      required: true,
+      // Not required on a purged tombstone (spec 0026).
+      required: function (this: { purgedAt?: Date }) {
+        return !this.purgedAt;
+      },
       lowercase: true,
       trim: true,
       minlength: LIMITS.usernameMin,
       maxlength: LIMITS.usernameMax,
       match: /^[a-z0-9_]+$/,
     },
-    displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: LIMITS.displayNameMax },
-    passwordHash: { type: String, required: true },
+    displayName: { type: String, required: function (this: { purgedAt?: Date }) { return !this.purgedAt; }, trim: true, minlength: 1, maxlength: LIMITS.displayNameMax },
+    passwordHash: { type: String, required: function (this: { purgedAt?: Date }) { return !this.purgedAt; } },
     sessionVersion: { type: Number, default: 0 },
     email: { type: String, lowercase: true, trim: true },
     emailVerifiedAt: { type: Date },
@@ -51,6 +54,11 @@ const userSchema = new Schema(
       ],
       default: undefined,
     },
+    // Spec 0026. The purge claim, the audit number of its `purge.done` line, and the date the account was erased. A purged
+    // row is a tombstone: only `_id`, `createdAt`, `deletedAt` and `purgedAt` are left.
+    purgeStartedAt: { type: Date },
+    stubSeq: { type: Number },
+    purgedAt: { type: Date },
     createdAt: { type: Date, default: () => new Date() },
     lastSeenAt: { type: Date },
   },
@@ -58,7 +66,10 @@ const userSchema = new Schema(
 );
 
 // AC-1: unique, already lowercased by the schema and the normalizer.
-userSchema.index({ username: 1 }, { unique: true });
+// Spec 0026: partial, so tombstones (no username) do not collide. Built under its own name before the old one is dropped.
+userSchema.index({ username: 1 }, { unique: true, name: "username_live_1", partialFilterExpression: { username: { $type: "string" } } });
+// Spec 0026: the accounts the purge looks for.
+userSchema.index({ purgeAfter: 1 }, { partialFilterExpression: { deletedAt: { $exists: true } } });
 // Spec 0017 AC-13: unique among CONFIRMED addresses only, so a typed but unconfirmed address cannot block
 // its real owner. Every email lookup includes the same `emailVerifiedAt` date condition so this index is used.
 userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { emailVerifiedAt: { $type: "date" } } });
@@ -67,5 +78,14 @@ userSchema.index({ pendingUntil: 1 }, { expireAfterSeconds: 0 });
 // Spec 0024: the admin console lists every person, newest first.
 userSchema.index({ createdAt: -1, _id: -1 });
 
-export type UserDoc = InferSchemaType<typeof userSchema>;
-export const User: Model<UserDoc> = (models.User as Model<UserDoc>) ?? model<UserDoc>("User", userSchema);
+type UserSchemaDoc = InferSchemaType<typeof userSchema>;
+/** A live or deleted account. The three fields a tombstone lacks stay required here, so the rest of the app is unchanged. */
+export type UserDoc = Omit<UserSchemaDoc, "username" | "displayName" | "passwordHash"> & {
+  username: string;
+  displayName: string;
+  passwordHash: string;
+};
+/** An account erased by the purge (spec 0026). */
+export type TombstoneDoc = Pick<UserSchemaDoc, "createdAt" | "deletedAt" | "purgedAt">;
+export const User: Model<UserDoc> =
+  (models.User as Model<UserDoc>) ?? (model("User", userSchema) as unknown as Model<UserDoc>);

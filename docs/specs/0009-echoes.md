@@ -1,7 +1,7 @@
 # 0009. Echoes: add your side of a Moment, with mentions
 
 **Date**: 2026-11-09
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

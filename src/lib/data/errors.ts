@@ -45,6 +45,7 @@ export type DataErrorCode =
   | "INVALID_INPUT"
   | "AUDIT_FAILED"
   | "ALREADY_DONE"
+  | "BEING_ERASED"
   | "HOLDS_ACTIVE"
   | "LIMIT_REACHED"
   | "TOO_LARGE"

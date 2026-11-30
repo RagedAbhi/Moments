@@ -136,11 +136,10 @@ describe("the top bar", () => {
     expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
   });
 
-  it("keeps the theme switch off the phone bar", async () => {
+  it("has no theme switch in the top bar at any width (it lives in Settings)", async () => {
     const { TopBar } = await import("./top-bar");
-    const { container } = render(<TopBar />);
-    const wrapper = Array.from(container.querySelectorAll("[data-top-bar] div.hidden")).find((d) => d.querySelector("button"));
-    expect(wrapper?.className).toContain("md:block");
+    render(<TopBar />);
+    expect(screen.queryByRole("button", { name: /theme|light|dark|use device/i })).toBeNull();
   });
 
   it("has no sidebar any more", async () => {

@@ -331,7 +331,8 @@ async function raiseDates(
   now: Date,
 ): Promise<number> {
   const entry = { at: now, by: { kind: actor.kind, id: actor.id }, note: { $literal: note }, from: "$purgeAfter", to };
-  const result = await (model as unknown as Model<Record<string, unknown>>).updateMany({ ...filter, purgeAfter: { $lt: to } }, [
+  // Spec 0026 AC-7: a row the purge has claimed is never moved.
+  const result = await (model as unknown as Model<Record<string, unknown>>).updateMany({ ...filter, purgeAfter: { $lt: to }, purgeStartedAt: { $exists: false } }, [
     { $set: { [field]: { $concatArrays: [{ $ifNull: [`$${field}`, []] }, [entry]] }, purgeAfter: to } },
   ] as never, { updatePipeline: true } as never);
   return result.modifiedCount;
@@ -359,6 +360,8 @@ export type PlaceHoldInput = {
 };
 
 type FoundTarget = {
+  /** Spec 0026 AC-7: the purge has claimed it, or it is already erased. */
+  claimed?: boolean;
   targetId: Types.ObjectId;
   archiveId?: Types.ObjectId;
   batchId?: Types.ObjectId;
@@ -371,14 +374,15 @@ async function findTarget(kind: HoldTargetKind, target: unknown): Promise<FoundT
     const username = normalizeUsername(target);
     if (!username) return null;
     // deleted:ok a hold is placed on a deleted account, so the person is found among all accounts
-    const user = await User.findOne({ username }, { deletedAt: 1, deletedBatchId: 1 }).lean();
+    const user = await User.findOne({ username }, { deletedAt: 1, deletedBatchId: 1, purgeStartedAt: 1, purgedAt: 1 }).lean();
     if (!user?.deletedAt || !user.deletedBatchId) return null;
-    return { targetId: user._id, batchId: user.deletedBatchId, subjectIds: [user._id] };
+    const claimed = Boolean(user.purgeStartedAt || user.purgedAt) || Boolean(await DeletedItem.exists({ batchId: user.deletedBatchId, purgeStartedAt: { $exists: true } }));
+    return { targetId: user._id, batchId: user.deletedBatchId, subjectIds: [user._id], claimed };
   }
   const sourceId = parseObjectId(target.trim());
   if (!sourceId) return null;
-  const row = await DeletedItem.findOne({ kind, sourceId, active: true }, { subjectIds: 1 }).lean();
-  return row ? { targetId: sourceId, archiveId: row._id, subjectIds: row.subjectIds } : null;
+  const row = await DeletedItem.findOne({ kind, sourceId, active: true }, { subjectIds: 1, purgeStartedAt: 1 }).lean();
+  return row ? { targetId: sourceId, archiveId: row._id, subjectIds: row.subjectIds, claimed: Boolean(row.purgeStartedAt) } : null;
 }
 
 /** AC-3, AC-4. Places a hold under an open request and raises the held dates to at least now plus 30 days. */
@@ -396,6 +400,7 @@ export async function placeHold(actor: Actor, input: PlaceHoldInput): Promise<{ 
   if (request.status === "closed") throw new DataError("ALREADY_DONE", "REQUEST_CLOSED");
   const found = await findTarget(kind, input.target);
   if (!found) throw new DataError("NOT_FOUND");
+  if (found.claimed) throw new DataError("BEING_ERASED");
   if (await LegalHold.exists({ requestId, targetKind: kind, targetId: found.targetId, active: true }))
     throw new DataError("ALREADY_DONE");
   if ((await LegalHold.countDocuments({ requestId })) >= HOLDS_PER_REQUEST_MAX) throw new DataError("LIMIT_REACHED");
@@ -435,6 +440,15 @@ export async function placeHold(actor: Actor, input: PlaceHoldInput): Promise<{ 
 
   // The target may have been restored, or the request closed, while this ran: then the hold is undone (released).
   const [stillThere, stillOpen] = await Promise.all([findTarget(kind, input.target), AuthorityRequest.exists({ _id: requestId, status: "open" })]);
+  // Spec 0026 AC-7: the purge may have claimed it meanwhile. The hold is undone and the admin is told, never left half placed.
+  if (stillThere?.claimed) {
+    await LegalHold.updateOne(
+      { _id, active: true },
+      { $unset: { active: 1 }, $set: { releasedAt: new Date(), releasedBy: by, releaseReason: "Undone: the item was being erased." } },
+    );
+    await recordActionFailed(actor, line.seq, target, found.subjectIds);
+    throw new DataError("BEING_ERASED");
+  }
   if (!stillThere || !stillOpen) {
     await LegalHold.updateOne(
       { _id, active: true },
@@ -531,8 +545,9 @@ export async function extendItem(actor: Actor, kind: "moment" | "echo", id: stri
   const sourceId = parseObjectId(id);
   if (!sourceId) throw new DataError("NOT_FOUND");
   await connectDb();
-  const row = await DeletedItem.findOne({ kind, sourceId, active: true }, { _id: 1 }).lean();
+  const row = await DeletedItem.findOne({ kind, sourceId, active: true }, { _id: 1, purgeStartedAt: 1 }).lean();
   if (!row) throw new DataError("NOT_FOUND");
+  if (row.purgeStartedAt) throw new DataError("BEING_ERASED");
   await extendPurge(actor, row._id.toString(), date, note);
 }
 
@@ -550,7 +565,8 @@ export async function extendAccount(actor: Actor, userId: string, day: unknown, 
   if (!id) throw new DataError("NOT_FOUND");
   await connectDb();
   // deleted:ok the account being extended is a deleted account
-  const user = await User.findById(id, { deletedAt: 1, purgeAfter: 1, deletedBatchId: 1 }).lean();
+  const user = await User.findById(id, { deletedAt: 1, purgeAfter: 1, deletedBatchId: 1, purgeStartedAt: 1, purgedAt: 1 }).lean();
+  if (user?.purgeStartedAt || user?.purgedAt) throw new DataError("BEING_ERASED");
   if (!user?.deletedAt || !user.purgeAfter) throw new DataError("NOT_FOUND");
   if (user.purgeAfter.getTime() >= date.getTime()) throw new DataError("INVALID_DATE");
 

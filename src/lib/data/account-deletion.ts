@@ -11,6 +11,7 @@ import { User } from "@/models/user";
 import { recordActionFailed, recordAudit, recordAuditBestEffort, requireReason } from "./audit";
 import { DataError, isDataError } from "./errors";
 import { isHeld } from "./hold-check";
+import { PURGE_BEING_ERASED } from "./purge-rules";
 import { parseObjectId } from "./ids";
 import { verifyPassword } from "./password";
 import {
@@ -299,6 +300,9 @@ async function restoreAccountCore(
     {
       _id: id,
       deletedAt: { $exists: true },
+      // Spec 0026 AC-7: an account the purge has claimed, or already erased, cannot be restored.
+      purgeStartedAt: { $exists: false },
+      purgedAt: { $exists: false },
       ...(enforceWindow ? { undoUntil: { $gt: now } } : {}),
     },
     {
@@ -318,7 +322,8 @@ async function restoreAccountCore(
   ).lean();
   if (!before) {
     // deleted:ok telling "too late" from "not deleted"
-    const user = await User.findById(id, { deletedAt: 1 }).lean();
+    const user = await User.findById(id, { deletedAt: 1, purgeStartedAt: 1, purgedAt: 1 }).lean();
+    if (user?.purgeStartedAt || user?.purgedAt) throw new DataError("NOT_RESTORABLE", PURGE_BEING_ERASED);
     throw new DataError(user?.deletedAt ? "TOKEN_EXPIRED" : "NOT_FOUND");
   }
 

@@ -1,7 +1,7 @@
 # 0006. New Moment: a photos first post flow, direct photo uploads and a Moment page
 
 **Date**: 2026-11-09
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

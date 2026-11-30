@@ -49,6 +49,7 @@ export type EchoView = {
   author: PersonView;
   text: string;
   mentions: PersonView[];
+  likedBy: PersonView[];
   keepsakes: KeepsakeView[];
   createdAt: Date;
 };
@@ -457,7 +458,9 @@ export async function loadEchoes(
 
   const personIds = [
     ...new Set(
-      echoes.flatMap((e) => [e.authorId, ...e.mentionIds]).map(String),
+      echoes
+        .flatMap((e) => [e.authorId, ...e.mentionIds, ...(e.likedByIds ?? [])])
+        .map(String),
     ),
   ].map((id) => new Types.ObjectId(id));
   const [people, keepsakes] = await Promise.all([
@@ -479,6 +482,8 @@ export async function loadEchoes(
     author: person(e.authorId),
     text: e.text,
     mentions: e.mentionIds.map(person),
+    // Newest like first, like Moments.
+    likedBy: [...(e.likedByIds ?? [])].reverse().map(person),
     keepsakes: keepsakes
       .filter((k) => k.echoId?.equals(e._id))
       .map(toKeepsakeView),

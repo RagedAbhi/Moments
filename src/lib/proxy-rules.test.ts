@@ -39,6 +39,7 @@ describe("handlesOwnSession (spec 0006 AC-12)", () => {
   });
 
   it("lets only Server Action POSTs to /new through", () => {
+    expect(handlesOwnSession("/api/cron/purge", "GET", false)).toBe(true); // spec 0026: a bearer secret, no cookie
     expect(handlesOwnSession("/new", "POST", true)).toBe(true);
     expect(handlesOwnSession("/new", "GET", false)).toBe(false);
     expect(handlesOwnSession("/new", "POST", false)).toBe(false);

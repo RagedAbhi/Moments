@@ -23,13 +23,16 @@ import { AuditEvent } from "../src/models/audit-event";
 import { AuditAnchor } from "../src/models/audit-anchor";
 import { AuthorityRequest } from "../src/models/authority-request";
 import { LegalHold } from "../src/models/legal-hold";
+import { PurgeRun } from "../src/models/purge-run";
 
 async function main() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set. Put it in .env.local and run with --env-file.");
 
   await mongoose.connect(uri, { autoIndex: false });
-  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt, DailyAttempt, DeletedItem, Admin, AdminSession, AdminDevice, AdminCode, AdminEvent, AuditEvent, AuditAnchor, AuthorityRequest, LegalHold]) {
+  for (const model of [User, LoginAttempt, Moment, Keepsake, Friendship, Echo, Notification, Invite, EmailToken, SignupAttempt, DailyAttempt, DeletedItem, Admin, AdminSession, AdminDevice, AdminCode, AdminEvent, AuditEvent, AuditAnchor, AuthorityRequest, LegalHold, PurgeRun]) {
+    // Create what is missing first, so the new partial username index exists before syncIndexes drops the old one (spec 0026).
+    await model.createIndexes();
     // syncIndexes creates missing indexes and drops ones no longer in the schema.
     const dropped = await model.syncIndexes();
     const indexes = await model.listIndexes();

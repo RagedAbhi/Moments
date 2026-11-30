@@ -68,8 +68,8 @@ async function Hearth({
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
       <h1 className="sr-only">Home</h1>
       <InstallBanner />
-      {/* Album opening (design test): one line about what is new, Once Upon Today when there is one, then a small
-          LATEST marker, so the feed has a beginning instead of starting under the top bar. */}
+      {/* Album opening (design test): one line about what is new, Once Upon Today when there is one, so the feed has a beginning
+          instead of starting under the top bar. */}
       <div className="flex flex-col gap-5 pt-2">
         {newCount > 0 ? (
           <p className="font-serif text-lg italic leading-snug text-foreground/80">
@@ -78,15 +78,6 @@ async function Hearth({
         ) : null}
         <OnThisDay />
       </div>
-      {posts.length > 0 ? (
-        <div aria-hidden className="mb-5 mt-7 flex items-center gap-2.5">
-          <span className="h-[1.5px] w-7 rounded-full bg-accent opacity-70" />
-          <span className="font-sans text-label font-semibold uppercase text-muted">
-            Latest
-          </span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-      ) : null}
       {posts.length === 0 ? (
         <EmptyState
           title="Home is empty"

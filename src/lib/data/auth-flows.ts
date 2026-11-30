@@ -78,6 +78,33 @@ export async function bumpSessionVersion(
 }
 
 /** For the session check: one indexed lookup by id (0003 verifySession). */
+/** A visit moves `lastSeenAt` forward only when it is older than this, so a burst of requests is one write. */
+export const LAST_SEEN_EVERY_MS = 60 * 1000;
+
+/** Marks a visit. Best effort: a problem here never stops a page. */
+export async function touchLastSeen(
+  userId: string,
+  now = new Date(),
+): Promise<void> {
+  const id = parseObjectId(userId);
+  if (!id) return;
+  try {
+    await connectDb();
+    await User.updateOne(
+      {
+        _id: id,
+        $or: [
+          { lastSeenAt: { $exists: false } },
+          { lastSeenAt: { $lt: new Date(now.getTime() - LAST_SEEN_EVERY_MS) } },
+        ],
+      },
+      { $set: { lastSeenAt: now } },
+    );
+  } catch {
+    console.error("[session] could not update last seen");
+  }
+}
+
 export async function findSessionUser(
   userId: string,
 ): Promise<{

@@ -1,7 +1,7 @@
 # 0016. Profile, Circle search and a minimal look
 
 **Date**: 2026-11-16
-**Status**: In Progress
+**Status**: Accepted
 
 > **Amended by [0017](0017-email-required-sign-up/index.md) on 2026-11-16.** Friend reset is removed, so **Help them back in** is gone from the friend profile menu, which now has only **Unfriend**. This changes **AC-12**, the friend reset row of the actions table, the `canHelp` value on the friend header (and on `listFriends` and `getFriend`), and the matching test, build plan and consequence lines. The old text below stays as history.
 

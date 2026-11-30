@@ -182,3 +182,47 @@ describe("page size (AC-2)", () => {
     expect(third.nextCursor).toBeNull();
   });
 });
+
+describe("setEchoLike", () => {
+  async function withEcho() {
+    const s = await setup();
+    const id = await echoes.reserveEchoId(s.b, s.moment.id);
+    await echoes.addEcho(s.b, { id, momentId: s.moment.id, text: "hi" });
+    return { ...s, echoId: id };
+  }
+
+  it("likes and unlikes an Echo, newest first, safe to repeat, and shows on the Moment", async () => {
+    const { a, b, moment, echoId } = await withEcho();
+    await likes.setEchoLike(b, echoId, true);
+    await likes.setEchoLike(a, echoId, true);
+    const again = await likes.setEchoLike(a, echoId, true);
+    expect(again.likedBy.map((p) => p.id)).toEqual([a, b]);
+    expect((await M.Echo.findById(echoId).lean())!.likedByIds).toHaveLength(2);
+    expect((await moments.getMoment(a, moment.id)).echoes[0]!.likedBy.map((p) => p.id)).toEqual([a, b]);
+    expect((await likes.setEchoLike(a, echoId, false)).likedBy.map((p) => p.id)).toEqual([b]);
+  });
+
+  it("notifies the Echo's writer once per liker, never for your own like", async () => {
+    const { a, b, echoId } = await withEcho();
+    await likes.setEchoLike(a, echoId, true);
+    await likes.setEchoLike(a, echoId, false);
+    await likes.setEchoLike(a, echoId, true);
+    await likes.setEchoLike(b, echoId, true);
+    expect(await M.Notification.countDocuments({ type: "liked_echo", recipientId: b, actorId: a })).toBe(1);
+    expect(await M.Notification.countDocuments({ type: "liked_echo", recipientId: b, actorId: b })).toBe(0);
+  });
+
+  it("keeps a mentioned reader, a stranger and a former friend out", async () => {
+    const { b, c, moment, echoId } = await withEcho();
+    const id2 = await echoes.reserveEchoId(b, moment.id);
+    await echoes.addEcho(b, { id: id2, momentId: moment.id, text: "hi again", mentionIds: [c] });
+    await expect(likes.setEchoLike(c, echoId, true)).rejects.toSatisfy(code("NOT_COMPANION"));
+    const stranger = await person("zz");
+    await expect(likes.setEchoLike(stranger, echoId, true)).rejects.toSatisfy(code("NOT_FOUND"));
+    await expect(likes.setEchoLike(b, "nope", true)).rejects.toSatisfy(code("NOT_FOUND"));
+    await likes.setEchoLike(b, echoId, true);
+    await M.Friendship.deleteMany({});
+    await expect(likes.setEchoLike(b, echoId, true)).rejects.toSatisfy(code("CANNOT_LIKE"));
+    expect((await likes.setEchoLike(b, echoId, false)).likedBy).toEqual([]);
+  });
+});

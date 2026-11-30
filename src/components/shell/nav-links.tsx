@@ -239,7 +239,7 @@ function TabItem({
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(
-        "press relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-label font-medium tracking-normal transition-colors duration-200 ease-out",
+        "press tab-link relative flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-label font-medium tracking-normal transition-colors duration-200 ease-out",
         active ? "glow-accent-text text-accent" : "text-muted",
       )}
     >
@@ -255,7 +255,7 @@ function TabItem({
           <Badge count={count} className="absolute -right-3 -top-1.5" />
         </span>
       )}
-      <span className={cn(primary && "sr-only")}>{label}</span>
+      <span className={cn("tab-label", primary && "sr-only")}>{label}</span>
       {active && !primary ? (
         <span
           aria-hidden="true"

@@ -4,6 +4,7 @@ import type { EchoAccess } from "@/lib/data/echoes";
 import type { EchoView } from "@/lib/data/moments";
 import { MESSAGES, formerFriendLine } from "@/lib/messages";
 import { EchoDelete } from "./echo-delete";
+import { EchoLike } from "./echo-like";
 
 /** Up to three names, then "and others" (spec 0009 AC-8). */
 function nameList(names: string[]): string {
@@ -21,6 +22,7 @@ export function EchoesSection({
   authorName,
   echoes,
   viewerId,
+  viewerName,
   access,
 }: {
   momentId: string;
@@ -28,6 +30,7 @@ export function EchoesSection({
   authorName: string;
   echoes: EchoView[];
   viewerId: string;
+  viewerName: string;
   access: EchoAccess;
 }) {
   // The people whose Echoes mention the viewer, for the line shown to a reader who is not a Companion.
@@ -92,6 +95,14 @@ export function EchoesSection({
                       .join(", ")}
                   </p>
                 ) : null}
+                <EchoLike
+                  momentId={momentId}
+                  echoId={echo.id}
+                  viewer={{ id: viewerId, displayName: viewerName }}
+                  authorName={authorName}
+                  initial={echo.likedBy}
+                  canLike={access === "can_add" || access === "full"}
+                />
               </li>
             );
           })}

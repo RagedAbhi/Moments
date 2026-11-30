@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isDataError } from "@/lib/data/errors";
-import { setLike } from "@/lib/data/likes";
+import { setEchoLike, setLike } from "@/lib/data/likes";
 import { MESSAGES } from "@/lib/messages";
 import { getCurrentUser } from "@/lib/session";
 
@@ -44,6 +44,40 @@ export async function setLikeAction(
       return { status: "error", message: MESSAGES.likeThrottled };
     // Type only, never ids or content.
     console.error("like failed", error instanceof Error ? error.name : "unknown");
+    return { status: "error", message: MESSAGES.likeFailed };
+  }
+}
+
+/** Likes on an Echo: the same shape and rules as `setLikeAction`. `momentId` is only used to refresh the page. */
+export async function setEchoLikeAction(
+  momentId: string,
+  echoId: string,
+  liked: boolean,
+): Promise<SetLikeResult> {
+  const viewer = await getCurrentUser();
+  if (!viewer) return { status: "signed_out" };
+  if (
+    typeof momentId !== "string" ||
+    typeof echoId !== "string" ||
+    echoId.length === 0 ||
+    echoId.length > 40 ||
+    momentId.length > 40 ||
+    typeof liked !== "boolean"
+  ) {
+    return { status: "error", message: MESSAGES.likeFailed };
+  }
+
+  try {
+    const result = await setEchoLike(viewer.id, echoId, liked);
+    revalidatePath(`/moments/${momentId}`);
+    return { status: "ok", ...result };
+  } catch (error) {
+    if (isDataError(error, "NOT_FOUND")) return { status: "gone" };
+    if (isDataError(error, "CANNOT_LIKE") || isDataError(error, "NOT_COMPANION"))
+      return { status: "error", message: MESSAGES.likeFailed, code: "not_allowed" };
+    if (isDataError(error, "THROTTLED"))
+      return { status: "error", message: MESSAGES.likeThrottled };
+    console.error("echo like failed", error instanceof Error ? error.name : "unknown");
     return { status: "error", message: MESSAGES.likeFailed };
   }
 }

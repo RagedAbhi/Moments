@@ -7,6 +7,7 @@ import {
   addEcho,
   deleteEcho,
   findOwnEcho,
+  echoAccess,
   listMentionable,
   reserveEchoId,
   type Mentionable,
@@ -286,10 +287,18 @@ export type EchoThreadItem = {
   text: string;
   createdAt: string;
   photoCount: number;
+  /** Newest like first, like the Moment page. */
+  likedBy: { id: string; displayName: string }[];
 };
 
 export type EchoThreadResult =
-  | { status: "ok"; echoes: EchoThreadItem[] }
+  | {
+      status: "ok";
+      echoes: EchoThreadItem[];
+      /** Only a Companion who is the author or a friend of the author can like (same rule as the Moment page). */
+      canLike: boolean;
+      viewer: { id: string; displayName: string };
+    }
   | { status: "error"; message: string }
   | { status: "gone" }
   | { status: "signed_out" };
@@ -314,8 +323,15 @@ export async function loadEchoThreadAction(momentId: string): Promise<EchoThread
         text: e.text,
         createdAt: e.createdAt.toISOString(),
         photoCount: e.keepsakes.length,
+        likedBy: e.likedBy.map((p) => ({ id: p.id, displayName: p.displayName })),
       }));
-    return { status: "ok", echoes };
+    const access = await echoAccess(viewer.id, momentId);
+    return {
+      status: "ok",
+      echoes,
+      canLike: access === "can_add" || access === "full",
+      viewer: { id: viewer.id, displayName: viewer.displayName },
+    };
   } catch (error) {
     if (isDataError(error, "NOT_FOUND")) return { status: "gone" };
     throw error;

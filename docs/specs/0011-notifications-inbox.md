@@ -1,7 +1,7 @@
 # 0011. Notifications inbox, nav badge and like notifications
 
 **Date**: 2026-11-09
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

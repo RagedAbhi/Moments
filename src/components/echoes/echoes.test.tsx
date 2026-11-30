@@ -301,6 +301,7 @@ const echo = (over: Partial<EchoView> & { id: string }): EchoView => ({
   author: person("u2", "Ben Bell"),
   text: "Line one\nLine two",
   mentions: [],
+  likedBy: [],
   keepsakes: [],
   createdAt: new Date("2026-11-09T18:30:00Z"),
   ...over,
@@ -317,6 +318,7 @@ function section(
         authorName="Ana"
         echoes={[]}
         viewerId="u2"
+        viewerName="Ben Bell"
         access="can_add"
         {...over}
       />

@@ -19,6 +19,8 @@ vi.mock("@/lib/storage", () => ({
 
 let server: MongoMemoryServer;
 let actions: typeof import("./likes");
+let echoActions: typeof import("./echoes");
+let echoData: typeof import("@/lib/data/echoes");
 let data: {
   friends: typeof import("@/lib/data/friends");
   moments: typeof import("@/lib/data/moments");
@@ -31,6 +33,8 @@ beforeAll(async () => {
   server = await MongoMemoryServer.create();
   process.env.MONGODB_URI = server.getUri();
   actions = await import("./likes");
+  echoActions = await import("./echoes");
+  echoData = await import("@/lib/data/echoes");
   data = {
     friends: await import("@/lib/data/friends"),
     moments: await import("@/lib/data/moments"),
@@ -130,5 +134,58 @@ describe("setLikeAction", () => {
     const { LoginAttempt } = await import("@/models/login-attempt");
     await LoginAttempt.insertMany(Array.from({ length: 60 }, () => ({ key: `like:${a}`, at: new Date() })));
     expect(await actions.setLikeAction(moment.id, true)).toEqual({ status: "error", message: MESSAGES.likeThrottled });
+  });
+});
+
+describe("likes on an Echo (setEchoLikeAction, loadEchoThreadAction)", () => {
+  async function withEcho() {
+    const w = await setup();
+    const echoId = await echoData.reserveEchoId(w.b, w.moment.id);
+    await echoData.addEcho(w.b, { id: echoId, momentId: w.moment.id, text: "Lovely day" });
+    return { ...w, echoId };
+  }
+
+  it("answers a signed out caller with data, and refuses bad input", async () => {
+    expect(await actions.setEchoLikeAction("m", "e", true)).toEqual({ status: "signed_out" });
+    viewerId = await person("abhi");
+    expect(await actions.setEchoLikeAction("m", "", true)).toMatchObject({ status: "error", message: MESSAGES.likeFailed });
+    expect(await actions.setEchoLikeAction("m", "x".repeat(41), true)).toMatchObject({ status: "error" });
+    expect(await actions.setEchoLikeAction("m", "abc", "yes" as unknown as boolean)).toMatchObject({ status: "error" });
+  });
+
+  it("likes and unlikes an Echo, returns the people, and says gone for a stranger", async () => {
+    const { a, moment, echoId } = await withEcho();
+    viewerId = a;
+    const on = await actions.setEchoLikeAction(moment.id, echoId, true);
+    if (on.status !== "ok") throw new Error("expected ok");
+    expect(on.liked).toBe(true);
+    expect(on.likedBy.map((p) => p.id)).toEqual([a]);
+    const off = await actions.setEchoLikeAction(moment.id, echoId, false);
+    if (off.status !== "ok") throw new Error("expected ok");
+    expect(off.likedBy).toEqual([]);
+    viewerId = await person("stranger");
+    expect(await actions.setEchoLikeAction(moment.id, echoId, true)).toEqual({ status: "gone" });
+  });
+
+  it("gives the feed panel who liked each Echo and whether this viewer may like", async () => {
+    const { a, b, moment, echoId } = await withEcho();
+    viewerId = a;
+    await actions.setEchoLikeAction(moment.id, echoId, true);
+    const thread = await echoActions.loadEchoThreadAction(moment.id);
+    if (thread.status !== "ok") throw new Error("expected ok");
+    expect(thread.canLike).toBe(true);
+    expect(thread.echoes[0]!.likedBy.map((p) => p.id)).toEqual([a]);
+    // A reader who was only mentioned can read the thread but may not like.
+    const reader = await person("reader");
+    await data.friends.requestFriend(a, reader);
+    await data.friends.respondFriend(reader, a, true);
+    await data.friends.requestFriend(b, reader);
+    await data.friends.respondFriend(reader, b, true);
+    const second = await echoData.reserveEchoId(b, moment.id);
+    await echoData.addEcho(b, { id: second, momentId: moment.id, text: "Come see", mentionIds: [reader] });
+    viewerId = reader;
+    const asReader = await echoActions.loadEchoThreadAction(moment.id);
+    if (asReader.status !== "ok") throw new Error("expected ok");
+    expect(asReader.canLike).toBe(false);
   });
 });

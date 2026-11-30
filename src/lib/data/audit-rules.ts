@@ -61,8 +61,10 @@ export const AUDIT_KINDS = [
   "hold.placed",
   "hold.released",
   "export.made",
-  // Reserved for feature 35.
+  // Spec 0026 (feature 35).
   "purge.done",
+  "purge.run",
+  "purge.failed",
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 

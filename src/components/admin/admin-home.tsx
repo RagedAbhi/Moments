@@ -10,19 +10,33 @@ import {
 import { closeToPurge, consoleCounts } from "@/lib/data/admin-console";
 import type { AdminEventKind } from "@/lib/data/admin-rules";
 import type { Types } from "mongoose";
-import { EVENT_WORDS, utc } from "./admin-labels";
+import { recentPeopleActivity } from "@/lib/data/admin-activity";
+import { purgeHealth, type PurgeProblem } from "@/lib/data/purge";
+import { ActivityList } from "./activity-list";
+import { deviceName, EVENT_WORDS, ist } from "./admin-labels";
 
-// Spec 0022 AC-7. The small home page: who you are, the sign in before this one, the 20 newest events, the remembered
-// devices with Forget, and Sign out. Times are UTC and say so.
+// Spec 0026 AC-12. The words for the purge notice. Never an id or any content.
+const PURGE_NOTICE: Record<NonNullable<PurgeProblem>, string> = {
+  never: "The daily purge has never run. Check that the cron call and CRON_SECRET are set. Open the Purge page.",
+  failed: "The last purge run failed. Open the Purge page.",
+  partial: "The last purge run could not erase some items. They stay and the next run tries again. Open the Purge page.",
+  stale: "The daily purge has not run for more than 36 hours. Open the Purge page.",
+};
+
+// Spec 0022 AC-7. The home page: who you are, the sign in before this one, the latest people activity, the admin's own
+// 20 newest sign in events, the remembered devices with Forget, and Sign out. Times are Indian time (IST).
 export async function AdminHome({ adminId }: { adminId: Types.ObjectId }) {
   const actor = { kind: "admin" as const, id: adminId };
-  const [profile, events, devices, counts, soon] = await Promise.all([
-    adminProfile(adminId),
-    recentAdminEvents(20),
-    listAdminDevices(adminId),
-    consoleCounts(actor),
-    closeToPurge(actor),
-  ]);
+  const [profile, events, devices, counts, soon, peopleActivity, purge] =
+    await Promise.all([
+      adminProfile(adminId),
+      recentAdminEvents(20),
+      listAdminDevices(adminId),
+      consoleCounts(actor),
+      closeToPurge(actor),
+      recentPeopleActivity(actor, 25),
+      purgeHealth(actor),
+    ]);
   const tiles: [string, number, string][] = [
     ["People", counts.people, "/admin/people?status=live"],
     ["Deleted people", counts.deletedPeople, "/admin/people?status=deleted"],
@@ -43,10 +57,20 @@ export async function AdminHome({ adminId }: { adminId: Types.ObjectId }) {
         <p className="text-muted">
           Previous sign in:{" "}
           {profile?.previousSignInAt
-            ? utc(profile.previousSignInAt)
+            ? ist(profile.previousSignInAt)
             : "First sign in"}
         </p>
       </header>
+
+      {purge.problem ? (
+        <Link
+          href="/admin/purge"
+          role="alert"
+          className="flex min-h-11 items-center rounded-control border border-danger px-4 py-3 text-sm text-danger hover:bg-raised"
+        >
+          {PURGE_NOTICE[purge.problem]}
+        </Link>
+      ) : null}
 
       <section aria-labelledby="counts" className="flex flex-col gap-3">
         <h2 id="counts" className="text-lg font-semibold">
@@ -94,9 +118,24 @@ export async function AdminHome({ adminId }: { adminId: Types.ObjectId }) {
         )}
       </section>
 
+      <section aria-labelledby="people-activity" className="flex flex-col gap-3">
+        <h2 id="people-activity" className="text-lg font-semibold">
+          Latest people activity
+        </h2>
+        <p className="text-sm text-muted">
+          Who signed up, signed in or out, newest first. Times are Indian time.
+          Open a person for their full history.
+        </p>
+        <ActivityList
+          lines={peopleActivity}
+          showWho
+          empty="No activity yet."
+        />
+      </section>
+
       <section aria-labelledby="events" className="flex flex-col gap-3">
         <h2 id="events" className="text-lg font-semibold">
-          Latest events
+          Admin sign ins
         </h2>
         <ul className="flex flex-col divide-y divide-border rounded-control border border-border bg-card">
           {events.map((event) => (
@@ -110,8 +149,7 @@ export async function AdminHome({ adminId }: { adminId: Types.ObjectId }) {
                 {event.known ? "" : " · unknown name"}
               </span>
               <span className="text-muted">
-                {utc(event.at)} · {event.ip} ·{" "}
-                {event.userAgent.slice(0, 80) || "no browser"}
+                {ist(event.at)} · {deviceName(event.userAgent)}
               </span>
             </li>
           ))}
@@ -132,12 +170,10 @@ export async function AdminHome({ adminId }: { adminId: Types.ObjectId }) {
                 className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
               >
                 <span className="flex flex-col">
-                  <span>
-                    {device.userAgent.slice(0, 80) || "Unknown browser"}
-                  </span>
+                  <span>{deviceName(device.userAgent)}</span>
                   <span className="text-muted">
-                    Added {utc(device.createdAt)} · until{" "}
-                    {utc(device.expiresAt)}
+                    Added {ist(device.createdAt)} · until{" "}
+                    {ist(device.expiresAt)}
                   </span>
                 </span>
                 <form action={adminForgetDeviceAction}>

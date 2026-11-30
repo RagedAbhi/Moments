@@ -31,6 +31,7 @@ export function bouncesSignedIn(
  * (`signed_out`, or 401 JSON). A redirect to the sign in page would send the form or the upload
  * request an HTML page instead, so the proxy lets them through.
  * - anything under `/api/uploads/` or `/api/people/` (Circle search, spec 0016)
+ * - `/api/cron/` (spec 0026): called by Vercel Cron with a bearer secret, never with a cookie
  * - a Server Action POST to `/new` (Server Actions carry a `next-action` header)
  */
 export function handlesOwnSession(
@@ -38,7 +39,7 @@ export function handlesOwnSession(
   method: string,
   isServerAction: boolean,
 ): boolean {
-  if (isUnder(pathname, ["/api/uploads", "/api/people"])) return true;
+  if (isUnder(pathname, ["/api/uploads", "/api/people", "/api/cron"])) return true;
   return method === "POST" && isServerAction && pathname === "/new";
 }
 

@@ -61,7 +61,7 @@ let restoreImages: () => void;
 beforeEach(() => {
   like.mockReset();
   thread.mockReset();
-  thread.mockResolvedValue({ status: "ok", echoes: [] });
+  thread.mockResolvedValue({ status: "ok", echoes: [], canLike: true, viewer: { id: "me", displayName: "Me" } });
   restoreImages = stubImageComplete(false);
 });
 afterEach(() => {
@@ -280,6 +280,7 @@ describe("the Echo panel and the date headings (AC-9, AC-10)", () => {
           text: "First words",
           createdAt: "2026-01-01T10:00:00.000Z",
           photoCount: 0,
+          likedBy: [],
         },
         {
           id: "b",
@@ -287,8 +288,11 @@ describe("the Echo panel and the date headings (AC-9, AC-10)", () => {
           text: "Second words",
           createdAt: "2026-01-02T10:00:00.000Z",
           photoCount: 2,
+          likedBy: [],
         },
       ],
+      canLike: true,
+      viewer: { id: "me", displayName: "Me" },
     });
     list([make()]);
     await act(async () => {

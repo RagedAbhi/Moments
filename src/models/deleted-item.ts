@@ -55,6 +55,12 @@ const deletedItemSchema = new Schema(
       ],
       default: undefined,
     },
+    // Spec 0026. The purge claim: set once the row is being erased for good. A claimed row cannot be restored, held or extended.
+    purgeStartedAt: { type: Date },
+    // Spec 0026. The audit number of the `purge.done` line, so a resumed erase never writes a second one.
+    stubSeq: { type: Number },
+    // Spec 0026. Set while a restore of this row is running, so the purge does not claim it in the middle.
+    restoringAt: { type: Date },
     // True while the row is the live archive row. Unset on restore, so only one live row exists per item.
     active: { type: Boolean },
   },
@@ -67,6 +73,9 @@ deletedItemSchema.index({ purgeAfter: 1 });
 deletedItemSchema.index({ kind: 1, active: 1, deletedAt: -1, _id: -1 });
 deletedItemSchema.index({ ownerId: 1, deletedAt: -1 });
 deletedItemSchema.index({ batchId: 1 }, { sparse: true });
+// Spec 0026: the claimed rows a purge resumes, and the due rows it looks for.
+deletedItemSchema.index({ purgeStartedAt: 1 }, { sparse: true });
+deletedItemSchema.index({ purgeAfter: 1, active: 1 });
 deletedItemSchema.index({ subjectIds: 1 });
 
 export type DeletedItemDoc = InferSchemaType<typeof deletedItemSchema>;

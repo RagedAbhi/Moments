@@ -10,6 +10,7 @@ import {
   EchoComposer,
   type EchoAdded,
 } from "@/components/echoes/echo-composer";
+import { EchoLike } from "@/components/echoes/echo-like";
 import { Avatar } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import { MESSAGES, formerFriendLine } from "@/lib/messages";
 
 type Thread =
   | { status: "loading" }
-  | { status: "ok"; echoes: EchoThreadItem[] }
+  | { status: "ok"; echoes: EchoThreadItem[]; canLike: boolean; viewer: { id: string; displayName: string } }
   | { status: "gone" }
   | { status: "error"; message: string };
 
@@ -31,10 +32,12 @@ type Thread =
  */
 function Thread({
   momentId,
+  authorName,
   onGone,
   onSignedOut,
 }: {
   momentId: string;
+  authorName: string;
   onGone: () => void;
   onSignedOut: () => void;
 }) {
@@ -52,7 +55,12 @@ function Thread({
       .then((result) => {
         if (!live) return;
         if (result.status === "ok")
-          setThread({ status: "ok", echoes: result.echoes });
+          setThread({
+            status: "ok",
+            echoes: result.echoes,
+            canLike: result.canLike,
+            viewer: result.viewer,
+          });
         else if (result.status === "gone") {
           setThread({ status: "gone" });
           callbacks.current.onGone();
@@ -120,6 +128,14 @@ function Thread({
                 open the Moment to see {echo.photoCount === 1 ? "it" : "them"}
               </p>
             ) : null}
+            <EchoLike
+              momentId={momentId}
+              echoId={echo.id}
+              viewer={thread.viewer}
+              authorName={authorName}
+              initial={echo.likedBy}
+              canLike={thread.canLike}
+            />
           </div>
         </li>
       ))}
@@ -177,6 +193,7 @@ export function EchoPanel({
               <Thread
                 key={`${post.id}:${loadKey}`}
                 momentId={post.id}
+                authorName={post.author.displayName}
                 onGone={() => onGone(post.id)}
                 onSignedOut={onSignedOut}
               />

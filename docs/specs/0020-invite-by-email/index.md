@@ -1,7 +1,7 @@
 # 0020. Invite by email
 
 **Date**: 2026-11-25
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

@@ -80,6 +80,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               "Nobody"
             ),
           ],
+          ["Likes", String(echo.likes)],
           ["Id", <code key="i">{echo.id}</code>],
         ]}
       />

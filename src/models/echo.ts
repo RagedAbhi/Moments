@@ -1,4 +1,4 @@
-import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import { Schema, deleteModel, model, models, type InferSchemaType, type Model } from "mongoose";
 import { LIMITS } from "@/lib/data/rules";
 
 const echoSchema = new Schema(
@@ -11,6 +11,8 @@ const echoSchema = new Schema(
       type: [{ type: Schema.Types.ObjectId, ref: "User" }],
       validate: (ids: unknown[]) => ids.length <= LIMITS.mentionsMax,
     },
+    // People who liked this Echo, oldest like first. Each is a Companion of the Moment, once.
+    likedByIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
     createdAt: { type: Date, required: true, default: () => new Date() },
   },
   { versionKey: false },
@@ -25,6 +27,9 @@ echoSchema.index({ momentId: 1, mentionIds: 1 });
 echoSchema.index({ mentionIds: 1, createdAt: -1, _id: -1 });
 // Spec 0024: the admin console lists every Echo, newest first.
 echoSchema.index({ createdAt: -1, _id: -1 });
+
+// A model compiled before `likedByIds` existed would strip it from updates, so likes would silently never save.
+if (models.Echo && !models.Echo.schema.path("likedByIds")) deleteModel("Echo");
 
 export type EchoDoc = InferSchemaType<typeof echoSchema>;
 export const Echo: Model<EchoDoc> = (models.Echo as Model<EchoDoc>) ?? model<EchoDoc>("Echo", echoSchema);
