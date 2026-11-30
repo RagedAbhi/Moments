@@ -36,7 +36,7 @@ beforeEach(async () => {
 const password = "correct horse battery";
 const newPassword = "a brand new password";
 const signUp = (username: string) => users.createUser({ username, displayName: username.toUpperCase(), password });
-const login = (username: string, pw: string, ip = "1.1.1.1") => users.verifyLogin({ username, password: pw, ip });
+const login = (username: string, pw: string, ip = "1.1.1.1") => users.verifyLogin({ identifier: username, password: pw, ip });
 const code = (c: string) => (e: unknown) => isDataError(e, c as never);
 
 /** A person with a verified email, made the way the real flow does it. */

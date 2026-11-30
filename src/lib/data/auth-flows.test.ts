@@ -88,7 +88,7 @@ describe("reset links (0003 AC-9, AC-12) after friend reset was removed (0017 AC
 
     // Single use, and the old password no longer works.
     await expect(account.resetPassword({ token, newPassword: "another new password" })).rejects.toSatisfy(code("TOKEN_INVALID"));
-    await expect(users.verifyLogin({ username: "owner", password, ip: "1.1.1.1" })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
+    await expect(users.verifyLogin({ identifier: "owner", password, ip: "1.1.1.1" })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
   });
 
   it("a bad new password does not use up the link, and two at once work once", async () => {

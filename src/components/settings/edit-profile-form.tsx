@@ -9,7 +9,15 @@ import { useToast } from "@/components/ui/toast";
 import { initialFormState } from "@/lib/form-state";
 
 /** Edit profile (spec 0018 AC-19): the display name changes, the username is shown and cannot be edited. */
-export function EditProfileForm({ displayName, username }: { displayName: string; username: string }) {
+export function EditProfileForm({
+  displayName,
+  fullName,
+  username,
+}: {
+  displayName: string;
+  fullName: string;
+  username: string;
+}) {
   const [state, action] = useActionState(updateDisplayName, initialFormState);
   const { show } = useToast();
   useEffect(() => {
@@ -27,6 +35,16 @@ export function EditProfileForm({ displayName, username }: { displayName: string
         defaultValue={state.values?.displayName ?? displayName}
         error={state.errors?.displayName}
         required
+      />
+      <Field
+        key={`full-${state.values?.fullName ?? fullName}`}
+        variant="soft"
+        label="Full name"
+        name="fullName"
+        autoComplete="name"
+        defaultValue={state.values?.fullName ?? fullName}
+        error={state.errors?.fullName}
+        hint="Helps people find you. It is never shown."
       />
       <Field
         variant="soft"

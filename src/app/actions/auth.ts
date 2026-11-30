@@ -26,6 +26,7 @@ import {
   normalizeUsername,
 } from "@/lib/data/rules";
 import { recordAuditBestEffort } from "@/lib/data/audit";
+import { isValidFullName } from "@/lib/data/username";
 import { checkCredentials, createUser, verifyLogin } from "@/lib/data/users";
 import { EmailSendError, sendResetEmail, sendVerifyEmail } from "@/lib/email";
 import type { FormState } from "@/lib/form-state";
@@ -71,15 +72,15 @@ function inviteMessage(error: DataError): string | null {
 // ---- Sign up, sign in, sign out ----------------------------------------------------------------
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
-  const username = normalizeUsername(text(formData, "username"));
+  const fullName = text(formData, "fullName");
   const displayName = text(formData, "displayName");
   const email = normalizeEmail(text(formData, "email"));
   const password = text(formData, "password");
   const invite = text(formData, "invite") || undefined;
-  const values = { username: text(formData, "username"), displayName, email: text(formData, "email") };
+  const values = { fullName, displayName, email: text(formData, "email") };
 
   const errors: Record<string, string> = {};
-  if (!isValidUsername(username)) errors.username = MESSAGES.usernameInvalid;
+  if (!isValidFullName(fullName)) errors.fullName = MESSAGES.fullNameInvalid;
   if (!isValidDisplayName(displayName)) errors.displayName = MESSAGES.displayNameInvalid;
   if (!isValidEmail(email)) errors.email = MESSAGES.emailInvalid;
   if (!isValidPassword(password)) errors.password = MESSAGES.passwordInvalid;
@@ -99,10 +100,11 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
 
   let created;
   try {
-    created = await createUser({ username, displayName, password, email, inviteToken: invite });
+    created = await createUser({ fullName, displayName, password, email, inviteToken: invite });
   } catch (error) {
     await releaseSignup(reservation); // a failed sign up does not burn the limit
-    if (isDataError(error, "USERNAME_TAKEN")) return { errors: { username: MESSAGES.usernameTaken }, values };
+    if (isDataError(error, "USERNAME_UNAVAILABLE")) return { message: MESSAGES.usernameUnavailable, values };
+    if (isDataError(error, "INVALID_FULL_NAME")) return { errors: { fullName: MESSAGES.fullNameInvalid }, values };
     if (isDataError(error, "EMAIL_TAKEN")) return { errors: { email: MESSAGES.emailTaken }, values };
     if (isDataError(error)) {
       const message = inviteMessage(error);
@@ -119,13 +121,13 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
       await sendVerifyEmail(address, token);
     } catch (error) {
       await discardToken(token); // no usable link is left behind (AC-8)
-      return pendingAfterSendFailure(error, username, address);
+      return pendingAfterSendFailure(error, created.username, address);
     }
   } catch (error) {
-    if (isDataError(error, "THROTTLED")) return { pending: { username, maskedEmail: maskEmail(email) }, message: MESSAGES.throttled };
+    if (isDataError(error, "THROTTLED")) return { pending: { username: created.username, maskedEmail: maskEmail(email) }, message: MESSAGES.throttled };
     throw error;
   }
-  return { ok: true, sentTo: email, message: MESSAGES.checkYourEmail };
+  return { ok: true, sentTo: email, username: created.username, message: MESSAGES.checkYourEmail };
 }
 
 /** Spec 0017 AC-8: the account exists, so show the pending panel (resend, change address) instead of a plain error. */
@@ -138,7 +140,7 @@ function pendingAfterSendFailure(error: unknown, username: string, address: stri
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
-  const username = text(formData, "username");
+  const identifier = text(formData, "identifier") || text(formData, "username");
   const password = text(formData, "password");
   const next = safeNextPath(text(formData, "next"));
   const requestHeaders = await headers();
@@ -147,15 +149,15 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   let user;
   try {
-    user = await verifyLogin({ username, password, ip, userAgent });
+    user = await verifyLogin({ identifier, password, ip, userAgent });
   } catch (error) {
     if (isDataError(error, "THROTTLED")) {
       logAuth("sign_in_throttled");
-      return { message: MESSAGES.throttled, values: { username } };
+      return { message: MESSAGES.throttled, values: { identifier } };
     }
     if (isDataError(error, "INVALID_CREDENTIALS")) {
       logAuth("sign_in_failed");
-      return { message: MESSAGES.wrongCredentials, values: { username } };
+      return { message: MESSAGES.wrongCredentials, values: { identifier } };
     }
     throw error;
   }
@@ -169,7 +171,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   if (user.pending) {
     // Spec 0017 AC-4: right password, email not confirmed. No session, and not counted as a failure.
-    return { pending: { username: user.username, maskedEmail: user.maskedEmail }, values: { username } };
+    return { pending: { username: user.username, maskedEmail: user.maskedEmail }, values: { identifier } };
   }
 
   await createSession(user.id, user.sessionVersion);
@@ -359,7 +361,7 @@ export async function changePendingEmailAction(_prev: FormState, formData: FormD
 
   let account;
   try {
-    account = await checkCredentials({ username, password, ip });
+    account = await checkCredentials({ identifier: username, password, ip });
   } catch (error) {
     if (isDataError(error, "THROTTLED")) return { message: MESSAGES.throttled, values };
     if (isDataError(error, "INVALID_CREDENTIALS")) return { message: MESSAGES.wrongCredentials, values };

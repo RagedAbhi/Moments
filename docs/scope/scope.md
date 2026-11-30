@@ -62,6 +62,7 @@ Tagline: Every moment has a story. Every story has people.
 | 28 | Redesign: the album look | Release 3 | dropped |
 | 26 | Email required at sign up | Release 4 | done |
 | 29 | Invite by email | Release 4 | done |
+| 37 | Full name at sign up and search by any part of a name | Release 4 | done |
 | 30 | Soft delete and the retention clock | Release 5 | done |
 | 31 | Admin sign in at /admin | Release 5 | done |
 | 32 | Admin audit trail | Release 5 | done |
@@ -399,6 +400,18 @@ spec [0020](../specs/0020-invite-by-email/index.md) (builds on the invite links 
   - [x] Sign up prefill and the Settings list with Resend and Cancel (AC-7, AC-14)
   - [x] Tagging: the blurred picture, pending invites on the Moment, sending at Share, resolving at confirmation, the joined notification, and the picker row (AC-4 to AC-6, AC-8, AC-9, AC-12)
 - [x] Verify it: `/check verify invite by email` (ticked by owner decision 2026-11-30, not run)
+
+### 37. Full name at sign up and search by any part of a name · done
+Sign up asks for a Full name and a Display name instead of a username and a display name. The username is made for the person from the full name (for example `abhilash_khadanga`, with a number added if it is taken), so nobody has to invent one. People search (Circle, the Search sheet and New Moment) matches any part of a name: every word you type must appear in the username, display name or full name, and people whose name starts with your text come first. Older accounts have no full name and are found by username and display name. This changes the sign up fields of feature 4 and 26 and the username only search of feature 25.
+**Done when:** sign up has no username field and makes a valid, unique username from the full name; typing any part of someone's name in search finds them; pending and deleted accounts still never show up.
+spec [0027](../specs/0027-full-name-sign-up-and-name-search.md) (amends [0003](../specs/0003-sign-in/index.md), [0017](../specs/0017-email-required-sign-up/index.md) and [0016](../specs/0016-profile-circle-search-minimal-look.md)) · code in ../../src/lib/data/username.ts, ../../src/lib/data/users.ts, ../../src/lib/data/friends.ts, ../../src/app/actions/auth.ts, ../../src/components/auth/forms.tsx, ../../src/models/user.ts
+- [x] Design it (spec): `/architect full name at sign up and search by any part of a name`
+- [x] Build it: `/develop full name at sign up and search by any part of a name`
+  - [x] Full name field, generated username, new sign up form and the search across three names (AC-1 to AC-3, AC-10 to AC-12, AC-14) (built 2026-11-30)
+  - [x] Reserved names, fallbacks, deleted account clashes and the new error codes (AC-3, AC-4)
+  - [x] Sign in by email or username with one shared guess budget (AC-7, AC-8)
+  - [x] Show the username after sign up and on the profile, plus the full name hint (AC-4a, AC-6)
+  - [x] Full name in Edit profile, then the tests for all of it (AC-5, AC-9, AC-13)
 
 ## Release 5: Admin and compliance
 

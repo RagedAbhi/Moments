@@ -20,6 +20,8 @@ export type FormState = {
   pending?: { username: string; maskedEmail: string };
   /** Spec 0017: the address a confirmation link was just sent to, for the "Check your email" panel. */
   sentTo?: string;
+  /** Spec 0027 AC-6: the username made at sign up, shown on the "Verify your email" panel. */
+  username?: string;
   /** When a link made for the Circle stops working, as an ISO date. */
   expiresAt?: string;
   /** A person found by username (Circle), and where you stand with them. */

@@ -21,10 +21,18 @@ import {
   normalizeEmail,
   normalizeUsername,
 } from "./rules";
+import {
+  isReservedUsername,
+  isValidFullName,
+  usernameBaseFromName,
+  usernameCandidate,
+} from "./username";
 import { assertNotThrottled, ipKey, recordFailure, userKey } from "./throttle";
 
 export type CreateUserInput = {
-  username: string;
+  /** Left out at sign up: the username is then made from `fullName` (or the display name) and made unique. */
+  username?: string;
+  fullName?: string;
   displayName: string;
   password: string;
   /**
@@ -37,6 +45,7 @@ export type CreateUserInput = {
 };
 export type CreatedUser = {
   id: string;
+  username: string;
   sessionVersion: number;
   /** True when the email still has to be confirmed before the person can sign in (spec 0017 AC-2). */
   pending: boolean;
@@ -54,8 +63,10 @@ export type CreatedUser = {
  * throws INVITE_USED, INVITE_CANCELLED, INVITE_EXPIRED or INVITE_INVALID and creates nothing.
  */
 export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
-  const username = normalizeUsername(input.username);
-  if (!isValidUsername(username)) throw new DataError("INVALID_USERNAME");
+  const chosen = input.username === undefined ? undefined : normalizeUsername(input.username);
+  if (chosen !== undefined && !isValidUsername(chosen)) throw new DataError("INVALID_USERNAME");
+  if (input.fullName !== undefined && !isValidFullName(input.fullName))
+    throw new DataError("INVALID_FULL_NAME");
   if (!isValidDisplayName(input.displayName))
     throw new DataError("INVALID_DISPLAY_NAME");
   if (!isValidPassword(input.password)) throw new DataError("INVALID_PASSWORD");
@@ -81,23 +92,44 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
   // Spec 0017: an account with an email is pending until it is confirmed. It owns nothing, so an invite's
   // friendship waits for the confirmation (`pendingInviterId`, used by `verifyEmail`).
   const pending = email !== undefined;
+  const base = usernameBaseFromName(input.fullName ?? "", input.displayName);
+  // A chosen username is tried once. A generated one (AC-3) gets a number added when it is taken, and is never a
+  // reserved name as is. Deleted accounts keep their username until purged, so the unique index covers them.
+  const attempts = chosen === undefined ? 12 : 1;
   let user;
+  let username = chosen ?? base;
   try {
-    user = await User.create({
-      username,
-      displayName: input.displayName.trim(),
-      passwordHash,
-      ...(pending
-        ? {
-            email,
-            pendingUntil: new Date(Date.now() + LIFETIME.pendingAccountMs),
-            ...(invite ? { pendingInviterId: invite.inviterId } : {}),
-          }
-        : {}),
-    });
+    for (let attempt = 0; ; attempt++) {
+      username = chosen ?? usernameCandidate(base, attempt);
+      if (chosen === undefined && isReservedUsername(username)) {
+        if (attempt + 1 < attempts) continue;
+        throw new DataError("USERNAME_UNAVAILABLE");
+      }
+      try {
+        user = await User.create({
+          username,
+          ...(input.fullName !== undefined ? { fullName: input.fullName.trim() } : {}),
+          displayName: input.displayName.trim(),
+          passwordHash,
+          ...(pending
+            ? {
+                email,
+                pendingUntil: new Date(Date.now() + LIFETIME.pendingAccountMs),
+                ...(invite ? { pendingInviterId: invite.inviterId } : {}),
+              }
+            : {}),
+        });
+        break;
+      } catch (error) {
+        if (isDuplicateKey(error) && attempt + 1 < attempts) continue;
+        throw error;
+      }
+    }
   } catch (error) {
     if (invite) await releaseInvite(invite.id);
-    if (isDuplicateKey(error)) throw new DataError("USERNAME_TAKEN");
+    if (isDuplicateKey(error)) {
+      throw new DataError(chosen === undefined ? "USERNAME_UNAVAILABLE" : "USERNAME_TAKEN");
+    }
     throw error;
   }
 
@@ -130,6 +162,7 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
 
   return {
     id: user._id.toString(),
+    username,
     sessionVersion: user.sessionVersion,
     pending,
     ...(email ? { email } : {}),
@@ -168,7 +201,8 @@ export type PendingLogin = {
  * session, and it is not counted as a failure.
  */
 export async function verifyLogin(input: {
-  username: string;
+  /** A username, or a confirmed email address (spec 0027 AC-7). One leading @ is ignored. */
+  identifier: string;
   password: string;
   ip: string;
   userAgent?: string;
@@ -182,25 +216,33 @@ export async function verifyLogin(input: {
  */
 export async function checkCredentials(
   input: {
-    username: string;
+    identifier: string;
     password: string;
     ip: string;
     userAgent?: string;
   },
   options: { audit?: boolean } = {},
 ): Promise<VerifiedLogin | PendingLogin | DeletedRestorableLogin> {
-  const username = normalizeUsername(input.username);
-  const keys = [ipKey(input.ip), userKey(username)];
-
-  await assertNotThrottled(keys);
+  // Spec 0027 AC-7: one leading @ is dropped, then valid email text looks up a CONFIRMED address, anything else a username.
+  const typed = normalizeUsername(input.identifier).replace(/^@/, "");
   await connectDb();
 
   // Oversized passwords are refused before hashing so they cannot be used to burn CPU.
   // deleted:ok the sign in check itself decides what a deleted account gets (spec 0021 AC-7)
-  const user =
-    isValidUsername(username) && isValidPassword(input.password)
-      ? await User.findOne({ username })
-      : null;
+  let user = null;
+  if (isValidPassword(input.password)) {
+    if (isValidEmail(typed)) {
+      // deleted:ok the sign in check itself decides what a deleted account gets (spec 0021 AC-7)
+      user = await User.findOne({ email: typed, emailVerifiedAt: { $type: "date" } });
+    } else if (isValidUsername(typed)) {
+      // deleted:ok same as above
+      user = await User.findOne({ username: typed });
+    }
+  }
+
+  // One guess budget per account: failures are keyed on the account's username, or on the typed text when nothing matched.
+  const keys = [ipKey(input.ip), userKey(user?.username ?? typed)];
+  await assertNotThrottled(keys);
 
   const ok = user
     ? await verifyPassword(user.passwordHash, input.password)
@@ -279,4 +321,45 @@ export async function changeDisplayName(
   );
   if (result.matchedCount === 0) throw new DataError("NOT_FOUND");
   return trimmed;
+}
+
+/** Spec 0027 AC-9. The person's own full name, for Edit profile. Read from their own row only, never for another person. */
+export async function getOwnFullName(userId: string): Promise<string> {
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  await connectDb();
+  // deleted:ok the viewer's own row, read by their own id from a live session
+  const row = await User.findById(id, { fullName: 1 }).lean();
+  return row?.fullName ?? "";
+}
+
+/**
+ * Spec 0027 AC-9. Saves the display name and, when given, the full name in one write, so one save counts once toward the
+ * limit. A full name that is already set cannot be cleared (INVALID_FULL_NAME). The username never changes.
+ */
+export async function changeProfileNames(
+  userId: string,
+  input: { displayName: string; fullName?: string },
+): Promise<{ displayName: string; fullName?: string }> {
+  if (!isValidDisplayName(input.displayName)) throw new DataError("INVALID_DISPLAY_NAME");
+  const id = parseObjectId(userId);
+  if (!id) throw new DataError("NOT_FOUND");
+  await connectDb();
+  const set: Record<string, string> = { displayName: input.displayName.trim() };
+  let fullName: string | undefined;
+  if (input.fullName !== undefined) {
+    const typed = input.fullName.trim();
+    if (typed === "") {
+      // deleted:ok the viewer's own row, by their own id
+      const row = await User.findById(id, { fullName: 1 }).lean();
+      if (row?.fullName) throw new DataError("INVALID_FULL_NAME"); // once set it cannot be cleared
+    } else {
+      if (!isValidFullName(typed)) throw new DataError("INVALID_FULL_NAME");
+      set.fullName = typed;
+      fullName = typed;
+    }
+  }
+  const result = await User.updateOne({ _id: id }, { $set: set });
+  if (result.matchedCount === 0) throw new DataError("NOT_FOUND");
+  return { displayName: set.displayName, ...(fullName !== undefined ? { fullName } : {}) };
 }

@@ -68,11 +68,11 @@ describe("createUser (AC-1, AC-14)", () => {
 });
 
 describe("verifyLogin (AC-13)", () => {
-  const login = (password: string, ip = "1.1.1.1", username = "abhi_01") => users.verifyLogin({ username, password, ip });
+  const login = (password: string, ip = "1.1.1.1", username = "abhi_01") => users.verifyLogin({ identifier: username, password, ip });
 
   it("signs in with any username casing and sets lastSeenAt", async () => {
     const created = await users.createUser(sample);
-    const result = await users.verifyLogin({ username: "ABHI_01", password: sample.password, ip: "1.1.1.1" });
+    const result = await users.verifyLogin({ identifier: "ABHI_01", password: sample.password, ip: "1.1.1.1" });
     expect(result.id).toBe(created.id);
     expect((await models.User.findById(created.id).lean())?.lastSeenAt).toBeInstanceOf(Date);
   });

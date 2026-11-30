@@ -16,6 +16,8 @@ const userSchema = new Schema(
       match: /^[a-z0-9_]+$/,
     },
     displayName: { type: String, required: function (this: { purgedAt?: Date }) { return !this.purgedAt; }, trim: true, minlength: 1, maxlength: LIMITS.displayNameMax },
+    // Asked at sign up; the username is made from it. Older accounts have none. Searched along with the display name.
+    fullName: { type: String, trim: true, maxlength: 60 },
     passwordHash: { type: String, required: function (this: { purgedAt?: Date }) { return !this.purgedAt; } },
     sessionVersion: { type: Number, default: 0 },
     email: { type: String, lowercase: true, trim: true },

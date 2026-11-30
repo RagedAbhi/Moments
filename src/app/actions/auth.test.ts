@@ -82,7 +82,7 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const signUpForm = (over: Record<string, string> = {}) =>
-  form({ username: "sam", displayName: "Sam", email: "sam@example.com", password, ...over });
+  form({ fullName: "Sam", displayName: "Sam", email: "sam@example.com", password, ...over });
 const redirectOf = async (run: () => Promise<unknown>) => {
   try {
     await run();
@@ -116,14 +116,15 @@ describe("signUp (AC-1, AC-2, AC-8)", () => {
     expect(row.emailVerifiedAt).toBeUndefined();
   });
 
-  it("refuses an address already confirmed on another account, and a taken username", async () => {
+  it("refuses an address already confirmed on another account, and makes a new username when one is taken", async () => {
     await M.User.create({ username: "other", displayName: "O", passwordHash: "x", email: "sam@example.com", emailVerifiedAt: new Date() });
     const taken = await actions.signUp({}, signUpForm());
     expect(taken.errors?.email).toBe(MESSAGES.emailTaken);
 
     await M.User.create({ username: "sam", displayName: "S", passwordHash: "x" });
     const name = await actions.signUp({}, signUpForm({ email: "fresh@example.com" }));
-    expect(name.errors?.username).toBe(MESSAGES.usernameTaken);
+    expect(name.ok).toBe(true);
+    expect(await M.User.countDocuments({ username: "sam2" })).toBe(1);
   });
 
   it("keeps the pending account and shows the pending panel when the mail fails, with no usable link left", async () => {
@@ -206,7 +207,7 @@ describe("verifyEmailAction (AC-5)", () => {
 
   it("tells the person to sign in and pick another address when it was confirmed elsewhere first", async () => {
     await actions.signUp({}, signUpForm());
-    await actions.signUp({}, signUpForm({ username: "twin", displayName: "Twin" }));
+    await actions.signUp({}, signUpForm({ fullName: "Twin", displayName: "Twin" }));
     const [first, second] = mail.sent;
     await redirectOf(() => actions.verifyEmailAction({}, form({ token: first.token })));
     const state = await actions.verifyEmailAction({}, form({ token: second.token }));

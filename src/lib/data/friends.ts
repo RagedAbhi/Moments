@@ -346,11 +346,11 @@ export type PersonResult = PersonView & {
 };
 
 /**
- * Spec 0016 AC-8, widened later. People whose username starts with what was typed come first, then people whose
- * username has it anywhere else ("abhi" finds "ragedabhi"), never the viewer, at most `SEARCH.maxResults` in all.
- * Usernames are stored lowercase from a-z, 0-9 and _, and the typed text is checked to be only those characters, so
- * the pattern is safe. Both reads run on the unique username index (the second scans its keys, which is fine for a
- * family sized app). Fewer than `SEARCH.minChars` characters, or any other character, gives no one.
+ * Spec 0016 AC-8, widened later. Every word typed must appear somewhere in the person's username, display name or full
+ * name ("khad" finds "Abhilash Khadanga", "abhi kha" too), never the viewer, at most `SEARCH.maxResults` in all.
+ * People where a word starts the name or a name part come first. The words are escaped before they reach the pattern,
+ * and the scan is capped; at family scale a regex over the users is fine. Fewer than `SEARCH.minChars` characters gives
+ * no one.
  */
 export async function searchPeople(
   viewerId: string,
@@ -358,45 +358,52 @@ export async function searchPeople(
 ): Promise<PersonResult[]> {
   const viewer = parseObjectId(viewerId);
   if (!viewer) throw new DataError("NOT_FOUND");
-  const text = normalizeUsername(typeof query === "string" ? query : "");
-  if (
-    text.length < SEARCH.minChars ||
-    text.length > LIMITS.usernameMax ||
-    !USERNAME_PATTERN.test(text)
-  )
-    return [];
+  const text = (typeof query === "string" ? query : "")
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+  if (text.length < SEARCH.minChars || text.length > 100) return [];
+  const words = text
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 5)
+    .map((w) => w.slice(0, 40));
+  const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   await connectDb();
-  const fields = { displayName: 1, username: 1 };
-  const starts = await User.find(
+  const found = await User.find(
     {
-      username: { $regex: `^${text}` },
       _id: { $ne: viewer },
       ...NOT_PENDING,
       ...NOT_DELETED,
+      $and: words.map((w) => ({
+        $or: ["username", "displayName", "fullName"].map((field) => ({
+          [field]: { $regex: escapeRe(w), $options: "i" },
+        })),
+      })),
     },
-    fields,
+    { displayName: 1, username: 1, fullName: 1 },
   )
-    .sort({ username: 1 })
-    .limit(SEARCH.maxResults)
+    .limit(100)
     .lean();
-  // The rest of the places the text can sit in a username, only when there is room left.
-  const inside =
-    starts.length < SEARCH.maxResults
-      ? await User.find(
-          {
-            username: { $regex: text },
-            _id: { $nin: [viewer, ...starts.map((u) => u._id)] },
-            ...NOT_PENDING,
-            ...NOT_DELETED,
-          },
-          fields,
-        )
-          .sort({ username: 1 })
-          .limit(SEARCH.maxResults - starts.length)
-          .lean()
-      : [];
-  const users = [...starts, ...inside];
+
+  // Rank: a word starts a name (2), starts a part of a name (1), or sits inside one (0).
+  const rank = (u: { username: string; displayName: string; fullName?: string | null }) => {
+    const names = [u.username, u.displayName, u.fullName ?? ""].map((n) => n.toLowerCase());
+    let best = 0;
+    for (const w of words) {
+      for (const n of names) {
+        if (n.startsWith(w)) best = Math.max(best, 2);
+        else if (n.split(/[^\p{L}\p{N}]+/u).some((part) => part.startsWith(w))) best = Math.max(best, 1);
+      }
+    }
+    return best;
+  };
+  const users = found
+    .map((u) => ({ u, r: rank(u) }))
+    .sort((x, y) => y.r - x.r || x.u.displayName.localeCompare(y.u.displayName))
+    .slice(0, SEARCH.maxResults)
+    .map(({ u }) => u);
   if (users.length === 0) return [];
 
   const pairs = new Map(

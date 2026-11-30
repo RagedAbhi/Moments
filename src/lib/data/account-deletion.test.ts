@@ -286,14 +286,14 @@ describe("sign in and sessions (AC-7)", () => {
     const { a } = await world();
     await remove(a);
     const ok = await users.verifyLogin({
-      username: "abhi",
+      identifier: "abhi",
       password: PASSWORD,
       ip: "2.2.2.2",
     });
     expect(ok).toEqual({ deletedRestorable: true, id: a });
     await expect(
       users.verifyLogin({
-        username: "abhi",
+        identifier: "abhi",
         password: "wrong password",
         ip: "2.2.2.2",
       }),
@@ -310,7 +310,7 @@ describe("sign in and sessions (AC-7)", () => {
     await M.LoginAttempt.deleteMany({});
     await expect(
       users.verifyLogin({
-        username: "abhi",
+        identifier: "abhi",
         password: PASSWORD,
         ip: "3.3.3.3",
       }),

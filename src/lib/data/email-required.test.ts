@@ -98,15 +98,15 @@ describe("sign up makes a pending account (AC-1, AC-2)", () => {
 describe("a pending account cannot sign in (AC-4)", () => {
   it("gives the pending result with a hidden address for the right password, and records no failure", async () => {
     await signUp("sam", "sam@example.com");
-    const result = await users.verifyLogin({ username: "sam", password, ip });
+    const result = await users.verifyLogin({ identifier: "sam", password, ip });
     expect(result).toEqual({ pending: true, id: expect.any(String), username: "sam", maskedEmail: "s***@example.com" });
     expect(await M.LoginAttempt.countDocuments()).toBe(0);
   });
 
   it("does not reveal the account for a wrong password or an unknown name", async () => {
     await signUp("sam", "sam@example.com");
-    await expect(users.verifyLogin({ username: "sam", password: "wrong password!", ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
-    await expect(users.verifyLogin({ username: "nobody", password, ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
+    await expect(users.verifyLogin({ identifier: "sam", password: "wrong password!", ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
+    await expect(users.verifyLogin({ identifier: "nobody", password, ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
   });
 
   it("never gives a session user, even for a valid id (defense in depth)", async () => {
@@ -135,7 +135,7 @@ describe("confirming the email (AC-5)", () => {
     expect(row.pendingInviterId).toBeUndefined();
     await expect(account.verifyEmail(token)).rejects.toSatisfy(code("TOKEN_INVALID"));
 
-    const login = await users.verifyLogin({ username: "sam", password, ip });
+    const login = await users.verifyLogin({ identifier: "sam", password, ip });
     expect(login).toMatchObject({ id: created.id });
     expect((login as { pending?: boolean }).pending).toBeFalsy();
     expect((await flows.findSessionUser(created.id))?.id).toBe(created.id);
@@ -241,8 +241,8 @@ describe("a new link, and a different address (AC-6, AC-7)", () => {
 
   it("the shared sign in check works for a pending account with the right password only (AC-7)", async () => {
     await signUp("sam", "sam@example.com");
-    await expect(users.checkCredentials({ username: "sam", password: "wrong password!", ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
-    expect(await users.checkCredentials({ username: "sam", password, ip })).toMatchObject({ pending: true });
+    await expect(users.checkCredentials({ identifier: "sam", password: "wrong password!", ip })).rejects.toSatisfy(code("INVALID_CREDENTIALS"));
+    expect(await users.checkCredentials({ identifier: "sam", password, ip })).toMatchObject({ pending: true });
   });
 });
 
@@ -326,7 +326,7 @@ describe("old accounts with no email still work (AC-14)", () => {
   it("signs in as before and can add an email in settings", async () => {
     const legacy = await users.createUser({ username: "legacy", displayName: "L", password });
     expect(legacy.pending).toBe(false);
-    expect(await users.verifyLogin({ username: "legacy", password, ip })).toMatchObject({ id: legacy.id });
+    expect(await users.verifyLogin({ identifier: "legacy", password, ip })).toMatchObject({ id: legacy.id });
     const added = await account.setEmail(legacy.id, { address: "legacy@example.com", currentPassword: password });
     await expect(account.verifyEmail(added.token)).resolves.toMatchObject({ firstConfirmation: false });
   });

@@ -5,6 +5,8 @@ export const MESSAGES = {
   throttled: "Too many tries. Please try again in about 15 minutes.",
   tooManySignups: "Too many sign ups from here. Please try again later.",
   usernameTaken: "That username is taken. Try another.",
+  usernameUnavailable: "We could not make a username from that name. Try a slightly different full name.",
+  fullNameInvalid: "Enter your full name (1 to 60 characters).",
   usernameInvalid: "Use 3 to 24 letters, numbers or underscores.",
   slowDown: "Slow down a little and try again soon.",
   displayNameInvalid: "Enter a name between 1 and 40 characters.",

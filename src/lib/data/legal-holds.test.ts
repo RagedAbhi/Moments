@@ -364,13 +364,13 @@ describe("restore guards (AC-7)", () => {
     expect(await M.AuditEvent.countDocuments()).toBe(before);
 
     // the person: sign in offers no Restore, the restore itself says TOKEN_EXPIRED, and nothing changes
-    await expect(users.verifyLogin({ username: "abhi", password: PASSWORD, ip: "2.2.2.2" })).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
+    await expect(users.verifyLogin({ identifier: "abhi", password: PASSWORD, ip: "2.2.2.2" })).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
     await expect(del.restoreAccount(w.a)).rejects.toMatchObject({ code: "TOKEN_EXPIRED" });
     expect((await M.User.findById(w.a).lean())!.deletedAt).toBeTruthy();
 
     // after the release the person can restore again
     await lh.releaseHold(admin, holdId, "x");
-    const login = await users.verifyLogin({ username: "abhi", password: PASSWORD, ip: "3.3.3.3" });
+    const login = await users.verifyLogin({ identifier: "abhi", password: PASSWORD, ip: "3.3.3.3" });
     expect(login).toMatchObject({ deletedRestorable: true });
     await del.restoreAccount(w.a);
     expect((await M.User.findById(w.a).lean())!.deletedAt).toBeUndefined();
@@ -548,7 +548,7 @@ describe("nothing a person sees changes (AC-14) and no typed text in the log (AC
     await lh.placeHold(admin, { requestId: id, targetKind: "account", target: "abhi", reason: "r" });
 
     const answer = async (username: string, userId: string, ip: string) => {
-      const login = await users.verifyLogin({ username, password: PASSWORD, ip }).then(
+      const login = await users.verifyLogin({ identifier: username, password: PASSWORD, ip }).then(
         (r) => ({ ok: r }),
         (e) => ({ code: e.code, message: e.message }),
       );

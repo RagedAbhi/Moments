@@ -71,6 +71,13 @@ export function SignUpForm({ invite, email }: { invite?: string; email?: string 
         title="Verify your email"
         note="The link works for 24 hours."
       >
+        {state.username ? (
+          <p className="text-muted">
+            Your username is{" "}
+            <strong className="font-semibold text-foreground">@{state.username}</strong>. Until you confirm, sign in with
+            your username.
+          </p>
+        ) : null}
         <p role="status" className="text-muted">
           We sent a confirmation link to
           <br />
@@ -93,27 +100,24 @@ export function SignUpForm({ invite, email }: { invite?: string; email?: string 
       {invite ? <input type="hidden" name="invite" value={invite} /> : null}
       <Field
         {...AUTH}
-        label="Username"
-        name="username"
-        placeholder="Username"
+        label="Full name"
+        name="fullName"
+        placeholder="Full name"
         icon={<UserIcon className="size-5" />}
-        autoComplete="username"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        defaultValue={state.values?.username}
-        error={state.errors?.username}
-        hint="a-z, 0-9 and _ (3 to 24)"
+        autoComplete="name"
+        defaultValue={state.values?.fullName}
+        error={state.errors?.fullName}
+        hint="Your username is made from it."
         hintEnd
         required
       />
       <Field
         {...AUTH}
-        label="Your name"
+        label="Display name"
         name="displayName"
         placeholder="Display name"
+        autoComplete="nickname"
         icon={<EditIcon className="size-5" />}
-        autoComplete="name"
         defaultValue={state.values?.displayName}
         error={state.errors?.displayName}
         required
@@ -158,15 +162,15 @@ export function SignInForm({ next }: { next?: string }) {
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field
         {...AUTH}
-        label="Username"
-        name="username"
-        placeholder="Username"
+        label="Email or username"
+        name="identifier"
+        placeholder="Email or username"
         icon={<UserIcon className="size-5" />}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        defaultValue={state.values?.username}
+        defaultValue={state.values?.identifier}
         required
       />
       <PasswordField
@@ -367,6 +371,10 @@ function PendingPanel({
         {message
           ? `We could not send a link to ${pending.maskedEmail}. Press Send a new link to try again.`
           : `We sent a link to ${pending.maskedEmail}. Open it and press Confirm, then sign in again.`}
+      </p>
+      <p className="text-muted">
+        Your username is <strong className="font-semibold text-foreground">@{pending.username}</strong>. Until you confirm,
+        sign in with your username.
       </p>
       <Banner tone="danger">{message}</Banner>
       <ResendLinkForm username={pending.username} />

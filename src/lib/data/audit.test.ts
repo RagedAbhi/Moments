@@ -407,10 +407,10 @@ describe("sign in lines (AC-8)", () => {
   it("writes user.sign_in_failed for a wrong password on a real account, with address and browser, and nothing for an unknown name", async () => {
     const a = await person("abhi", "a long password");
     const bad = await users
-      .verifyLogin({ username: "abhi", password: "not the password", ip: "5.5.5.5", userAgent: "agent mail me at x@example.com" })
+      .verifyLogin({ identifier: "abhi", password: "not the password", ip: "5.5.5.5", userAgent: "agent mail me at x@example.com" })
       .catch((e) => e);
     expect(isDataError(bad, "INVALID_CREDENTIALS")).toBe(true);
-    await users.verifyLogin({ username: "nobody", password: "not the password", ip: "5.5.5.6" }).catch(() => undefined);
+    await users.verifyLogin({ identifier: "nobody", password: "not the password", ip: "5.5.5.6" }).catch(() => undefined);
 
     const all = await lines();
     expect(all.map((l) => l.kind)).toEqual(["user.sign_in_failed"]);
@@ -425,11 +425,11 @@ describe("sign in lines (AC-8)", () => {
   it("marks a wrong password on a pending or deleted account, and a log problem never changes the answer", async () => {
     const created = await users.createUser({ username: "pending", displayName: "P", password: "a long password", email: "p@example.com" });
     expect(created.pending).toBe(true);
-    await users.verifyLogin({ username: "pending", password: "nope nope nope", ip: "5.5.5.5" }).catch(() => undefined);
+    await users.verifyLogin({ identifier: "pending", password: "nope nope nope", ip: "5.5.5.5" }).catch(() => undefined);
     expect((await lines()).at(-1)!.detail).toBe("state=pending");
 
     process.env.AUDIT_SECRET = "short";
-    const still = await users.verifyLogin({ username: "pending", password: "nope nope nope", ip: "5.5.5.7" }).catch((e) => e);
+    const still = await users.verifyLogin({ identifier: "pending", password: "nope nope nope", ip: "5.5.5.7" }).catch((e) => e);
     expect(isDataError(still, "INVALID_CREDENTIALS")).toBe(true);
   });
 });
