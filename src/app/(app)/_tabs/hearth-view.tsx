@@ -10,7 +10,7 @@ import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { describePosts } from "@/lib/data/feed";
-import { countNewFromCircle, listHearth } from "@/lib/data/moments";
+import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
 import { toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
@@ -47,11 +47,7 @@ async function Hearth({
   const viewer = await verifySession();
   const { deleted, shared } = await searchParams;
   const sharedId = typeof shared === "string" ? shared : undefined;
-  // The opening line counts what others shared with you in the last 7 days (design test).
-  const [page, newCount] = await Promise.all([
-    listHearth(viewer.id, null, LIMITS.feedPageSize),
-    countNewFromCircle(viewer.id, 7),
-  ]);
+  const page = await listHearth(viewer.id, null, LIMITS.feedPageSize);
   const posts = await toFeedPosts(
     viewer.id,
     await describePosts(viewer.id, page.moments),
@@ -68,14 +64,9 @@ async function Hearth({
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
       <h1 className="sr-only">Home</h1>
       <InstallBanner />
-      {/* Album opening (design test): one line about what is new, Once Upon Today when there is one, so the feed has a beginning
+      {/* Album opening (design test): Once Upon Today when there is one, so the feed has a beginning
           instead of starting under the top bar. */}
       <div className="flex flex-col gap-5 pt-2">
-        {newCount > 0 ? (
-          <p className="font-serif text-lg italic leading-snug text-foreground/80">
-            {`${newCount} new ${newCount === 1 ? "Moment" : "Moments"} from your Circle this week`}
-          </p>
-        ) : null}
         <OnThisDay />
       </div>
       {posts.length === 0 ? (

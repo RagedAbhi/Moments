@@ -47,13 +47,13 @@ async function Profile({ searchParams }: Props) {
 
   return (
     <PageContainer width="feed" className="relative flex flex-col gap-6">
-      {/* Design test: a centred hero. A soft accent wash behind a large picture, the name big and bold, the two
-          numbers under it, Edit as a pill, then a section title over the Moments. Settings is the gear in the top bar. */}
+      {/* Design test: a centred hero. An accent wash that fades out downwards behind a large picture, the name big and bold, the two
+          numbers under it in equal halves, Edit as a pill, then the Moments tabs. Settings is the gear in the top bar. */}
       <header className="flex flex-col items-center pt-4 text-center">
         <h1 className="sr-only">Your profile</h1>
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[26rem] bg-[radial-gradient(ellipse_80%_100%_at_50%_40%,color-mix(in_srgb,var(--accent)_28%,transparent),transparent)]"
+          className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[24rem] bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--accent)_30%,transparent),transparent)]"
         />
         <div className="rounded-full p-1.5 shadow-lg">
           <Avatar
@@ -69,38 +69,30 @@ async function Profile({ searchParams }: Props) {
         <p className="max-w-full truncate text-sm text-muted">
           @{viewer.username}
         </p>
-        <dl className="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 text-sm">
-          <div className="flex items-baseline gap-1">
-            <dd className="font-semibold">{moments}</dd>
-            <dt className="text-muted">
+        {/* Two equal halves with a thin rule between them, so the numbers sit centred under the name. */}
+        <div className="mt-5 grid w-full max-w-xs grid-cols-2 divide-x divide-border">
+          <div className="flex flex-col items-center gap-0.5 px-4">
+            <span className="font-serif text-2xl font-semibold leading-none">{moments}</span>
+            <span className="text-label font-medium uppercase text-muted">
               {moments === 1 ? "Moment" : "Moments"}
-            </dt>
+            </span>
           </div>
           <Link
             href="/profile/circle"
             aria-label={`${count} ${count === 1 ? "person" : "people"} in your Circle`}
-            className="press -my-2 flex items-baseline gap-1 py-2 hover:text-accent"
+            className="press flex flex-col items-center gap-0.5 px-4 hover:text-accent"
           >
-            <dd className="font-semibold">{count}</dd>
-            <dt className="text-muted">in Circle</dt>
+            <span className="font-serif text-2xl font-semibold leading-none">{count}</span>
+            <span className="text-label font-medium uppercase text-muted">In Circle</span>
           </Link>
-        </dl>
+        </div>
         <Link
           href="/settings/profile"
-          className="press glass mt-4 inline-flex min-h-11 items-center rounded-full px-6 text-sm font-medium text-foreground"
+          className="press glass mt-5 inline-flex min-h-11 items-center rounded-full px-8 text-sm font-medium text-foreground"
         >
           Edit profile
         </Link>
       </header>
-
-      <div>
-        <h2 className="font-serif text-xl font-bold tracking-tight">
-          Your Moments
-        </h2>
-        <p className="text-xs text-muted">
-          What you shared, and where you are tagged
-        </p>
-      </div>
 
       <ProfileTabs tabs={TABS} active={tab} basePath="/profile" />
       <ProfileFeed

@@ -10,13 +10,14 @@ import { useCircleAction } from "./use-circle-action";
 
 export type Person = { id: string; displayName: string; username?: string };
 
-const ROW = "flex items-center gap-3 py-2.5";
+// Wraps on a narrow phone so the buttons drop under the name and stay visible, instead of being pushed off the edge.
+const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5";
 
 function Name({ person, note }: { person: Person; note?: string }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <Avatar {...person} size={32} labelled={false} />
-      <div className="min-w-0">
+    <div className="flex min-w-[11rem] flex-1 items-center gap-3">
+      <Avatar {...person} size={32} labelled={false} className="shrink-0" />
+      <div className="min-w-0 flex-1">
         <p className={ROW_NAME}>{person.displayName}</p>
         {person.username ? <p className={ROW_SUB}>@{person.username}</p> : null}
         {note ? <p className="text-xs text-muted">{note}</p> : null}
@@ -47,7 +48,7 @@ export function IncomingRequestRow({
   return (
     <li className={ROW}>
       <Name person={person} note={taggedNote(taggedCount)} />
-      <form action={action} className="flex items-center gap-1">
+      <form action={action} className="ml-auto flex shrink-0 items-center gap-1">
         <input type="hidden" name="personId" value={person.id} />
         <button
           type="submit"
@@ -80,7 +81,7 @@ export function OutgoingRequestRow({ person }: { person: Person }) {
   return (
     <li className={ROW}>
       <Name person={person} />
-      <form action={action}>
+      <form action={action} className="ml-auto shrink-0">
         <input type="hidden" name="personId" value={person.id} />
         <button
           type="submit"
