@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { InstallBanner } from "@/components/install/install-banner";
 import { FeedList } from "@/components/post/feed-list";
 import { OnThisDay } from "@/components/post/on-this-day";
+import { FullNameBanner } from "@/components/profile/full-name-banner";
 import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { buttonClass } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { describePosts } from "@/lib/data/feed";
 import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
+import { getOwnFullName } from "@/lib/data/users";
 import { toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
 import { verifySession } from "@/lib/session";
@@ -47,7 +49,10 @@ async function Hearth({
   const viewer = await verifySession();
   const { deleted, shared } = await searchParams;
   const sharedId = typeof shared === "string" ? shared : undefined;
-  const page = await listHearth(viewer.id, null, LIMITS.feedPageSize);
+  const [page, fullName] = await Promise.all([
+    listHearth(viewer.id, null, LIMITS.feedPageSize),
+    getOwnFullName(viewer.id),
+  ]);
   const posts = await toFeedPosts(
     viewer.id,
     await describePosts(viewer.id, page.moments),
@@ -64,6 +69,7 @@ async function Hearth({
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
       <h1 className="sr-only">Home</h1>
       <InstallBanner />
+      {fullName ? null : <FullNameBanner />}
       {/* Album opening (design test): Once Upon Today when there is one, so the feed has a beginning
           instead of starting under the top bar. */}
       <div className="flex flex-col gap-5 pt-2">
