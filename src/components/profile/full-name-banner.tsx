@@ -29,7 +29,6 @@ export function FullNameBanner() {
       }
     >
       <p className="font-medium">Add your full name</p>
-      <p className="text-muted">Friends can then find you by any part of your name. It is never shown to others.</p>
     </Banner>
   );
 }
