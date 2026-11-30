@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { recordPageChange } from "@/lib/pager";
-import { TAB_SWAP_FLAG } from "./tab-pager";
 
 /** Sent after every page change, so the back swipe knows the earlier page has arrived. */
 export const PAGE_CHANGED_EVENT = "moments:pathchanged";
@@ -32,14 +31,7 @@ export function NavDepth() {
       first.current = false;
       return;
     }
-    const flags = window as unknown as Record<string, boolean>;
-    let kind: "forward" | "back" | "tab" = "forward";
-    if (flags[TAB_SWAP_FLAG]) {
-      flags[TAB_SWAP_FLAG] = false;
-      kind = "tab";
-    } else if (popped.current) {
-      kind = "back";
-    }
+    const kind: "forward" | "back" = popped.current ? "back" : "forward";
     popped.current = false;
     try {
       recordPageChange(window.sessionStorage, kind);

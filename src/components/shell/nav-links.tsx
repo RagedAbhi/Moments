@@ -1,6 +1,5 @@
 "use client";
 
-import { TAB_EVENT } from "./tab-pager";
 import { useTabPath } from "./tab-store";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -164,23 +163,6 @@ function Counted({
   return <>{render(use(promise)[href] ?? 0)}</>;
 }
 
-/** Hearth and Circle slide in place when the pager is on screen (see tab-pager.tsx); anywhere else the link works as normal. */
-function tabClick(href: string) {
-  return (event: React.MouseEvent) => {
-    if (
-      event.defaultPrevented ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.button !== 0
-    )
-      return;
-    const detail = { href, handled: false };
-    window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail }));
-    if (detail.handled) event.preventDefault();
-  };
-}
-
 function TopItem({
   item: { label, href, icon: Icon },
   active,
@@ -193,8 +175,6 @@ function TopItem({
   return (
     <Link
       href={href}
-      onClick={tabClick(href)}
-      transitionTypes={["tab"]}
       aria-current={active ? "page" : undefined}
       aria-label={navLabel(label, count)}
       title={label}
@@ -230,12 +210,10 @@ function TabItem({
   count: number;
 }) {
   // Design test: a flat bar. The page you are on is in the foreground color, the rest muted; the plus is a flat
-  // 44px accent circle that sits inside the bar. A tab change crossfades (the `tab` view transition type).
+  // 44px accent circle that sits inside the bar. A tab change loads like any other page.
   return (
     <Link
       href={href}
-      onClick={tabClick(href)}
-      transitionTypes={primary ? undefined : ["tab"]}
       aria-current={active ? "page" : undefined}
       aria-label={count > 0 ? navLabel(label, count) : undefined}
       className={cn(

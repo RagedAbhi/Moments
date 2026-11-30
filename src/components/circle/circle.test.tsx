@@ -91,7 +91,7 @@ describe("Circle search (spec 0016 AC-8, AC-9)", () => {
   };
   const type = (value: string) =>
     fireEvent.change(
-      screen.getByRole("searchbox", { name: "Find people by username" }),
+      screen.getByRole("searchbox", { name: "Find people by name" }),
       { target: { value } },
     );
   const person = (status: string, extra: Record<string, unknown> = {}) => ({

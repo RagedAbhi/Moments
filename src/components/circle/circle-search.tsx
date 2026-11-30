@@ -124,7 +124,7 @@ export function CircleSearch() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <label htmlFor={inputId} className="sr-only">
-          Find people by username
+          Find people by name
         </label>
         <div className="relative">
           <SearchIcon
@@ -144,7 +144,7 @@ export function CircleSearch() {
             spellCheck={false}
             autoComplete="off"
             maxLength={24}
-            placeholder="Find people by username"
+            placeholder="Find people by name"
             aria-describedby={`${inputId}-status`}
             className="glass h-11 w-full rounded-full pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-border-strong [&::-webkit-search-cancel-button]:hidden"
           />

@@ -5,6 +5,7 @@ import { Analytics } from "@/components/ui/analytics";
 import { KeyboardInset } from "@/components/ui/keyboard-inset";
 import { ThemeSync } from "@/components/ui/theme-sync";
 import { ToastProvider } from "@/components/ui/toast";
+import { ViewTransitionGuard } from "@/components/ui/view-transition-guard";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/app-info";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <InstallProvider>
           <ToastProvider>{children}</ToastProvider>
+          <ViewTransitionGuard />
           <ThemeSync />
           <KeyboardInset />
         </InstallProvider>

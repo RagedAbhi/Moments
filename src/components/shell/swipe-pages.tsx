@@ -17,7 +17,7 @@ function isTabPage(): boolean {
  * takes those touches itself, which stops iPhone drawing its own back swipe (it shows the old page and its tab bar
  * twice). Only the strip listens with a blocking handler, so ordinary touches and scrolling are never held up. The page
  * area follows the finger a little and dims, then the earlier page fades in; the top bar and tab bar never move.
- * Hearth and Circle slide between each other in `tab-pager.tsx`.
+ * Hearth and Circle load like any other page (see `tab-pager.tsx`).
  */
 export function SwipePages({
   children,

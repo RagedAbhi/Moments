@@ -226,7 +226,7 @@ export function SearchScreen({ viewerId }: { viewerId: string }) {
           ) : (
             <p className="pt-6 text-center text-sm text-muted">
               Search your Moments by title, words, place, month or year, and
-              find people by username.
+              find people by any part of their name.
             </p>
           )
         ) : (
