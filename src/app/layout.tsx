@@ -45,7 +45,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// `modal` is the sheet slot: New Moment and Search opened from inside the app draw over the current page. It lives at
+// the root so its catch all no longer claims URLs for the pages outside `(app)`.
+export default function RootLayout({ children, modal }: LayoutProps<"/">) {
   return (
     // The inline script changes `data-theme` before React starts, so React must not warn about it.
     <html
@@ -58,7 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <InstallProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            {children}
+            {modal}
+          </ToastProvider>
           <ViewTransitionGuard />
           <ThemeSync />
           <KeyboardInset />

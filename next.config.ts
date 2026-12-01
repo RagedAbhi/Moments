@@ -5,9 +5,6 @@ const nextConfig: NextConfig = {
   // Lets a phone on the home network open the dev server at this address (it also needs the dev server to listen on the network).
   allowedDevOrigins: ["192.168.1.4"],
   cacheComponents: true,
-  // Temporary: Next 16.4 strict route matching drops every page outside (app) because of the @modal slot in (app).
-  // Remove once the slot is restructured so the check passes.
-  deprecated: { looseRouteMatching: true },
   partialPrefetching: true,
   turbopack: {
     rules: {
