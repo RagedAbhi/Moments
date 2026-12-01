@@ -403,6 +403,17 @@
       padding-bottom: 0;
     }
   }
+  /* Design test: on your own profile (phones), no visible top bar; only the Settings gear floats over the page. */
+  @media (max-width: 767px) {
+    :root[data-bare-top] [data-top-bar] {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    :root[data-bare-top] [data-top-bar] [data-bare-hide] {
+      display: none;
+    }
+  }
   :root[data-hide-chrome] .toast-region {
     bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
   }

@@ -32,9 +32,11 @@ export function TopBar({
     >
       <div className="mx-auto grid h-14 w-full max-w-page grid-cols-[1fr_auto_1fr] items-center gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:h-16 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
         {/* The page name needs the address, so it loads inside Suspense; until then the Moments mark shows. */}
-        <Suspense fallback={<TopBarTitleFallback />}>
-          <TopBarTitle user={user} />
-        </Suspense>
+        <div data-bare-hide className="contents">
+          <Suspense fallback={<TopBarTitleFallback />}>
+            <TopBarTitle user={user} />
+          </Suspense>
+        </div>
         <nav aria-label="Main" className="hidden h-full md:block">
           <NavLinks variant="top" preview={previewNav} badges={badges} />
         </nav>
@@ -47,8 +49,10 @@ export function TopBar({
           <div className="md:hidden">
             <ProfileSettingsLink />
           </div>
-          <SearchLink />
-          <BellLink badges={badges} />
+          <div data-bare-hide className="contents">
+            <SearchLink />
+            <BellLink badges={badges} />
+          </div>
           {/* Design test: on phones your picture moved to the tab bar (You); wide screens keep it here. */}
           {user ? (
             <div className="hidden md:block">

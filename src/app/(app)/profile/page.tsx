@@ -9,6 +9,7 @@ import {
   pickTab,
   type ProfileTab,
 } from "@/components/profile/profile-tabs";
+import { BareTopBar } from "@/components/shell/bare-top-bar";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
 import { countCircle } from "@/lib/data/friends";
@@ -49,6 +50,7 @@ async function Profile({ searchParams }: Props) {
     <PageContainer width="feed" className="relative flex flex-col gap-6">
       {/* Design test: a centred hero. An accent wash that fades out downwards behind a large picture, the name big and bold, the two
           numbers under it in equal halves, Edit as a pill, then the Moments tabs. Settings is the gear in the top bar. */}
+      <BareTopBar />
       <header className="flex flex-col items-center pt-4 text-center">
         <h1 className="sr-only">Your profile</h1>
         <div
