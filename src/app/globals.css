@@ -997,3 +997,366 @@ html.theme-ink::view-transition-new(root) {
     );
   }
 }
+
+/*
+  Home: a deck of Moment cards over a warm blur of the middle photo. The component sets `--d` on each slide (0 in
+  the middle, 1 one card away) and `--s` (the same with a sign), and the side cards shrink and turn by them.
+*/
+/* Home fits one screen: what is left under the bars is shared by the notices and the deck. */
+.home-screen {
+  display: flex;
+  height: calc(100dvh - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 27rem;
+  flex-direction: column;
+}
+@media (min-width: 768px) {
+  .home-screen {
+    height: calc(100dvh - 8rem);
+  }
+}
+/* Notices sit above the deck and its blur, on a solid ground so they read clearly. */
+.home-notices {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+.home-notices > * {
+  align-items: center;
+  background: var(--card);
+  box-shadow: var(--elevation-2);
+}
+.moment-deck {
+  --card-w: min(72vw, 20rem);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.deck-stage {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.deck-track {
+  position: relative;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  padding: 0.75rem calc(50% - var(--card-w) / 2) 1rem;
+  scrollbar-width: none;
+}
+.deck-track::-webkit-scrollbar {
+  display: none;
+}
+.deck-track:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.deck-slide {
+  position: relative;
+  flex: 0 0 var(--card-w);
+  height: 100%;
+  max-height: 38rem;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.deck-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--card);
+  /* The card is always a dark picture with light words, in both themes. */
+  color: var(--on-scrim);
+  box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.6);
+  transform: perspective(900px) rotateY(calc(var(--s, 0) * -9deg))
+    scale(calc(1 - 0.06 * var(--d, 0)));
+  filter: brightness(calc(1 - 0.2 * var(--d, 0)));
+  transition: scale 220ms var(--ease-soft);
+}
+.deck-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  pointer-events: none;
+}
+.deck-card:has(> .deck-open:active) {
+  scale: 0.975;
+}
+.deck-go {
+  background: #ffffff;
+  color: #17100d;
+}
+.deck-arrow-prev {
+  left: calc(50% - var(--card-w) / 2 - 1.5rem);
+}
+.deck-arrow-next {
+  right: calc(50% - var(--card-w) / 2 - 1.5rem);
+}
+
+/* The room takes the middle photo's colors, over the whole screen, and fades from one Moment to the next. */
+.deck-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.deck-ambient > span {
+  position: absolute;
+  top: 37.5%;
+  left: 37.5%;
+  width: 25%;
+  height: 25%;
+  background-position: center;
+  background-size: cover;
+  filter: blur(22px) saturate(1.25);
+  transform: scale(5);
+  opacity: 0;
+  transition: opacity 800ms ease;
+}
+.deck-ambient > span[data-on] {
+  opacity: 0.75;
+}
+.deck-ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(12 9 6 / 0.45) 0%,
+    rgb(12 9 6 / 0.3) 35%,
+    rgb(12 9 6 / 0.82) 100%
+  );
+}
+[data-theme="light"] .deck-ambient > span[data-on] {
+  opacity: 0.5;
+}
+[data-theme="light"] .deck-ambient::after {
+  background: linear-gradient(
+    180deg,
+    rgb(247 240 234 / 0.5),
+    rgb(247 240 234 / 0.78)
+  );
+}
+
+/* Home's own page color behind the blur. The bars are the same as everywhere else, but the top one has no band of its
+   own, so the blur runs unbroken to the top of the screen. */
+:root:has([data-home-page]) [data-top-bar] {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root:has([data-home-page]):not([data-theme="light"]) {
+  --background: #0c0906;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The cards arrive one after another, the middle photo breathes, and its words rise as it reaches the middle. */
+  .deck-slide {
+    animation: deck-in 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .deck-slide:nth-child(2) {
+    animation-delay: 90ms;
+  }
+  .deck-slide:nth-child(n + 3) {
+    animation-delay: 180ms;
+  }
+  .deck-card[data-active] .deck-open img {
+    animation: deck-drift 14s ease-in-out 400ms infinite alternate;
+  }
+  .deck-card[data-active] .deck-info > * {
+    animation: deck-rise 600ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .deck-card[data-active] .deck-info > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .deck-card[data-active] .deck-info > :nth-child(n + 3) {
+    animation-delay: 120ms;
+  }
+}
+@keyframes deck-in {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem) scale(0.94);
+  }
+}
+@keyframes deck-drift {
+  to {
+    transform: scale(1.09);
+  }
+}
+@keyframes deck-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+/* A card with no photo (or a broken one): two warm lamps on a dusk sky. */
+.deck-nophoto {
+  background:
+    radial-gradient(22% 20% at 30% 28%, rgb(255 214 140 / 0.95), transparent 100%),
+    radial-gradient(18% 15% at 72% 19%, rgb(255 186 110 / 0.9), transparent 100%),
+    linear-gradient(180deg, #e07a32 0%, #98341c 40%, #3a140c 75%, #1a0906 100%);
+}
+/* Darkens the top and bottom so the words read on any photo. */
+.deck-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(12 8 5 / 0.6) 0%,
+    rgb(12 8 5 / 0.12) 28%,
+    transparent 45%,
+    rgb(12 8 5 / 0.55) 68%,
+    rgb(12 8 5 / 0.9) 100%
+  );
+}
+/* The heart, Echo and people buttons on the picture. Only the row itself, so the dialogs it opens keep theme colors. */
+.deck-actions > div > button,
+.deck-actions > div > span {
+  color: var(--on-scrim);
+  font-weight: 700;
+}
+.deck-actions > div > button[aria-pressed="true"] {
+  color: #ffb547;
+}
+.deck-actions > div > span,
+.deck-actions > div > button {
+  font-size: 0.875rem;
+}
+.deck-actions > div > button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/*
+  A Moment opened from its card, over the whole screen. The photo flies from the card to the top (see
+  moment-fullscreen.tsx) while the page's own color and the photo's blur come up behind it.
+*/
+@property --hero-fade {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+.moment-full {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--foreground);
+}
+.moment-full::backdrop {
+  background: transparent;
+}
+.full-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--background);
+}
+.full-bg > span {
+  position: absolute;
+  inset: -4rem;
+  background-position: center;
+  background-size: cover;
+  filter: blur(48px) saturate(1.3);
+  opacity: 0.3;
+}
+/* The photo is solid to a third of the way down the screen, then melts into the page. */
+.full-hero {
+  position: relative;
+  width: 100%;
+  max-width: 44rem;
+  height: 66dvh;
+  margin-inline: auto;
+}
+.full-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --hero-fade: 50%;
+  -webkit-mask-image: linear-gradient(180deg, #000 var(--hero-fade), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 var(--hero-fade), transparent 100%);
+}
+.full-body {
+  margin-top: -22dvh;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.65);
+}
+.full-back,
+.full-chip {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.full-back {
+  background: rgb(0 0 0 / 0.38);
+  color: #ffffff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .full-bg,
+  .full-back {
+    animation: full-fade 420ms ease-out backwards;
+  }
+  .full-body > * {
+    animation: full-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) 200ms backwards;
+  }
+  .full-body > :nth-child(2) {
+    animation-delay: 260ms;
+  }
+  .full-body > :nth-child(3) {
+    animation-delay: 320ms;
+  }
+  .full-body > :nth-child(n + 4) {
+    animation-delay: 380ms;
+  }
+  .moment-full[data-closing] .full-bg,
+  .moment-full[data-closing] .full-back,
+  .moment-full[data-closing] .full-body {
+    animation: full-gone 300ms ease-in forwards;
+  }
+}
+@keyframes full-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes full-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes full-gone {
+  to {
+    opacity: 0;
+  }
+}

@@ -1,9 +1,9 @@
-import { PageLoader } from "@/components/ui/page-loader";
 import Link from "next/link";
 import { Reveal } from "@/components/shell/page-motion";
 import { Suspense } from "react";
 import { InstallBanner } from "@/components/install/install-banner";
-import { FeedList } from "@/components/post/feed-list";
+import { DeckSkeleton } from "@/components/post/deck-skeleton";
+import { MomentDeck } from "@/components/post/moment-deck";
 import { OnThisDay } from "@/components/post/on-this-day";
 import { FullNameBanner } from "@/components/profile/full-name-banner";
 import { UrlToast } from "@/components/moments/url-toast";
@@ -18,7 +18,7 @@ import { toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
 import { verifySession } from "@/lib/session";
 
-// The Hearth (scope 6, spec 0010): the Moments you are a Companion in as a single column feed, newest shared
+// The Hearth (scope 6, spec 0010): the Moments you are a Companion in as a deck of cards, newest shared
 // first, 10 at a time. The first page is read here; the next ones load as the person scrolls.
 
 export function HearthView(props: {
@@ -28,9 +28,7 @@ export function HearthView(props: {
   }>;
 }) {
   return (
-    <Suspense
-      fallback={<PageLoader />}
-    >
+    <Suspense fallback={<DeckSkeleton />}>
       <Reveal>
         <Hearth {...props} />
       </Reveal>
@@ -64,36 +62,41 @@ async function Hearth({
   };
 
   return (
-    <PageContainer width="feed" className="flex flex-col">
+    <>
       {deleted === "1" ? <UrlToast message={MESSAGES.momentDeleted} /> : null}
       {sharedId ? <UrlToast message={MESSAGES.momentShared} /> : null}
       <h1 className="sr-only">Home</h1>
-      <InstallBanner />
-      {fullName ? null : <FullNameBanner />}
-      {/* Album opening (design test): Once Upon Today when there is one, so the feed has a beginning
-          instead of starting under the top bar. */}
-      <div className="flex flex-col gap-5 pt-2">
-        <OnThisDay />
+      {/* One screen: the notices first, then the deck in whatever height they leave. */}
+      <div className={posts.length > 0 ? "home-screen" : undefined}>
+        <div className="home-notices">
+          <InstallBanner />
+          {fullName ? null : <FullNameBanner />}
+        </div>
+        {posts.length > 0 ? (
+          <MomentDeck
+            initialPosts={posts}
+            initialCursor={page.nextCursor}
+            viewer={me}
+            highlightId={sharedId}
+          />
+        ) : null}
       </div>
-      {posts.length === 0 ? (
-        <EmptyState
-          title="Home is empty"
-          action={
-            <Link href="/new" className={buttonClass("primary")}>
-              New Moment
-            </Link>
-          }
-        >
-          Share the first Moment, or add friends to see theirs.
-        </EmptyState>
-      ) : posts.length > 0 ? (
-        <FeedList
-          initialPosts={posts}
-          initialCursor={page.nextCursor}
-          viewer={me}
-          highlightId={sharedId}
-        />
-      ) : null}
-    </PageContainer>
+      <PageContainer width="feed" className="relative flex flex-col gap-5">
+        {posts.length === 0 ? (
+          <EmptyState
+            title="Home is empty"
+            action={
+              <Link href="/new" className={buttonClass("primary")}>
+                New Moment
+              </Link>
+            }
+          >
+            Share the first Moment, or add friends to see theirs.
+          </EmptyState>
+        ) : null}
+        {/* Once Upon Today, when there is one. */}
+        <OnThisDay />
+      </PageContainer>
+    </>
   );
 }

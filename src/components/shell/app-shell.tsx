@@ -3,6 +3,7 @@ import type { CurrentUser } from "@/lib/session";
 import type { NavBadges } from "./nav";
 import { NavLinks } from "./nav-links";
 import { CompactTabBar } from "./compact-tab-bar";
+import { HomeSurface } from "./home-surface";
 import { NavDepth } from "./nav-depth";
 import { SwipePages } from "./swipe-pages";
 import { TopBar } from "./top-bar";
@@ -32,6 +33,7 @@ export function AppShell({
       <Suspense fallback={null}>
         <NavDepth />
       </Suspense>
+      <HomeSurface />
       <CompactTabBar />
       <TopBar previewNav={previewNav} badges={badges} user={user} />
 
