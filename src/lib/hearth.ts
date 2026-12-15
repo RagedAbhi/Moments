@@ -4,6 +4,7 @@ import type { EchoPreview, FeedPostData, PostRelation } from "@/lib/data/feed";
 import { describePosts } from "@/lib/data/feed";
 import { listOnThisDay } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
+import { photoAccentForKey, type PhotoAccent } from "@/lib/photo-accent";
 import { signedPhotoUrl } from "@/lib/storage";
 
 export type FeedPhoto = {
@@ -36,6 +37,8 @@ export type FeedPost = {
   echoCount: number;
   echoFull: boolean;
   latestEchoes: EchoPreview[];
+  /** Extracted from the lead photo on Home so the front page theme matches the active Moment. */
+  accent?: PhotoAccent;
 };
 
 async function sign(key: string): Promise<string | null> {
@@ -55,37 +58,53 @@ export async function toFeedPosts(
   data: FeedPostData[],
 ): Promise<FeedPost[]> {
   return Promise.all(
-    data.map(async ({ moment: m, relation, echoCount, echoFull, latestEchoes }) => ({
-      id: m.id,
-      title: m.title,
-      eventDate: m.eventDate,
-      place: m.place,
-      story: m.story,
-      href: `/moments/${m.id}`,
-      sharedAt: m.createdAt.toISOString(),
-      companions: m.companions
-        .filter((c) => c.id !== m.authorId)
-        .map((c) => ({ id: c.id, displayName: c.displayName })),
-      author: m.companions.find((c) => c.id === m.authorId) ?? {
-        id: m.authorId,
-        displayName: "Someone",
-      },
-      photos: await Promise.all(
-        m.keepsakes.map(async (k, i) => ({
-          id: k.id,
-          key: k.key,
-          url: await sign(i === 0 ? k.key : k.thumbKey),
-          width: k.width,
-          height: k.height,
-        })),
-      ),
-      likedBy: m.likedBy,
-      viewerLiked: m.likedBy.some((p) => p.id === viewerId),
-      relation,
-      echoCount,
-      echoFull,
-      latestEchoes,
-    })),
+    data.map(
+      async ({ moment: m, relation, echoCount, echoFull, latestEchoes }) => ({
+        id: m.id,
+        title: m.title,
+        eventDate: m.eventDate,
+        place: m.place,
+        story: m.story,
+        href: `/moments/${m.id}`,
+        sharedAt: m.createdAt.toISOString(),
+        companions: m.companions
+          .filter((c) => c.id !== m.authorId)
+          .map((c) => ({ id: c.id, displayName: c.displayName })),
+        author: m.companions.find((c) => c.id === m.authorId) ?? {
+          id: m.authorId,
+          displayName: "Someone",
+        },
+        photos: await Promise.all(
+          m.keepsakes.map(async (k, i) => ({
+            id: k.id,
+            key: k.key,
+            url: await sign(i === 0 ? k.key : k.thumbKey),
+            width: k.width,
+            height: k.height,
+          })),
+        ),
+        likedBy: m.likedBy,
+        viewerLiked: m.likedBy.some((p) => p.id === viewerId),
+        relation,
+        echoCount,
+        echoFull,
+        latestEchoes,
+      }),
+    ),
+  );
+}
+
+/** Populates `accent` from each post's lead photo thumbnail for the Home deck. */
+export async function attachPhotoAccents(
+  posts: FeedPost[],
+): Promise<FeedPost[]> {
+  return Promise.all(
+    posts.map(async (post) => {
+      const lead = post.photos[0];
+      if (!lead) return post;
+      const accent = await photoAccentForKey(lead.key);
+      return accent ? { ...post, accent } : post;
+    }),
   );
 }
 

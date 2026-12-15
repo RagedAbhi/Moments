@@ -1,4 +1,4 @@
-﻿// The theme cookie and the script that applies it before first paint (spec 0004, Theme mechanics; spec 0018 AC-6).
+// The theme cookie and the script that applies it before first paint (spec 0004, Theme mechanics; spec 0018 AC-6).
 // The cookie is read in the browser, not on the server, so pages can still be prepared ahead of time.
 // The inline script below and the `ThemeToggle` both know these names, so they live together here.
 

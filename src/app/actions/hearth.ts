@@ -5,7 +5,13 @@ import { isDataError } from "@/lib/data/errors";
 import { describePosts } from "@/lib/data/feed";
 import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
-import { loadOnThisDay, toFeedPosts, type FeedPost, type OnThisDayItem } from "@/lib/hearth";
+import {
+  attachPhotoAccents,
+  loadOnThisDay,
+  toFeedPosts,
+  type FeedPost,
+  type OnThisDayItem,
+} from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
 import { getCurrentUser } from "@/lib/session";
 
@@ -17,18 +23,30 @@ export type HearthMoreResult =
   | { status: "error"; message: string }
   | { status: "signed_out" };
 
-export async function loadMoreHearthAction(cursor: string): Promise<HearthMoreResult> {
+export async function loadMoreHearthAction(
+  cursor: string,
+): Promise<HearthMoreResult> {
   const viewer = await getCurrentUser();
   if (!viewer) return { status: "signed_out" };
-  if (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 200) {
+  if (
+    typeof cursor !== "string" ||
+    cursor.length === 0 ||
+    cursor.length > 200
+  ) {
     return { status: "error", message: MESSAGES.generic };
   }
   try {
     const page = await listHearth(viewer.id, cursor, LIMITS.feedPageSize);
-    const posts = await toFeedPosts(viewer.id, await describePosts(viewer.id, page.moments));
+    const posts = await attachPhotoAccents(
+      await toFeedPosts(
+        viewer.id,
+        await describePosts(viewer.id, page.moments),
+      ),
+    );
     return { status: "ok", posts, nextCursor: page.nextCursor };
   } catch (error) {
-    if (isDataError(error, "INVALID_CURSOR")) return { status: "error", message: MESSAGES.generic };
+    if (isDataError(error, "INVALID_CURSOR"))
+      return { status: "error", message: MESSAGES.generic };
     throw error;
   }
 }
@@ -47,7 +65,11 @@ const todaySchema = z.object({
 // Spec 0013 AC-11. The month, day and year are the viewer's own today, sent from the browser, because only the
 // browser knows their time zone. They are checked as whole numbers; bad input gives no tiles. The viewer comes
 // from the session and only Moments they are a Companion in are read, so nothing the Hearth hides is shown.
-export async function loadOnThisDayAction(month: number, day: number, year: number): Promise<OnThisDayResult> {
+export async function loadOnThisDayAction(
+  month: number,
+  day: number,
+  year: number,
+): Promise<OnThisDayResult> {
   const viewer = await getCurrentUser();
   if (!viewer) return { status: "signed_out" };
   const parsed = todaySchema.safeParse({ month, day, year });

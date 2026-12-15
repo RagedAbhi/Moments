@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 /*
   Moments design system (spec 0004). Every color, radius, shadow, motion timing and type size lives
@@ -494,7 +494,7 @@
     animation: spin 0.8s linear infinite;
   }
 
-  /* The page loader: an amber ring with a soft glow. It waits 200ms before it fades in, so a quick page shows none. */
+  /* The page loader: a ring with a soft glow. It waits 200ms before it fades in, so a quick page shows none. */
   .page-loader {
     animation: loader-in 360ms ease-out 200ms both;
   }
@@ -727,8 +727,8 @@
 }
 
 /*
-  Amber glow (design test). A warm halo behind the top of every page, frosted glass for small floating controls
-  (top bar buttons, pills, the tab bar) and for list panels, and a warm tint on Moment cards. Blur stays on small
+  Black and white (design test). Frosted glass for small floating controls
+  (top bar buttons, pills, the tab bar) and for list panels, and a faint tint on Moment cards. Blur stays on small
   or few surfaces, so scrolling stays smooth on older phones.
 */
 body::before {
@@ -740,7 +740,7 @@ body::before {
   pointer-events: none;
   z-index: -1;
 }
-/* The second, lower glow: an ember near the tab bar and a faint warm wash on the left edge. */
+/* A second, lower layer for a page glow. Both are switched off in the black and white look. */
 body::after {
   content: "";
   position: fixed;
@@ -749,7 +749,7 @@ body::after {
   pointer-events: none;
   z-index: -1;
 }
-/* More glow (design test): warm light on titles, the accent, icons, dots, photos and the plus. */
+/* Soft light (design test): on titles, the accent, icons, dots, photos and the plus. */
 .glow-text {
   text-shadow: 0 0 18px var(--shine-soft);
 }
@@ -861,7 +861,7 @@ body::after {
   }
 }
 
-/* The Moment you just shared glows warm for a moment at the top of the Hearth. */
+/* The Moment you just shared lights up for a moment at the top of the Hearth. */
 .post-highlight {
   animation: post-glow 1800ms ease-out both;
 }
@@ -999,13 +999,15 @@ html.theme-ink::view-transition-new(root) {
 }
 
 /*
-  Home: a deck of Moment cards over a warm blur of the middle photo. The component sets `--d` on each slide (0 in
+  Home: a deck of Moment cards over a black and white blur of the middle photo. The component sets `--d` on each slide (0 in
   the middle, 1 one card away) and `--s` (the same with a sign), and the side cards shrink and turn by them.
 */
 /* Home fits one screen: what is left under the bars is shared by the notices and the deck. */
 .home-screen {
   display: flex;
-  height: calc(100dvh - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(
+    100dvh - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
   min-height: 27rem;
   flex-direction: column;
 }
@@ -1033,7 +1035,8 @@ html.theme-ink::view-transition-new(root) {
   box-shadow: var(--elevation-2);
 }
 .moment-deck {
-  --card-w: min(72vw, 20rem);
+  --card-w: min(86vw, 23rem);
+  --card-h: clamp(19rem, 56dvh, 33rem);
   position: relative;
   isolation: isolate;
   display: flex;
@@ -1050,13 +1053,19 @@ html.theme-ink::view-transition-new(root) {
   position: relative;
   display: flex;
   height: 100%;
+  flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  padding: 0.75rem calc(50% - var(--card-w) / 2) 1rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  padding-inline: 1rem;
   scrollbar-width: none;
+}
+.deck-track::before,
+.deck-track::after {
+  content: "";
+  flex: 0 0 max(0.5rem, calc(50% - var(--card-h) / 2 - 0.75rem));
 }
 .deck-track::-webkit-scrollbar {
   display: none;
@@ -1067,9 +1076,9 @@ html.theme-ink::view-transition-new(root) {
 }
 .deck-slide {
   position: relative;
-  flex: 0 0 var(--card-w);
-  height: 100%;
-  max-height: 38rem;
+  width: var(--card-w);
+  flex: 0 0 var(--card-h);
+  height: var(--card-h);
   scroll-snap-align: center;
   scroll-snap-stop: always;
 }
@@ -1084,7 +1093,7 @@ html.theme-ink::view-transition-new(root) {
   /* The card is always a dark picture with light words, in both themes. */
   color: var(--on-scrim);
   box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.6);
-  transform: perspective(900px) rotateY(calc(var(--s, 0) * -9deg))
+  transform: perspective(900px) rotateX(calc(var(--s, 0) * -8deg))
     scale(calc(1 - 0.06 * var(--d, 0)));
   filter: brightness(calc(1 - 0.2 * var(--d, 0)));
   transition: scale 220ms var(--ease-soft);
@@ -1101,17 +1110,22 @@ html.theme-ink::view-transition-new(root) {
   scale: 0.975;
 }
 .deck-go {
-  background: #ffffff;
-  color: #17100d;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  transition:
+    background-color 350ms ease,
+    color 350ms ease;
 }
 .deck-arrow-prev {
-  left: calc(50% - var(--card-w) / 2 - 1.5rem);
+  top: calc(50% - 3.5rem);
+  left: calc(50% + var(--card-w) / 2 + 1rem);
 }
 .deck-arrow-next {
-  right: calc(50% - var(--card-w) / 2 - 1.5rem);
+  top: calc(50% + 0.5rem);
+  left: calc(50% + var(--card-w) / 2 + 1rem);
 }
 
-/* The room takes the middle photo's colors, over the whole screen, and fades from one Moment to the next. */
+/* The room takes the middle photo's blurred colors over the whole screen, and fades from one Moment to the next. */
 .deck-ambient {
   position: fixed;
   inset: 0;
@@ -1127,13 +1141,13 @@ html.theme-ink::view-transition-new(root) {
   height: 25%;
   background-position: center;
   background-size: cover;
-  filter: blur(22px) saturate(1.25);
+  filter: blur(28px) saturate(1.45);
   transform: scale(5);
   opacity: 0;
   transition: opacity 800ms ease;
 }
 .deck-ambient > span[data-on] {
-  opacity: 0.75;
+  opacity: 0.85;
 }
 .deck-ambient::after {
   content: "";
@@ -1141,31 +1155,90 @@ html.theme-ink::view-transition-new(root) {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(12 9 6 / 0.45) 0%,
-    rgb(12 9 6 / 0.3) 35%,
-    rgb(12 9 6 / 0.82) 100%
+    rgb(0 0 0 / 0.34) 0%,
+    rgb(0 0 0 / 0.2) 38%,
+    rgb(0 0 0 / 0.68) 100%
   );
 }
 [data-theme="light"] .deck-ambient > span[data-on] {
-  opacity: 0.5;
+  opacity: 0.65;
 }
 [data-theme="light"] .deck-ambient::after {
   background: linear-gradient(
     180deg,
-    rgb(247 240 234 / 0.5),
-    rgb(247 240 234 / 0.78)
+    rgb(245 245 245 / 0.3),
+    rgb(245 245 245 / 0.62)
   );
 }
 
-/* Home's own page color behind the blur. The bars are the same as everywhere else, but the top one has no band of its
-   own, so the blur runs unbroken to the top of the screen. */
+/* Home adapts its accent color and tinted glass surfaces to the active photo while keeping the blur unbroken. */
 :root:has([data-home-page]) [data-top-bar] {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 :root:has([data-home-page]):not([data-theme="light"]) {
-  --background: #0c0906;
+  --accent: var(--home-accent-dark, #ffb547);
+  --accent-foreground: #2a0d08;
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --shine: color-mix(in srgb, var(--accent) 48%, transparent);
+  --shine-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --background: color-mix(
+    in srgb,
+    var(--home-accent-dark, #0d0605) 10%,
+    #0d0605
+  );
+  --glass: color-mix(
+    in srgb,
+    var(--home-accent-dark, #ffffff) 8%,
+    rgb(255 255 255 / 0.07)
+  );
+  --glass-border: color-mix(
+    in srgb,
+    var(--home-accent-dark, #ffd6b4) 20%,
+    rgb(255 214 180 / 0.12)
+  );
+  --glass-strong: color-mix(
+    in srgb,
+    var(--home-accent-dark, #240e0b) 14%,
+    rgb(36 14 11 / 0.88)
+  );
+}
+:root[data-theme="light"]:has([data-home-page]) {
+  --accent: var(--home-accent-light, #9c4a07);
+  --accent-foreground: #ffffff;
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, #000000);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --shine: color-mix(in srgb, var(--accent) 34%, transparent);
+  --shine-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --background: color-mix(
+    in srgb,
+    var(--home-accent-light, #f7f0ea) 8%,
+    #f7f0ea
+  );
+  --glass: color-mix(
+    in srgb,
+    var(--home-accent-light, #ffffff) 10%,
+    rgb(255 255 255 / 0.62)
+  );
+  --glass-border: color-mix(
+    in srgb,
+    var(--home-accent-light, #a05a32) 16%,
+    rgb(160 90 50 / 0.14)
+  );
+  --glass-strong: color-mix(
+    in srgb,
+    var(--home-accent-light, #fffaf5) 10%,
+    rgb(255 250 245 / 0.94)
+  );
+}
+:root:has([data-home-page]) .home-plus {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  transition:
+    background-color 350ms ease,
+    color 350ms ease;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1213,9 +1286,21 @@ html.theme-ink::view-transition-new(root) {
 /* A card with no photo (or a broken one): two warm lamps on a dusk sky. */
 .deck-nophoto {
   background:
-    radial-gradient(22% 20% at 30% 28%, rgb(255 214 140 / 0.95), transparent 100%),
-    radial-gradient(18% 15% at 72% 19%, rgb(255 186 110 / 0.9), transparent 100%),
+    radial-gradient(
+      22% 20% at 30% 28%,
+      rgb(255 214 140 / 0.95),
+      transparent 100%
+    ),
+    radial-gradient(
+      18% 15% at 72% 19%,
+      rgb(255 186 110 / 0.9),
+      transparent 100%
+    ),
     linear-gradient(180deg, #e07a32 0%, #98341c 40%, #3a140c 75%, #1a0906 100%);
+}
+/* A card of only words: a warm dark card with a little light from above, in both themes. */
+.deck-card.deck-message {
+  background: linear-gradient(180deg, #2a140f 0%, #140907 100%);
 }
 /* Darkens the top and bottom so the words read on any photo. */
 .deck-shade {
@@ -1224,11 +1309,12 @@ html.theme-ink::view-transition-new(root) {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgb(12 8 5 / 0.6) 0%,
-    rgb(12 8 5 / 0.12) 28%,
-    transparent 45%,
-    rgb(12 8 5 / 0.55) 68%,
-    rgb(12 8 5 / 0.9) 100%
+    rgb(0 0 0 / 0.85) 0%,
+    rgb(0 0 0 / 0.52) 18%,
+    rgb(0 0 0 / 0.16) 34%,
+    transparent 48%,
+    rgb(0 0 0 / 0.58) 68%,
+    rgb(0 0 0 / 0.92) 100%
   );
 }
 /* The heart, Echo and people buttons on the picture. Only the row itself, so the dialogs it opens keep theme colors. */
@@ -1238,7 +1324,7 @@ html.theme-ink::view-transition-new(root) {
   font-weight: 700;
 }
 .deck-actions > div > button[aria-pressed="true"] {
-  color: #ffb547;
+  color: var(--accent);
 }
 .deck-actions > div > span,
 .deck-actions > div > button {
@@ -1303,7 +1389,11 @@ html.theme-ink::view-transition-new(root) {
   height: 100%;
   overflow: hidden;
   --hero-fade: 50%;
-  -webkit-mask-image: linear-gradient(180deg, #000 var(--hero-fade), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 var(--hero-fade),
+    transparent 100%
+  );
   mask-image: linear-gradient(180deg, #000 var(--hero-fade), transparent 100%);
 }
 .full-body {

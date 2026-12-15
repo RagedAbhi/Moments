@@ -41,7 +41,8 @@ export function parseYear(year: string): number | null {
  * day with no month is cleared too.
  */
 export function normalizeParts(parts: DateParts): DateParts {
-  if (parts.month === "" || parts.day === "") return parts.month === "" ? { ...parts, day: "" } : parts;
+  if (parts.month === "" || parts.day === "")
+    return parts.month === "" ? { ...parts, day: "" } : parts;
   const year = parseYear(parts.year);
   // Without a usable year, leap years cannot be told apart, so only days every year has are kept (up to 28 for February).
   const last = daysInMonth(year ?? 2001, Number(parts.month));
@@ -56,6 +57,17 @@ export function toEventDate(parts: DateParts): string | null {
   if (parts.month === "") return String(year);
   if (parts.day === "") return `${year}-${pad(parts.month)}`;
   return `${year}-${pad(parts.month)}-${pad(parts.day)}`;
+}
+
+/** Splits `YYYY`, `YYYY-MM` or `YYYY-MM-DD` back into unpadded parts for `MomentDateField`. */
+export function toDateParts(eventDate: string): DateParts {
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(eventDate);
+  if (!match) return { year: "", month: "", day: "" };
+  return {
+    year: match[1],
+    month: match[2] ? String(Number(match[2])) : "",
+    day: match[3] ? String(Number(match[3])) : "",
+  };
 }
 
 /** `1998`, `June 1998` or `15 June 1998`, cut from the stored text. Anything unexpected is returned as it is. */

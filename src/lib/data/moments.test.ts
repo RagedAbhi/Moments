@@ -27,6 +27,8 @@ let models: {
   Moment: typeof import("@/models/moment").Moment;
   Keepsake: typeof import("@/models/keepsake").Keepsake;
   User: typeof import("@/models/user").User;
+  Friendship: typeof import("@/models/friendship").Friendship;
+  Notification: typeof import("@/models/notification").Notification;
 };
 
 beforeAll(async () => {
@@ -36,12 +38,16 @@ beforeAll(async () => {
   const { Moment } = await import("@/models/moment");
   const { Keepsake } = await import("@/models/keepsake");
   const { User } = await import("@/models/user");
-  models = { Moment, Keepsake, User };
+  const { Friendship } = await import("@/models/friendship");
+  const { Notification } = await import("@/models/notification");
+  models = { Moment, Keepsake, User, Friendship, Notification };
   await (await import("@/lib/db")).connectDb();
   await Promise.all([
     Moment.syncIndexes(),
     Keepsake.syncIndexes(),
     User.syncIndexes(),
+    Friendship.syncIndexes(),
+    Notification.syncIndexes(),
   ]);
 }, 120_000);
 
@@ -57,6 +63,8 @@ beforeEach(async () => {
     models.Moment.deleteMany({}),
     models.Keepsake.deleteMany({}),
     models.User.deleteMany({}),
+    models.Friendship.deleteMany({}),
+    models.Notification.deleteMany({}),
   ]);
 });
 
@@ -537,5 +545,176 @@ describe("countAuthoredMoments (spec 0018 AC-16)", () => {
     await expect(data.countAuthoredMoments("nope")).rejects.toSatisfy((e) =>
       isDataError(e, "NOT_FOUND"),
     );
+  });
+});
+
+describe("updateMoment and getEditableMoment", () => {
+  it("lets only the author read for edit and update fields, unsets cleared fields, and updates sort key", async () => {
+    const abhi = await person("abhi");
+    const pal = await person("pal");
+    const friends = await import("./friends");
+    await friends.requestFriend(abhi, pal);
+    await friends.respondFriend(pal, abhi, true);
+
+    const created = await pin(abhi, {
+      title: "Original",
+      story: "Warm day",
+      place: "Goa",
+      eventDate: "2020-05-09",
+      companionIds: [pal],
+    });
+
+    await expect(data.getEditableMoment(pal, created.id)).rejects.toSatisfy(
+      (e) => isDataError(e, "NOT_FOUND"),
+    );
+    await expect(
+      data.updateMoment(pal, {
+        id: created.id,
+        title: "Hacked",
+        eventDate: "2020",
+      }),
+    ).rejects.toSatisfy((e) => isDataError(e, "NOT_FOUND"));
+
+    const editable = await data.getEditableMoment(abhi, created.id);
+    expect(editable.title).toBe("Original");
+
+    const updated = await data.updateMoment(abhi, {
+      id: created.id,
+      title: "Updated",
+      story: "   ",
+      place: "",
+      eventDate: "1999",
+      companionIds: [pal],
+    });
+
+    expect(updated.title).toBe("Updated");
+    expect(updated.story).toBeUndefined();
+    expect(updated.place).toBeUndefined();
+    expect(updated.eventDate).toBe("1999");
+    expect(updated.updatedAt).toBeInstanceOf(Date);
+
+    const doc = await models.Moment.findById(created.id).lean();
+    expect(doc?.eventSortKey.toISOString()).toBe("1999-01-01T00:00:00.000Z");
+    expect("story" in doc!).toBe(false);
+    expect("place" in doc!).toBe(false);
+  });
+
+  it("refuses empty Moment content on edit without modifying existing data", async () => {
+    const abhi = await person("abhi");
+    const created = await pin(abhi, { title: "Keep me" });
+    await expect(
+      data.updateMoment(abhi, {
+        id: created.id,
+        title: "  ",
+        story: "",
+        eventDate: "2020",
+        keepsakes: [],
+      }),
+    ).rejects.toSatisfy((e) => isDataError(e, "MOMENT_EMPTY"));
+    expect((await data.getMoment(abhi, created.id)).title).toBe("Keep me");
+  });
+
+  it("reorders, adds, and removes photos and deletes removed storage objects", async () => {
+    const abhi = await person("abhi");
+    const id = data.reserveMomentId();
+    const p1 = photo(id);
+    const p2 = photo(id);
+    await data.pinMoment(abhi, {
+      id,
+      title: "Photos",
+      eventDate: "2020",
+      keepsakes: [p1, p2],
+    });
+
+    const p3 = photo(id);
+    const updated = await data.updateMoment(abhi, {
+      id,
+      title: "Photos",
+      eventDate: "2020",
+      keepsakes: [p3, p2],
+    });
+    expect(updated.keepsakes.map((k) => k.key)).toEqual([p3.key, p2.key]);
+    expect(deleted).toEqual([p1.key, p1.thumbKey]);
+
+    const missing = photo(id);
+    bucket.delete(missing.key);
+    await expect(
+      data.updateMoment(abhi, {
+        id,
+        title: "Photos",
+        eventDate: "2020",
+        keepsakes: [p3, missing],
+      }),
+    ).rejects.toSatisfy((e) => isDataError(e, "MISSING_OBJECT"));
+    expect(
+      (await data.getMoment(abhi, id)).keepsakes.map((k) => k.key),
+    ).toEqual([p3.key, p2.key]);
+  });
+
+  it("notifies only newly added Companions, drops removed likes, and keeps existing former-friend Companions", async () => {
+    const abhi = await person("abhi");
+    const pal1 = await person("pal1");
+    const pal2 = await person("pal2");
+    const stranger = await person("stranger");
+    const friends = await import("./friends");
+    await friends.requestFriend(abhi, pal1);
+    await friends.respondFriend(pal1, abhi, true);
+    await friends.requestFriend(abhi, pal2);
+    await friends.respondFriend(pal2, abhi, true);
+
+    const created = await pin(abhi, { title: "Trip", companionIds: [pal1] });
+    const likes = await import("./likes");
+    await likes.setLike(pal1, created.id, true);
+    expect(
+      await models.Notification.countDocuments({
+        recipientId: pal1,
+        type: "tagged_companion",
+      }),
+    ).toBe(1);
+
+    // Unfriend pal1 while they are already a Companion, add pal2, keep pal1.
+    await friends.unfriend(abhi, pal1);
+    const step1 = await data.updateMoment(abhi, {
+      id: created.id,
+      title: "Trip",
+      eventDate: "2020",
+      companionIds: [pal1, pal2],
+    });
+    expect(step1.companions.map((c) => c.id).sort()).toEqual(
+      [abhi, pal1, pal2].sort(),
+    );
+    expect(
+      await models.Notification.countDocuments({
+        recipientId: pal1,
+        type: "tagged_companion",
+      }),
+    ).toBe(1);
+    expect(
+      await models.Notification.countDocuments({
+        recipientId: pal2,
+        type: "tagged_companion",
+      }),
+    ).toBe(1);
+
+    // Removing pal1 also drops their like; tagging a stranger is refused.
+    await expect(
+      data.updateMoment(abhi, {
+        id: created.id,
+        title: "Trip",
+        eventDate: "2020",
+        companionIds: [stranger],
+      }),
+    ).rejects.toSatisfy((e) => isDataError(e, "NOT_A_FRIEND"));
+
+    const step2 = await data.updateMoment(abhi, {
+      id: created.id,
+      title: "Trip",
+      eventDate: "2020",
+      companionIds: [pal2],
+    });
+    expect(step2.companions.map((c) => c.id).sort()).toEqual(
+      [abhi, pal2].sort(),
+    );
+    expect(step2.likedBy).toEqual([]);
   });
 });

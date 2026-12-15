@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -31,7 +32,7 @@ import { PostActions } from "./post-actions";
 import { useLike } from "./use-like";
 
 /**
- * Home as a deck of cards: one Moment in the middle, the previous and next ones peeking from the sides, over a warm
+ * Home as a deck of cards: one Moment in the middle, the previous and next ones peeking from the sides, over a grey
  * blur of the middle photo. Swipe (or use the arrows) to move between them, newest shared first; tap the middle card
  * to open it full screen. The next page loads when you are close to the last card.
  */
@@ -108,18 +109,16 @@ export function MomentDeck({
   /** Each card gets `--d`, how far it is from the middle (0 to 1); the stylesheet shrinks, dims and lights by it. */
   const measure = useCallback(() => {
     const el = track.current;
-    if (!el || el.clientWidth === 0) return;
-    const middle = el.scrollLeft + el.clientWidth / 2;
+    if (!el || el.clientHeight === 0) return;
+    const middle = el.scrollTop + el.clientHeight / 2;
     let best = 0;
     let bestDistance = Infinity;
     Array.from(el.children).forEach((child, i) => {
       const slide = child as HTMLElement;
-      const distance = Math.abs(
-        slide.offsetLeft + slide.offsetWidth / 2 - middle,
-      );
-      // `--s` is the signed distance from the middle in cards (-1 left, 1 right), `--d` its size.
-      const offset = slide.offsetLeft + slide.offsetWidth / 2 - middle;
-      const s = Math.max(-1, Math.min(1, offset / (slide.offsetWidth || 1)));
+      const offset = slide.offsetTop + slide.offsetHeight / 2 - middle;
+      const distance = Math.abs(offset);
+      // `--s` is the signed distance from the middle in cards (-1 above, 1 below), `--d` its size.
+      const s = Math.max(-1, Math.min(1, offset / (slide.offsetHeight || 1)));
       slide.style.setProperty("--s", String(s));
       slide.style.setProperty("--d", String(Math.abs(s)));
       slide.style.zIndex = Math.abs(s) < 0.5 ? "2" : "1";
@@ -140,6 +139,22 @@ export function MomentDeck({
     };
   }, [measure, posts.length]);
 
+  const activeAccent = posts[active]?.accent;
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    if (activeAccent) {
+      root.setProperty("--home-accent-dark", activeAccent.dark);
+      root.setProperty("--home-accent-light", activeAccent.light);
+    } else {
+      root.removeProperty("--home-accent-dark");
+      root.removeProperty("--home-accent-light");
+    }
+    return () => {
+      root.removeProperty("--home-accent-dark");
+      root.removeProperty("--home-accent-light");
+    };
+  }, [activeAccent]);
+
   const goTo = useCallback((i: number) => {
     const el = track.current;
     const slide = el?.children[i] as HTMLElement | undefined;
@@ -148,7 +163,7 @@ export function MomentDeck({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     el.scrollTo?.({
-      left: slide.offsetLeft - (el.clientWidth - slide.offsetWidth) / 2,
+      top: slide.offsetTop - (el.clientHeight - slide.offsetHeight) / 2,
       behavior: reduce ? "auto" : "smooth",
     });
     setActive(i);
@@ -169,9 +184,9 @@ export function MomentDeck({
             frame.current = requestAnimationFrame(measure);
           }}
           onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
-            goTo(active + (event.key === "ArrowLeft" ? -1 : 1));
+            goTo(active + (event.key === "ArrowUp" ? -1 : 1));
           }}
           className="deck-track"
         >
@@ -215,7 +230,7 @@ export function MomentDeck({
             onClick={() => goTo(active - 1)}
             className={arrow("deck-arrow-prev")}
           >
-            <ChevronLeftIcon />
+            <ChevronLeftIcon className="rotate-90" />
           </button>
         ) : null}
         {active < posts.length - 1 ? (
@@ -225,7 +240,7 @@ export function MomentDeck({
             onClick={() => goTo(active + 1)}
             className={arrow("deck-arrow-next")}
           >
-            <ChevronRightIcon />
+            <ChevronRightIcon className="rotate-90" />
           </button>
         ) : null}
       </div>
@@ -289,9 +304,60 @@ function Ambient({ posts, active }: { posts: FeedPost[]; active: number }) {
 
 const arrow = (side: string) =>
   cn(
-    "press glass-strong absolute top-[45%] z-10 hidden size-12 items-center justify-center rounded-full md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "press glass-strong absolute z-10 hidden size-12 items-center justify-center rounded-full md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
     side,
   );
+
+/**
+ * The middle of a card with no photos, laid out like a message card: a quote mark, the words large and centred, then
+ * the title and the date. Longer words are set smaller so more of them fit.
+ */
+function MessageWords({
+  title,
+  story,
+  line,
+}: {
+  title: string;
+  story: string;
+  line: string;
+}) {
+  const words = story || title;
+  return (
+    <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-6 pt-6 pb-3 text-center">
+      <span
+        aria-hidden
+        className="h-7 font-serif text-6xl leading-none opacity-35"
+      >
+        &ldquo;
+      </span>
+      <p
+        className={cn(
+          "whitespace-pre-line break-words font-serif italic text-balance",
+          words.length <= 60
+            ? "line-clamp-5 text-[1.75rem] leading-[1.25]"
+            : words.length <= 160
+              ? "line-clamp-6 text-[1.375rem] leading-[1.35]"
+              : "line-clamp-[8] text-lg leading-[1.45]",
+        )}
+      >
+        {words}
+      </p>
+      <span aria-hidden className="h-px w-8 shrink-0 bg-current opacity-30" />
+      <div className="flex shrink-0 flex-col gap-1">
+        {/* With no story the title is already the words above, so it is only read out. */}
+        <h3
+          className={cn(
+            "line-clamp-2 break-words text-sm font-semibold",
+            !story && "sr-only",
+          )}
+        >
+          {title}
+        </h3>
+        {line ? <p className="text-xs opacity-65">{line}</p> : null}
+      </div>
+    </div>
+  );
+}
 
 function DeckCard({
   post,
@@ -330,6 +396,9 @@ function DeckCard({
   const echoCount = echo?.echoCount ?? post.echoCount;
   const canLike = post.relation === "friend" && !goneOutside;
   const cover = post.photos[0];
+  // With no photos the card is a message card: the words themselves sit in the middle.
+  const wordsOnly = post.photos.length === 0;
+  const story = post.story?.trim() ?? "";
   const notice =
     like.error ??
     (goneOutside
@@ -353,7 +422,11 @@ function DeckCard({
         // While open, the photo has left its card for the full screen.
         style={open ? { visibility: "hidden" } : undefined}
         data-post-id={post.id}
-        className={cn("deck-card", flash && "post-highlight")}
+        className={cn(
+          "deck-card",
+          wordsOnly && "deck-message",
+          flash && "post-highlight",
+        )}
         data-active={active || undefined}
         // A card at the side only comes to the middle; its own buttons wait until it is there.
         onClickCapture={(event) => {
@@ -371,41 +444,50 @@ function DeckCard({
         >
           {cover?.url ? (
             <Photo src={cover.url} alt="" fit="fill" seed={cover.id} />
-          ) : (
+          ) : wordsOnly ? null : (
             <span className="deck-nophoto block size-full" />
           )}
         </button>
-        <div aria-hidden className="deck-shade" />
+        {wordsOnly ? (
+          <MessageWords
+            title={label}
+            story={story}
+            line={[post.title.trim() ? shortDate : null, post.place]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        ) : (
+          <div aria-hidden className="deck-shade" />
+        )}
 
-        <div className="pointer-events-none relative flex items-start gap-3 px-4 pt-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="line-clamp-3 break-words text-[1.75rem] font-medium leading-[1.12] tracking-tight">
-              {label}
-            </h3>
-            <p className="mt-1.5 truncate text-xs opacity-75">
-              {post.title.trim() ? shortDate : null}
-              {post.title.trim() && post.place ? " · " : null}
-              {post.place}
-            </p>
+        {wordsOnly ? null : (
+          <div className="pointer-events-none relative flex items-start gap-3 px-4 pt-4 [text-shadow:0_1px_10px_rgb(0_0_0/0.85)]">
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-[clamp(1rem,3.8vw,1.1875rem)] font-semibold leading-tight tracking-tight text-white">
+                {label}
+              </h3>
+              {(post.title.trim() && shortDate) || post.place ? (
+                <p className="mt-1 truncate text-xs font-medium text-white/90">
+                  {post.title.trim() ? shortDate : null}
+                  {post.title.trim() && post.place ? " · " : null}
+                  {post.place}
+                </p>
+              ) : null}
+            </div>
+            {post.photos.length > 1 ? (
+              <p className="shrink-0 pt-0.5 text-xs font-medium tabular-nums text-white/85">
+                <span aria-hidden>
+                  ({String(post.photos.length).padStart(2, "0")})
+                </span>
+                <span className="sr-only">{post.photos.length} photos</span>
+              </p>
+            ) : null}
           </div>
-          {post.photos.length > 1 ? (
-            <p className="shrink-0 pt-1 text-xs tabular-nums opacity-70">
-              <span aria-hidden>
-                ({String(post.photos.length).padStart(2, "0")})
-              </span>
-              <span className="sr-only">{post.photos.length} photos</span>
-            </p>
-          ) : null}
-        </div>
+        )}
 
         <div className="deck-info pointer-events-none relative mt-auto flex flex-col gap-1 px-4 pb-4">
-          {post.story ? (
-            <p
-              className={cn(
-                "break-words text-sm leading-snug opacity-85",
-                cover ? "line-clamp-2" : "line-clamp-6",
-              )}
-            >
+          {post.story && !wordsOnly ? (
+            <p className="line-clamp-2 break-words text-sm leading-snug opacity-85">
               {post.story}
             </p>
           ) : null}

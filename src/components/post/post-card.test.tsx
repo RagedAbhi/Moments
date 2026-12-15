@@ -61,7 +61,12 @@ let restoreImages: () => void;
 beforeEach(() => {
   like.mockReset();
   thread.mockReset();
-  thread.mockResolvedValue({ status: "ok", echoes: [], canLike: true, viewer: { id: "me", displayName: "Me" } });
+  thread.mockResolvedValue({
+    status: "ok",
+    echoes: [],
+    canLike: true,
+    viewer: { id: "me", displayName: "Me" },
+  });
   restoreImages = stubImageComplete(false);
 });
 afterEach(() => {
@@ -169,7 +174,7 @@ describe("the reshaped post (AC-2, AC-4 to AC-8)", () => {
     expect(link.closest("h3")?.className).toContain("font-serif");
   });
 
-  it("offers Copy link to everyone, no Open Moment, and Delete Moment only to the author", () => {
+  it("offers Copy link to everyone, no Open Moment, and Edit/Delete Moment only to the author", () => {
     const { unmount } = show(make());
     const menu = () => screen.getByRole("menu", { hidden: true });
     expect(
@@ -183,12 +188,23 @@ describe("the reshaped post (AC-2, AC-4 to AC-8)", () => {
     ).toBeTruthy();
     expect(
       within(menu()).queryByRole("menuitem", {
+        name: "Edit Moment",
+        hidden: true,
+      }),
+    ).toBeNull();
+    expect(
+      within(menu()).queryByRole("menuitem", {
         name: "Delete Moment",
         hidden: true,
       }),
     ).toBeNull();
     unmount();
     show(make({ author: me }));
+    const editItem = within(menu()).getByRole("menuitem", {
+      name: "Edit Moment",
+      hidden: true,
+    });
+    expect(editItem.getAttribute("href")).toBe("/moments/m1/edit");
     expect(
       within(menu()).getByRole("menuitem", {
         name: "Delete Moment",

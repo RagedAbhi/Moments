@@ -310,6 +310,7 @@ export function MomentFullscreen({
               title={label}
               href={post.href}
               isAuthor={isAuthor}
+              onEdit={() => ref.current?.close()}
             />
           </div>
 

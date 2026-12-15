@@ -107,8 +107,8 @@ async function Styleguide() {
       <header className="flex flex-col gap-2">
         <h1 className="text-display">Styleguide</h1>
         <p className="text-muted">
-          Every token and part of the Moments design system, in both themes
-          (the Amber glow look). Dark is on the left, light on the right.
+          Every token and part of the Moments design system, in both themes (the
+          Amber glow look). Dark is on the left, light on the right.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <span className="text-sm text-muted">Page theme</span>
@@ -136,8 +136,9 @@ async function Styleguide() {
       <section className="flex flex-col gap-3">
         <h2>Top bar</h2>
         <p className="text-muted">
-          The desktop bar from 768px wide, with every destination switched on. It is a frosted bar over the page
-          glow, and the account menu opens from the avatar. On a phone the places move to the tab bar (see
+          The desktop bar from 768px wide, with every destination switched on.
+          It is a frosted bar over the page glow, and the account menu opens
+          from the avatar. On a phone the places move to the tab bar (see
           Navigation).
         </p>
         <div className="rounded-lg border border-border [&_header]:static">
@@ -217,9 +218,15 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
 
       <Block title="Elevation">
         <div className="grid grid-cols-3 gap-3 text-sm">
-          <div className="rounded-lg border border-border bg-card p-4">Flat</div>
-          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-1">One</div>
-          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-2">Two</div>
+          <div className="rounded-lg border border-border bg-card p-4">
+            Flat
+          </div>
+          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-1">
+            One
+          </div>
+          <div className="rounded-lg border border-border bg-card p-4 shadow-elevation-2">
+            Two
+          </div>
         </div>
       </Block>
 
@@ -262,7 +269,10 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
       <Block title="Icons">
         <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
           {ICONS.map(([name, Icon]) => (
-            <li key={name} className="flex flex-col items-center gap-1 text-xs text-muted">
+            <li
+              key={name}
+              className="flex flex-col items-center gap-1 text-xs text-muted"
+            >
               <Icon className="size-6 text-foreground" />
               {name}
             </li>
@@ -304,12 +314,36 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
       </Block>
 
       <Block title="Soft fields and photo drop zone">
-        <Field variant="soft" label="Title, optional" name={`sg-${theme}-soft`} defaultValue="Nani's birthday" />
-        <Field variant="soft" label="Place, optional" name={`sg-${theme}-soft-err`} error="Use 120 characters or fewer." defaultValue="Somewhere very long" />
-        <Field variant="soft" label="Disabled" name={`sg-${theme}-soft-off`} disabled defaultValue="Locked while sharing" />
-        <TextArea variant="soft" label="Caption" name={`sg-${theme}-soft-text`} hint="4995 characters left" />
+        <Field
+          variant="soft"
+          label="Title, optional"
+          name={`sg-${theme}-soft`}
+          defaultValue="Nani's birthday"
+        />
+        <Field
+          variant="soft"
+          label="Place, optional"
+          name={`sg-${theme}-soft-err`}
+          error="Use 120 characters or fewer."
+          defaultValue="Somewhere very long"
+        />
+        <Field
+          variant="soft"
+          label="Disabled"
+          name={`sg-${theme}-soft-off`}
+          disabled
+          defaultValue="Locked while sharing"
+        />
+        <TextArea
+          variant="soft"
+          label="Caption"
+          name={`sg-${theme}-soft-text`}
+          hint="4995 characters left"
+        />
         <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong p-6 text-center">
-          <p className="text-sm text-muted">Empty: Add photos, or drop photos here. Photos are optional.</p>
+          <p className="text-sm text-muted">
+            Empty: Add photos, or drop photos here. Photos are optional.
+          </p>
         </div>
         <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-accent bg-raised p-6 text-center">
           <p className="text-sm font-medium">Dragging: Drop to add photos</p>
@@ -384,22 +418,40 @@ function Pane({ theme }: { theme: "dark" | "light" }) {
             </p>
             <p className="truncate text-sm text-muted">14 August 2026 · Pune</p>
           </div>
-          <PostMenu id="m1" title="Nani's birthday" href="/styleguide" isAuthor={false} />
+          <PostMenu
+            id="m1"
+            title="Nani's birthday"
+            href="/styleguide"
+            isAuthor={false}
+          />
         </div>
         <div className="bg-background py-2">
           <h2 className="text-h3 text-muted">Yesterday</h2>
         </div>
         <ul className="flex gap-3 overflow-x-auto">
-          <OnThisDayTile tile={{ id: "t1", title: "Nani's birthday", eventDate: "2024-06-15", year: "2024", photoUrl: "/styleguide-sample.svg" }} />
-          <OnThisDayTile tile={{ id: "t2", title: "First day of school, a very long title", eventDate: "2019-09-02", year: "2019", photoUrl: null }} />
+          <OnThisDayTile
+            tile={{
+              id: "t1",
+              title: "Nani's birthday",
+              eventDate: "2024-06-15",
+              year: "2024",
+              photoUrl: "/styleguide-sample.svg",
+            }}
+          />
+          <OnThisDayTile
+            tile={{
+              id: "t2",
+              title: "First day of school, a very long title",
+              eventDate: "2019-09-02",
+              year: "2019",
+              photoUrl: null,
+            }}
+          />
         </ul>
       </Block>
 
       <Block title="Feedback">
-        <EmptyState
-          title="No Moments yet"
-          action={<Button>New Moment</Button>}
-        >
+        <EmptyState title="No Moments yet" action={<Button>New Moment</Button>}>
           Share the first one and it will show up here.
         </EmptyState>
         <p className="text-sm text-muted">

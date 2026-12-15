@@ -14,7 +14,11 @@ import { SOFT_CONTROL } from "@/components/ui/field";
 import { AlertIcon, CloseIcon, MailIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { LIMITS, isValidUsername, normalizeUsername } from "@/lib/data/rules";
-import { initialFormState, type FormState, type PersonStatus } from "@/lib/form-state";
+import {
+  initialFormState,
+  type FormState,
+  type PersonStatus,
+} from "@/lib/form-state";
 import { MESSAGES } from "@/lib/messages";
 
 // "Who was there" (spec 0006 AC-7 to AC-9). Typing filters the friends held in the page; a full
@@ -31,7 +35,13 @@ const MAX_OTHERS = LIMITS.companionsMax - 1;
 
 type Outcome =
   | { kind: "message"; text: string }
-  | { kind: "person"; person: Person; username: string; status: PersonStatus; note?: string };
+  | {
+      kind: "person";
+      person: Person;
+      username: string;
+      status: PersonStatus;
+      note?: string;
+    };
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -47,6 +57,7 @@ export function PeoplePicker({
   badIds = [],
   invitees = [],
   onInviteesChange,
+  reservedSlots = 0,
 }: {
   me: Person;
   friends: PickerFriend[];
@@ -57,6 +68,8 @@ export function PeoplePicker({
   /** Addresses of people with no account who will be invited when the Moment is shared (spec 0020). */
   invitees?: string[];
   onInviteesChange?: (next: string[]) => void;
+  /** Existing pending email invites already saved on this Moment (edit mode). */
+  reservedSlots?: number;
 }) {
   const inputId = useId();
   const [friends, setFriends] = useState(initialFriends);
@@ -77,27 +90,41 @@ export function PeoplePicker({
 
   const q = normalizeUsername(query.replace(/^@/, "").trim());
   const chosenIds = new Set(value.map((p) => p.id));
-  const full = value.length + invitees.length >= MAX_OTHERS;
-  const matches = q === "" ? [] : friends.filter((f) => f.displayName.toLowerCase().includes(q) || f.username.toLowerCase().includes(q));
+  const full = value.length + invitees.length + reservedSlots >= MAX_OTHERS;
+  const matches =
+    q === ""
+      ? []
+      : friends.filter(
+          (f) =>
+            f.displayName.toLowerCase().includes(q) ||
+            f.username.toLowerCase().includes(q),
+        );
   // A full username that matches none of your friends is looked up exactly, by itself (no Find button).
   // Partial names never search people outside your Circle (spec 0005).
   const autoLookup = !full && isValidUsername(q) && matches.length === 0;
 
   const add = (person: Chosen) => {
     if (chosenIds.has(person.id) || person.id === me.id) return;
-    if (value.length + invitees.length >= MAX_OTHERS) return;
+    if (value.length + invitees.length + reservedSlots >= MAX_OTHERS) return;
     onChange([...value, person]);
     setQuery("");
     setOutcome(null);
     input.current?.focus();
   };
   const rememberFriend = (person: Person, username: string) =>
-    setFriends((list) => (list.some((f) => f.id === person.id) ? list : [...list, { ...person, username }]));
+    setFriends((list) =>
+      list.some((f) => f.id === person.id)
+        ? list
+        : [...list, { ...person, username }],
+    );
 
   async function find(name: string) {
     setBusy(true);
     try {
-      const result: FormState = await lookupPersonAction(initialFormState, form({ username: name }));
+      const result: FormState = await lookupPersonAction(
+        initialFormState,
+        form({ username: name }),
+      );
       if (result.person && result.status === "accepted") {
         // Already a friend (for example accepted after this page loaded): no extra step.
         rememberFriend(result.person, name);
@@ -106,8 +133,16 @@ export function PeoplePicker({
       }
       const next: Outcome =
         result.person && result.status
-          ? { kind: "person", person: result.person, username: name, status: result.status }
-          : { kind: "message", text: result.message ?? MESSAGES.lookupNotFound };
+          ? {
+              kind: "person",
+              person: result.person,
+              username: name,
+              status: result.status,
+            }
+          : {
+              kind: "message",
+              text: result.message ?? MESSAGES.lookupNotFound,
+            };
       looked.current.set(name, next);
       setOutcome(next);
     } catch {
@@ -158,8 +193,10 @@ export function PeoplePicker({
       } else if (result.state === "exists") {
         setMailNote(MESSAGES.inviteEmailExists);
         setFriendEmail(result.email);
-      } else if (result.state === "sent_today") setMailNote(MESSAGES.inviteEmailAlreadySent);
-      else if (result.state === "throttled") setMailNote(MESSAGES.inviteEmailThrottled);
+      } else if (result.state === "sent_today")
+        setMailNote(MESSAGES.inviteEmailAlreadySent);
+      else if (result.state === "throttled")
+        setMailNote(MESSAGES.inviteEmailThrottled);
       else setMailNote(MESSAGES.inviteEmailInvalid);
     } catch {
       setMailNote(MESSAGES.generic);
@@ -172,7 +209,10 @@ export function PeoplePicker({
     if (!friendEmail || mailBusy) return;
     setMailBusy(true);
     try {
-      const result = await addFriendByEmailAction(initialFormState, form({ email: friendEmail }));
+      const result = await addFriendByEmailAction(
+        initialFormState,
+        form({ email: friendEmail }),
+      );
       setMailNote(result.message ?? MESSAGES.generic);
       setFriendEmail(null);
     } catch {
@@ -194,11 +234,20 @@ export function PeoplePicker({
     try {
       const result =
         status === "received"
-          ? await respondRequestAction(initialFormState, form({ personId: person.id, accept: "true" }))
-          : await sendRequestAction(initialFormState, form({ personId: person.id }));
+          ? await respondRequestAction(
+              initialFormState,
+              form({ personId: person.id, accept: "true" }),
+            )
+          : await sendRequestAction(
+              initialFormState,
+              form({ personId: person.id }),
+            );
       if (!result.ok) {
         // The Circle message stands, and no chip is added.
-        setOutcome({ kind: "message", text: result.message ?? MESSAGES.generic });
+        setOutcome({
+          kind: "message",
+          text: result.message ?? MESSAGES.generic,
+        });
       } else if (result.status === "accepted") {
         // Accepted at once (they had asked you, or you were already friends): a normal friend chip.
         rememberFriend(person, username);
@@ -214,15 +263,22 @@ export function PeoplePicker({
   }
 
   // The rows the keyboard walks: each friend match, then the person an exact lookup found.
-  type Row = { kind: "friend"; friend: PickerFriend } | { kind: "person"; outcome: Extract<Outcome, { kind: "person" }> };
+  type Row =
+    | { kind: "friend"; friend: PickerFriend }
+    | { kind: "person"; outcome: Extract<Outcome, { kind: "person" }> };
   const rows: Row[] = [
     ...matches.map((friend): Row => ({ kind: "friend", friend })),
-    ...(autoLookup && outcome?.kind === "person" ? [{ kind: "person", outcome } as Row] : []),
+    ...(autoLookup && outcome?.kind === "person"
+      ? [{ kind: "person", outcome } as Row]
+      : []),
   ];
   const rowDisabled = (row: Row) =>
-    row.kind === "friend" ? chosenIds.has(row.friend.id) : row.outcome.status === "self" || chosenIds.has(row.outcome.person.id);
+    row.kind === "friend"
+      ? chosenIds.has(row.friend.id)
+      : row.outcome.status === "self" || chosenIds.has(row.outcome.person.id);
   const firstFree = rows.findIndex((r) => !rowDisabled(r));
-  const active = rows[activeAt] && !rowDisabled(rows[activeAt]) ? activeAt : firstFree;
+  const active =
+    rows[activeAt] && !rowDisabled(rows[activeAt]) ? activeAt : firstFree;
   const rowId = (i: number) => `${inputId}-row-${i}`;
   const open = !full && q !== "";
 
@@ -239,7 +295,12 @@ export function PeoplePicker({
   }
 
   function choose(row: Row) {
-    if (row.kind === "friend") add({ id: row.friend.id, displayName: row.friend.displayName, pending: false });
+    if (row.kind === "friend")
+      add({
+        id: row.friend.id,
+        displayName: row.friend.displayName,
+        pending: false,
+      });
     else void act(row.outcome);
   }
 
@@ -284,8 +345,12 @@ export function PeoplePicker({
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised py-1 pl-1.5 pr-1"
           >
             <Avatar {...person} size={28} labelled={false} />
-            <span className="min-w-0 max-w-40 truncate">{person.displayName}</span>
-            {person.pending ? <span className="text-sm text-muted">Pending</span> : null}
+            <span className="min-w-0 max-w-40 truncate">
+              {person.displayName}
+            </span>
+            {person.pending ? (
+              <span className="text-sm text-muted">Pending</span>
+            ) : null}
             {bad.has(person.id) ? (
               <span className="flex items-center gap-1 text-sm text-danger">
                 <AlertIcon className="size-4" />
@@ -303,15 +368,22 @@ export function PeoplePicker({
           </li>
         ))}
         {invitees.map((email) => (
-          <li key={email} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised py-1 pl-3 pr-1">
+          <li
+            key={email}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised py-1 pl-3 pr-1"
+          >
             <MailIcon className="size-5 shrink-0 text-muted" />
             <span className="min-w-0 max-w-40 truncate">{email}</span>
-            <span className="text-sm text-muted">Invite sent when you share</span>
+            <span className="text-sm text-muted">
+              Invite sent when you share
+            </span>
             <Button
               variant="ghost"
               iconOnly
               aria-label={`Remove the invite to ${email}`}
-              onClick={() => onInviteesChange?.(invitees.filter((e) => e !== email))}
+              onClick={() =>
+                onInviteesChange?.(invitees.filter((e) => e !== email))
+              }
             >
               <CloseIcon className="size-4" />
             </Button>
@@ -347,13 +419,22 @@ export function PeoplePicker({
         }}
         className={cn(SOFT_CONTROL, "h-11")}
       />
-      {full ? <p className="text-sm text-muted">{MESSAGES.pickerFull}</p> : null}
+      {full ? (
+        <p className="text-sm text-muted">{MESSAGES.pickerFull}</p>
+      ) : null}
       <p role="status" className="sr-only">
-        {q === "" ? "" : `${matches.length} ${matches.length === 1 ? "friend matches" : "friends match"}`}
+        {q === ""
+          ? ""
+          : `${matches.length} ${matches.length === 1 ? "friend matches" : "friends match"}`}
       </p>
 
       {open ? (
-        <ul id={listId} role="listbox" aria-label="Friends" className="flex flex-col overflow-hidden rounded-lg bg-raised shadow-elevation-1">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Friends"
+          className="flex flex-col overflow-hidden rounded-lg bg-raised shadow-elevation-1"
+        >
           {rows.map((row, i) => {
             const disabled = rowDisabled(row);
             const rowClass = cn(
@@ -361,7 +442,8 @@ export function PeoplePicker({
               i === active ? "bg-border" : "hover:bg-border",
               disabled && "text-muted hover:bg-transparent",
             );
-            const person = row.kind === "friend" ? row.friend : row.outcome.person;
+            const person =
+              row.kind === "friend" ? row.friend : row.outcome.person;
             return (
               <li
                 key={person.id}
@@ -373,28 +455,39 @@ export function PeoplePicker({
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => !disabled && setActiveAt(i)}
                 onClick={() => !disabled && !busy && choose(row)}
-                className={cn("cursor-pointer border-b border-border last:border-b-0", disabled && "cursor-default")}
+                className={cn(
+                  "cursor-pointer border-b border-border last:border-b-0",
+                  disabled && "cursor-default",
+                )}
               >
                 <span className={rowClass}>
                   <Avatar {...person} size={28} labelled={false} />
                   {row.kind === "friend" ? (
                     <>
                       <span className="min-w-0 flex-1 truncate">
-                        {row.friend.displayName} <span className="text-sm text-muted">@{row.friend.username}</span>
+                        {row.friend.displayName}{" "}
+                        <span className="text-sm text-muted">
+                          @{row.friend.username}
+                        </span>
                       </span>
                       {disabled ? <span className="text-sm">Added</span> : null}
                     </>
                   ) : (
                     <>
                       <span className="min-w-0 flex-1 truncate">
-                        {person.displayName} <span className="text-sm text-muted">@{row.outcome.username}</span>
+                        {person.displayName}{" "}
+                        <span className="text-sm text-muted">
+                          @{row.outcome.username}
+                        </span>
                       </span>
                       <span className="text-sm text-muted">
                         {row.outcome.status === "self"
                           ? "That is you."
                           : chosenIds.has(person.id)
                             ? "Added"
-                            : statusLabel[row.outcome.status as keyof typeof statusLabel]}
+                            : statusLabel[
+                                row.outcome.status as keyof typeof statusLabel
+                              ]}
                       </span>
                     </>
                   )}
@@ -408,18 +501,27 @@ export function PeoplePicker({
             </li>
           ) : null}
           {!busy && outcome?.kind === "message" ? (
-            <li role="alert" className="flex items-start gap-1.5 px-3 py-2 text-sm text-danger">
+            <li
+              role="alert"
+              className="flex items-start gap-1.5 px-3 py-2 text-sm text-danger"
+            >
               <AlertIcon className="mt-0.5 size-4 shrink-0" />
               <span>{outcome.text}</span>
             </li>
           ) : null}
           {rows.length === 0 && !autoLookup && !outcome ? (
-            <li className="px-3 py-2 text-muted">No friends match. Type a full username to find someone.</li>
+            <li className="px-3 py-2 text-muted">
+              No friends match. Type a full username to find someone.
+            </li>
           ) : null}
         </ul>
       ) : null}
 
-      {onInviteesChange && open && !busy && rows.length === 0 && (outcome?.kind === "message" || (!autoLookup && !outcome)) ? (
+      {onInviteesChange &&
+      open &&
+      !busy &&
+      rows.length === 0 &&
+      (outcome?.kind === "message" || (!autoLookup && !outcome)) ? (
         <div className="flex flex-col gap-2 rounded-lg bg-raised px-3 py-2">
           {!mailing ? (
             <button
@@ -435,8 +537,12 @@ export function PeoplePicker({
             </button>
           ) : (
             <div className="flex flex-col gap-2">
-              <label htmlFor={`${inputId}-email`} className="text-sm text-muted">
-                Their email address. We email them a personal invite when you share this Moment.
+              <label
+                htmlFor={`${inputId}-email`}
+                className="text-sm text-muted"
+              >
+                Their email address. We email them a personal invite when you
+                share this Moment.
               </label>
               <div className="flex gap-2">
                 <input
@@ -475,12 +581,20 @@ export function PeoplePicker({
               ) : null}
               {friendEmail ? (
                 <div>
-                  <Button variant="secondary" onClick={() => void addFriendByMail()} busy={mailBusy}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void addFriendByMail()}
+                    busy={mailBusy}
+                  >
                     Add as friend
                   </Button>
                 </div>
               ) : null}
-              <button type="button" onClick={resetMail} className="min-h-11 self-start text-sm text-muted underline underline-offset-4">
+              <button
+                type="button"
+                onClick={resetMail}
+                className="min-h-11 self-start text-sm text-muted underline underline-offset-4"
+              >
                 Cancel
               </button>
             </div>
@@ -488,8 +602,14 @@ export function PeoplePicker({
         </div>
       ) : null}
 
-      {invitees.length > 0 ? <p className="text-sm text-muted">Invite emails go out when you share.</p> : null}
-      {hasPending ? <p className="text-sm text-muted">{MESSAGES.pendingNote}</p> : null}
+      {invitees.length > 0 ? (
+        <p className="text-sm text-muted">
+          Invite emails go out when you share.
+        </p>
+      ) : null}
+      {hasPending ? (
+        <p className="text-sm text-muted">{MESSAGES.pendingNote}</p>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,14 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // New Moment actions (spec 0006) on an in memory MongoDB, with the session, storage and redirects swapped out.
 
@@ -28,17 +36,27 @@ vi.mock("@/lib/storage", () => ({
 let server: MongoMemoryServer;
 let actions: typeof import("./moments");
 let reservation: typeof import("@/lib/reservation");
-let data: { friends: typeof import("@/lib/data/friends"); moments: typeof import("@/lib/data/moments") };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper spanning several models
-let M: Record<"User" | "Moment" | "Keepsake" | "Friendship" | "Notification", mongoose.Model<any>>;
+let data: {
+  friends: typeof import("@/lib/data/friends");
+  moments: typeof import("@/lib/data/moments");
+};
+let M: Record<
+  "User" | "Moment" | "Keepsake" | "Friendship" | "Notification",
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper spanning several models
+  mongoose.Model<any>
+>;
 
 beforeAll(async () => {
-  process.env.SESSION_SECRET = "a-test-secret-that-is-at-least-32-characters-long";
+  process.env.SESSION_SECRET =
+    "a-test-secret-that-is-at-least-32-characters-long";
   server = await MongoMemoryServer.create();
   process.env.MONGODB_URI = server.getUri();
   actions = await import("./moments");
   reservation = await import("@/lib/reservation");
-  data = { friends: await import("@/lib/data/friends"), moments: await import("@/lib/data/moments") };
+  data = {
+    friends: await import("@/lib/data/friends"),
+    moments: await import("@/lib/data/moments"),
+  };
   M = {
     User: (await import("@/models/user")).User,
     Moment: (await import("@/models/moment")).Moment,
@@ -62,7 +80,11 @@ beforeEach(async () => {
 });
 
 async function person(username: string) {
-  const user = await M.User.create({ username, displayName: username.toUpperCase(), passwordHash: "x" });
+  const user = await M.User.create({
+    username,
+    displayName: username.toUpperCase(),
+    passwordHash: "x",
+  });
   return user._id.toString() as string;
 }
 async function befriend(a: string, b: string) {
@@ -108,7 +130,9 @@ function photo(id: string, n: number, bytes = 1000) {
 describe("createMomentAction", () => {
   it("answers signed_out with no session, and does not redirect (AC-12)", async () => {
     const id = data.moments.reserveMomentId();
-    expect(await run(input("64b000000000000000000001", id))).toEqual({ status: "signed_out" });
+    expect(await run(input("64b000000000000000000001", id))).toEqual({
+      status: "signed_out",
+    });
   });
 
   it("saves with only a title and a year, author as the only Companion (AC-2)", async () => {
@@ -133,10 +157,18 @@ describe("createMomentAction", () => {
     const me = await person("mee");
     viewerId = me;
     const a = data.moments.reserveMomentId();
-    const bad = await run(input(me, a, { year: "2001", month: "2", day: "31" }));
-    expect(bad).toMatchObject({ status: "error", fields: { date: expect.any(String) } });
+    const bad = await run(
+      input(me, a, { year: "2001", month: "2", day: "31" }),
+    );
+    expect(bad).toMatchObject({
+      status: "error",
+      fields: { date: expect.any(String) },
+    });
     const b = data.moments.reserveMomentId();
-    expect(await run(input(me, b, { year: "1849" }))).toMatchObject({ status: "error", fields: { date: "Enter a year from 1850 to 2100." } });
+    expect(await run(input(me, b, { year: "1849" }))).toMatchObject({
+      status: "error",
+      fields: { date: "Enter a year from 1850 to 2100." },
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
@@ -144,21 +176,46 @@ describe("createMomentAction", () => {
     const me = await person("mee");
     viewerId = me;
     const id = data.moments.reserveMomentId();
-    const result = await run(input(me, id, { title: "x".repeat(121), story: "y".repeat(5001), place: "z".repeat(121) }));
-    expect(result).toMatchObject({ status: "error", fields: { title: expect.any(String), story: expect.any(String), place: expect.any(String) } });
+    const result = await run(
+      input(me, id, {
+        title: "x".repeat(121),
+        story: "y".repeat(5001),
+        place: "z".repeat(121),
+      }),
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      fields: {
+        title: expect.any(String),
+        story: expect.any(String),
+        place: expect.any(String),
+      },
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
   it("refuses a Moment with no photo, title or caption, and allows words only (spec 0014 AC-2, AC-3)", async () => {
     const me = await person("mee");
     viewerId = me;
-    const empty = await run(input(me, data.moments.reserveMomentId(), { title: "   ", story: "  " }));
-    expect(empty).toMatchObject({ status: "error", message: "Add a photo, a title or a caption to share." });
+    const empty = await run(
+      input(me, data.moments.reserveMomentId(), { title: "   ", story: "  " }),
+    );
+    expect(empty).toMatchObject({
+      status: "error",
+      message: "Add a photo, a title or a caption to share.",
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
-    const tooLong = await run(input(me, data.moments.reserveMomentId(), { title: "x".repeat(121) }));
-    expect(tooLong).toMatchObject({ status: "error", fields: { title: "Use 120 characters or fewer." } });
+    const tooLong = await run(
+      input(me, data.moments.reserveMomentId(), { title: "x".repeat(121) }),
+    );
+    expect(tooLong).toMatchObject({
+      status: "error",
+      fields: { title: "Use 120 characters or fewer." },
+    });
     const id = data.moments.reserveMomentId();
-    await run(input(me, id, { title: "", story: "Just words" })).catch(() => undefined);
+    await run(input(me, id, { title: "", story: "Just words" })).catch(
+      () => undefined,
+    );
     expect((await M.Moment.findById(id))?.title).toBe("");
   });
 
@@ -169,16 +226,24 @@ describe("createMomentAction", () => {
     await befriend(me, friend);
     viewerId = me;
 
-    const refused = await run(input(me, data.moments.reserveMomentId(), { companionIds: [stranger] }));
+    const refused = await run(
+      input(me, data.moments.reserveMomentId(), { companionIds: [stranger] }),
+    );
     expect(refused).toMatchObject({ status: "error" });
     expect(await M.Moment.countDocuments()).toBe(0);
 
     const id = data.moments.reserveMomentId();
     await run(input(me, id, { companionIds: [friend] }));
-    expect((await data.moments.getMoment(friend, id)).companions).toHaveLength(2);
+    expect((await data.moments.getMoment(friend, id)).companions).toHaveLength(
+      2,
+    );
     const tagged = { type: "tagged_companion" };
-    expect(await M.Notification.countDocuments({ recipientId: friend, ...tagged })).toBe(1);
-    expect(await M.Notification.countDocuments({ recipientId: me, ...tagged })).toBe(0);
+    expect(
+      await M.Notification.countDocuments({ recipientId: friend, ...tagged }),
+    ).toBe(1);
+    expect(
+      await M.Notification.countDocuments({ recipientId: me, ...tagged }),
+    ).toBe(0);
   });
 
   it("refuses a token for another person or another Moment id", async () => {
@@ -187,9 +252,17 @@ describe("createMomentAction", () => {
     viewerId = me;
     const id = data.moments.reserveMomentId();
     const forOther = reservation.makeReservation(other, id);
-    expect(await run(input(me, id, { token: forOther }))).toMatchObject({ status: "error", message: expect.stringContaining("Start a new Moment") });
-    const wrongId = reservation.makeReservation(me, data.moments.reserveMomentId());
-    expect(await run(input(me, id, { token: wrongId }))).toMatchObject({ status: "error" });
+    expect(await run(input(me, id, { token: forOther }))).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("Start a new Moment"),
+    });
+    const wrongId = reservation.makeReservation(
+      me,
+      data.moments.reserveMomentId(),
+    );
+    expect(await run(input(me, id, { token: wrongId }))).toMatchObject({
+      status: "error",
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
@@ -198,7 +271,9 @@ describe("createMomentAction", () => {
     viewerId = me;
     const id = data.moments.reserveMomentId();
     const old = reservation.makeReservation(me, id, Date.now() - 24 * 3600_000);
-    expect(await run(input(me, id, { token: old }))).toBe(`/moments/${id}?shared=1`);
+    expect(await run(input(me, id, { token: old }))).toBe(
+      `/moments/${id}?shared=1`,
+    );
   });
 
   it("saves photos in the order sent (AC-3)", async () => {
@@ -225,7 +300,9 @@ describe("createMomentAction", () => {
       photoIndex: 1,
     });
     const wrongSize = { ...photo(id, 3), bytes: 999 };
-    expect(await run(input(me, id, { keepsakes: [wrongSize] }))).toMatchObject({ photoIndex: 0 });
+    expect(await run(input(me, id, { keepsakes: [wrongSize] }))).toMatchObject({
+      photoIndex: 0,
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
     expect(await M.Keepsake.countDocuments()).toBe(0);
   });
@@ -235,7 +312,10 @@ describe("createMomentAction", () => {
     viewerId = me;
     const id = data.moments.reserveMomentId();
     const foreign = photo(data.moments.reserveMomentId(), 1);
-    expect(await run(input(me, id, { keepsakes: [foreign] }))).toMatchObject({ status: "error", photoIndex: 0 });
+    expect(await run(input(me, id, { keepsakes: [foreign] }))).toMatchObject({
+      status: "error",
+      photoIndex: 0,
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
@@ -246,7 +326,10 @@ describe("createMomentAction", () => {
     const args = input(me, id, { keepsakes: [photo(id, 1)] });
     expect(await run(args)).toBe(`/moments/${id}?shared=1`);
     expect(await run(args)).toBe(`/moments/${id}?shared=1`);
-    expect(await Promise.all([run(args), run(args)])).toEqual([`/moments/${id}?shared=1`, `/moments/${id}?shared=1`]);
+    expect(await Promise.all([run(args), run(args)])).toEqual([
+      `/moments/${id}?shared=1`,
+      `/moments/${id}?shared=1`,
+    ]);
     expect(await M.Moment.countDocuments()).toBe(1);
     expect(await M.Keepsake.countDocuments()).toBe(1);
   });
@@ -272,12 +355,21 @@ describe("createMomentAction with pending people (AC-9 to AC-11, AC-20)", () => 
     await data.friends.requestFriend(me, pal);
     viewerId = me;
     const id = data.moments.reserveMomentId();
-    expect(await run(input(me, id, { companionIds: [pal] }))).toBe(`/moments/${id}?shared=1`);
+    expect(await run(input(me, id, { companionIds: [pal] }))).toBe(
+      `/moments/${id}?shared=1`,
+    );
     const mine = await data.moments.getMoment(me, id);
     expect(mine.companions.map((c) => c.id)).toEqual([me]);
     expect(mine.pendingPeople.map((p) => p.id)).toEqual([pal]);
-    await expect(data.moments.getMoment(pal, id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(await M.Notification.countDocuments({ recipientId: pal, type: "tagged_companion" })).toBe(0);
+    await expect(data.moments.getMoment(pal, id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(
+      await M.Notification.countDocuments({
+        recipientId: pal,
+        type: "tagged_companion",
+      }),
+    ).toBe(0);
   });
 
   it("moves them to Companions with one notice when they accept, and shows no waiting line to others", async () => {
@@ -292,10 +384,17 @@ describe("createMomentAction with pending people (AC-9 to AC-11, AC-20)", () => 
 
     await data.friends.respondFriend(pal, me, true);
     const moment = await data.moments.getMoment(pal, id);
-    expect(moment.companions.map((c) => c.id).sort()).toEqual([me, other, pal].sort());
+    expect(moment.companions.map((c) => c.id).sort()).toEqual(
+      [me, other, pal].sort(),
+    );
     expect(moment.pendingPeople).toEqual([]);
     expect((await data.moments.getMoment(other, id)).pendingPeople).toEqual([]);
-    expect(await M.Notification.countDocuments({ recipientId: pal, type: "tagged_companion" })).toBe(1);
+    expect(
+      await M.Notification.countDocuments({
+        recipientId: pal,
+        type: "tagged_companion",
+      }),
+    ).toBe(1);
   });
 
   it("names a stranger and a person you only received a request from, and creates nothing", async () => {
@@ -304,8 +403,15 @@ describe("createMomentAction with pending people (AC-9 to AC-11, AC-20)", () => 
     const asked = await person("asked");
     await data.friends.requestFriend(asked, me);
     viewerId = me;
-    const result = await run(input(me, data.moments.reserveMomentId(), { companionIds: [stranger, asked] }));
-    expect(result).toMatchObject({ status: "error", badPeople: [stranger, asked] });
+    const result = await run(
+      input(me, data.moments.reserveMomentId(), {
+        companionIds: [stranger, asked],
+      }),
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      badPeople: [stranger, asked],
+    });
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
@@ -315,7 +421,9 @@ describe("createMomentAction with pending people (AC-9 to AC-11, AC-20)", () => 
     await data.friends.requestFriend(me, pal);
     await data.friends.unfriend(me, pal);
     viewerId = me;
-    const result = await run(input(me, data.moments.reserveMomentId(), { companionIds: [pal] }));
+    const result = await run(
+      input(me, data.moments.reserveMomentId(), { companionIds: [pal] }),
+    );
     expect(result).toMatchObject({ status: "error", badPeople: [pal] });
   });
 });
@@ -326,7 +434,9 @@ describe("deleteMomentAction", () => {
     viewerId = me;
     const id = data.moments.reserveMomentId();
     await run(input(me, id));
-    await expect(actions.deleteMomentAction(id)).rejects.toThrow("REDIRECT:/?deleted=1");
+    await expect(actions.deleteMomentAction(id)).rejects.toThrow(
+      "REDIRECT:/?deleted=1",
+    );
     expect(await M.Moment.countDocuments()).toBe(0);
   });
 
@@ -338,7 +448,9 @@ describe("deleteMomentAction", () => {
     const id = data.moments.reserveMomentId();
     await run(input(me, id, { companionIds: [friend] }));
     viewerId = friend;
-    expect(await actions.deleteMomentAction(id)).toEqual({ message: expect.any(String) });
+    expect(await actions.deleteMomentAction(id)).toEqual({
+      message: expect.any(String),
+    });
     expect(await M.Moment.countDocuments()).toBe(1);
   });
 });
@@ -352,13 +464,127 @@ describe("fullPhotoUrlAction", () => {
     const p = photo(id, 1);
     await run(input(me, id, { keepsakes: [p] }));
 
-    expect(await actions.fullPhotoUrlAction(id, p.key)).toBe(`https://storage.test/${p.key}`);
+    expect(await actions.fullPhotoUrlAction(id, p.key)).toBe(
+      `https://storage.test/${p.key}`,
+    );
     expect(await actions.fullPhotoUrlAction(id, p.thumbKey)).toBeNull();
-    expect(await actions.fullPhotoUrlAction(id, "moments/other/x.jpg")).toBeNull();
+    expect(
+      await actions.fullPhotoUrlAction(id, "moments/other/x.jpg"),
+    ).toBeNull();
 
     viewerId = stranger;
     expect(await actions.fullPhotoUrlAction(id, p.key)).toBeNull();
     viewerId = null;
     expect(await actions.fullPhotoUrlAction(id, p.key)).toBeNull();
+  });
+});
+
+async function runUpdate(
+  args: Parameters<typeof actions.updateMomentAction>[0],
+) {
+  try {
+    return await actions.updateMomentAction(args);
+  } catch (error) {
+    const text = (error as Error).message;
+    if (text.startsWith("REDIRECT:")) return text.slice("REDIRECT:".length);
+    throw error;
+  }
+}
+
+describe("updateMomentAction", () => {
+  it("answers signed_out with no session", async () => {
+    const id = data.moments.reserveMomentId();
+    expect(await runUpdate(input("64b000000000000000000001", id))).toEqual({
+      status: "signed_out",
+    });
+  });
+
+  it("updates fields, reorders/adds/removes photos, and redirects to the Moment with ?edited=1", async () => {
+    const me = await person("mee");
+    const pal = await person("pal");
+    await befriend(me, pal);
+    viewerId = me;
+
+    const id = data.moments.reserveMomentId();
+    const p1 = photo(id, 1);
+    const p2 = photo(id, 2);
+    await run(
+      input(me, id, { title: "First", story: "Old", keepsakes: [p1, p2] }),
+    );
+
+    const p3 = photo(id, 3);
+    expect(
+      await runUpdate(
+        input(me, id, {
+          title: "Edited",
+          story: "New words",
+          place: "Goa",
+          year: "2021",
+          month: "8",
+          day: "15",
+          companionIds: [pal],
+          keepsakes: [p3, p1],
+        }),
+      ),
+    ).toBe(`/moments/${id}?edited=1`);
+
+    const moment = await data.moments.getMoment(me, id);
+    expect(moment.title).toBe("Edited");
+    expect(moment.story).toBe("New words");
+    expect(moment.place).toBe("Goa");
+    expect(moment.eventDate).toBe("2021-08-15");
+    expect(moment.keepsakes.map((k) => k.key)).toEqual([p3.key, p1.key]);
+    expect(moment.companions.map((c) => c.id).sort()).toEqual([me, pal].sort());
+    expect(
+      await M.Notification.countDocuments({
+        recipientId: pal,
+        type: "tagged_companion",
+      }),
+    ).toBe(1);
+  });
+
+  it("refuses a non-author, missing upload, invalid tag, or empty content", async () => {
+    const me = await person("mee");
+    const pal = await person("pal");
+    const stranger = await person("stranger");
+    await befriend(me, pal);
+    viewerId = me;
+
+    const id = data.moments.reserveMomentId();
+    await run(input(me, id, { title: "Mine", companionIds: [pal] }));
+
+    viewerId = pal;
+    expect(
+      await runUpdate(input(pal, id, { title: "Not mine" })),
+    ).toMatchObject({
+      status: "error",
+      message: "This Moment is no longer available.",
+    });
+
+    viewerId = me;
+    expect(
+      await runUpdate(input(me, id, { title: "", story: "", keepsakes: [] })),
+    ).toMatchObject({
+      status: "error",
+      message: "Add a photo, a title or a caption to save.".replace(
+        "save",
+        "share",
+      ),
+    });
+
+    expect(
+      await runUpdate(input(me, id, { companionIds: [stranger] })),
+    ).toMatchObject({
+      status: "error",
+      badPeople: [stranger],
+    });
+
+    const missing = photo(id, 4);
+    objects.delete(missing.key);
+    expect(await runUpdate(input(me, id, { keepsakes: [missing] }))).toEqual({
+      status: "error",
+      message: "Photo 1 didn't finish uploading. Retry or remove it.",
+      photoIndex: 0,
+    });
   });
 });

@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createMomentAction, type CreateResult } from "@/app/actions/moments";
+import {
+  createMomentAction,
+  updateMomentAction,
+  type CreateResult,
+} from "@/app/actions/moments";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -24,6 +28,7 @@ import { LIMITS } from "@/lib/data/rules";
 import {
   formatEventDate,
   precisionNote,
+  toDateParts,
   toEventDate,
   type DateParts,
 } from "@/lib/event-date";
@@ -32,7 +37,7 @@ import type { InviteOutcome } from "@/lib/data/invite-mail";
 import { InviteResults } from "./invite-results";
 import { PeoplePicker, type Chosen, type PickerFriend } from "./people-picker";
 import { PhotoArea, splitPhotos, useFileDrop } from "./photo-area";
-import { usePhotoUploads } from "./use-photo-uploads";
+import { usePhotoUploads, type PhotoTile } from "./use-photo-uploads";
 
 // New Moment as one screen (spec 0014, replacing the two steps of spec 0006): the photo area on the left, the
 // title, caption, who was there, place and date on the right, and Share in a bar that sticks to the bottom.
@@ -52,17 +57,30 @@ function todayParts(): DateParts {
   };
 }
 
+export type EditableMomentData = {
+  title: string;
+  story?: string;
+  eventDate: string;
+  place?: string;
+  people: Chosen[];
+  photos: PhotoTile[];
+  pendingInviteCount?: number;
+};
+
 export function NewMoment({
   momentId: initialId,
   token: initialToken,
   me,
   friends,
+  initial,
 }: {
   momentId: string;
   token: string;
   me: { id: string; displayName: string };
   friends: PickerFriend[];
+  initial?: EditableMomentData;
 }) {
+  const editing = Boolean(initial);
   const router = useRouter();
   // Opened from inside the app, the composer is a sheet over the page you were on (design test).
   const sheet = useSheet();
@@ -72,17 +90,23 @@ export function NewMoment({
     momentId: initialId,
     token: initialToken,
   });
-  const [selectedUid, setSelectedUid] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [story, setStory] = useState("");
-  const [place, setPlace] = useState("");
-  const [people, setPeople] = useState<Chosen[]>([]);
+  const [selectedUid, setSelectedUid] = useState<string | null>(
+    initial?.photos[0]?.uid ?? null,
+  );
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [story, setStory] = useState(initial?.story ?? "");
+  const [place, setPlace] = useState(initial?.place ?? "");
+  const [people, setPeople] = useState<Chosen[]>(initial?.people ?? []);
   // Spec 0020: addresses to invite when the Moment is shared, and the results to show if any could not be sent.
   const [invitees, setInvitees] = useState<string[]>([]);
-  const [inviteResults, setInviteResults] = useState<{ path: string; results: InviteOutcome[] } | null>(null);
+  const [inviteResults, setInviteResults] = useState<{
+    path: string;
+    results: InviteOutcome[];
+  } | null>(null);
   const [badIds, setBadIds] = useState<string[]>([]);
-  // Read from the device clock after the page mounts (spec 0006 AC-6). Until then the row is a placeholder.
-  const [date, setDate] = useState<DateParts | null>(null);
+  const initialDate = initial ? toDateParts(initial.eventDate) : null;
+  // Read from the device clock after the page mounts (spec 0006 AC-6). Until then the row is a placeholder in new mode.
+  const [date, setDate] = useState<DateParts | null>(initialDate);
   const [startDate, setStartDate] = useState<DateParts | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [panel, setPanel] = useState<"who" | null>(null);
@@ -96,7 +120,11 @@ export function NewMoment({
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const banner = useRef<HTMLDivElement>(null);
-  const photos = usePhotoUploads({ momentId, token });
+  const photos = usePhotoUploads({
+    momentId,
+    token,
+    initialTiles: initial?.photos,
+  });
 
   const sharing = status === "sharing";
 
@@ -112,18 +140,28 @@ export function NewMoment({
   useEffect(() => {
     const today = todayParts();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own day must be read after mount, never during the server render
-    setDate(today);
     setStartDate(today);
+    if (!initial) setDate(today);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only read today once on mount
   }, []);
 
-  const dirty =
-    photos.tiles.length > 0 ||
-    title !== "" ||
-    story !== "" ||
-    place !== "" ||
-    people.length > 0 ||
-    invitees.length > 0 ||
-    (date !== null && startDate !== null && !sameDate(date, startDate));
+  const dirty = initial
+    ? title !== initial.title ||
+      story !== (initial.story ?? "") ||
+      place !== (initial.place ?? "") ||
+      (date !== null && initialDate !== null && !sameDate(date, initialDate)) ||
+      invitees.length > 0 ||
+      people.length !== initial.people.length ||
+      people.some((p, i) => p.id !== initial.people[i]?.id) ||
+      photos.tiles.length !== initial.photos.length ||
+      photos.tiles.some((t, i) => t.uid !== initial.photos[i]?.uid)
+    : photos.tiles.length > 0 ||
+      title !== "" ||
+      story !== "" ||
+      place !== "" ||
+      people.length > 0 ||
+      invitees.length > 0 ||
+      (date !== null && startDate !== null && !sameDate(date, startDate));
 
   // Spec 0006 AC-19: closing the tab or reloading asks first. A successful share does not.
   useEffect(() => {
@@ -156,19 +194,22 @@ export function NewMoment({
   const hasContent =
     photos.tiles.length > 0 || title.trim() !== "" || story.trim() !== "";
 
-  // The reason Share cannot be pressed yet, in words (AC-9), in this order.
+  // The reason Share/Save cannot be pressed yet, in words (AC-9), in this order.
+  const verb = editing ? "save" : "share";
   const waiting = !hasContent
-    ? MESSAGES.momentEmpty
+    ? editing
+      ? "Add a photo, a title or a caption to save."
+      : MESSAGES.momentEmpty
     : Object.keys(errors).length > 0
-      ? "Fix the fields above to share."
+      ? `Fix the fields above to ${verb}.`
       : date === null
         ? "Share is waiting for today's date."
         : eventDate === null
-          ? "Enter a year from 1850 to 2100 to share."
+          ? `Enter a year from 1850 to 2100 to ${verb}.`
           : photos.failed > 0
-            ? "Share is waiting: retry or remove the photo that failed."
+            ? `${editing ? "Save" : "Share"} is waiting: retry or remove the photo that failed.`
             : photos.pending > 0
-              ? "Share is waiting for your photos to finish."
+              ? `${editing ? "Save" : "Share"} is waiting for your photos to finish.`
               : null;
 
   function share() {
@@ -188,28 +229,31 @@ export function NewMoment({
     startTransition(async () => {
       let result: CreateResult | undefined;
       let failed = false;
+      const payload = {
+        id: momentId,
+        token,
+        title,
+        year: date.year,
+        month: date.month,
+        day: date.day,
+        story,
+        place,
+        companionIds: people.map((p) => p.id),
+        inviteEmails: invitees,
+        keepsakes: photos.tiles.map((t) => ({
+          key: t.key!,
+          thumbKey: t.thumbKey!,
+          width: t.width!,
+          height: t.height!,
+          bytes: t.bytes!,
+        })),
+      };
       try {
-        result = await createMomentAction({
-          id: momentId,
-          token,
-          title,
-          year: date.year,
-          month: date.month,
-          day: date.day,
-          story,
-          place,
-          companionIds: people.map((p) => p.id),
-          inviteEmails: invitees,
-          keepsakes: photos.tiles.map((t) => ({
-            key: t.key!,
-            thumbKey: t.thumbKey!,
-            width: t.width!,
-            height: t.height!,
-            bytes: t.bytes!,
-          })),
-        });
+        result = editing
+          ? await updateMomentAction(payload)
+          : await createMomentAction(payload);
       } catch (error) {
-        // A successful share ends in redirect(), which surfaces here as a NEXT_REDIRECT error whose
+        // A successful share/save ends in redirect(), which surfaces here as a NEXT_REDIRECT error whose
         // digest holds the address. That is success, so follow it and show nothing.
         const digest = (error as { digest?: unknown })?.digest;
         if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT;")) {
@@ -219,6 +263,7 @@ export function NewMoment({
           if (target?.startsWith("/")) {
             // In the sheet: slide it away, then swap /new in history for the Hearth, so Back skips the composer.
             if (sheet) sheet.close(() => router.replace(target));
+            else if (editing) router.replace(target);
             else router.push(target, { transitionTypes: ["sheet-down"] });
           }
           return;
@@ -230,12 +275,16 @@ export function NewMoment({
         else {
           // Type and message only: never the token, links or what the person typed.
           console.error(
-            "share failed",
+            editing ? "update failed" : "share failed",
             error instanceof Error
               ? `${error.name}: ${error.message}`
               : "unknown",
           );
-          setMessage("Could not share. Check your connection and try again.");
+          setMessage(
+            editing
+              ? "Could not save. Check your connection and try again."
+              : "Could not share. Check your connection and try again.",
+          );
           failed = true;
         }
       }
@@ -244,8 +293,13 @@ export function NewMoment({
       if (result?.status === "shared") {
         // Spec 0020 AC-12: the Moment is saved. Go on at once when every invite was sent; otherwise show which were not.
         setStatus("shared");
-        if (result.inviteResults.every((r) => r.status === "sent")) goAfterShare(result.path);
-        else setInviteResults({ path: result.path, results: result.inviteResults });
+        if (result.inviteResults.every((r) => r.status === "sent"))
+          goAfterShare(result.path);
+        else
+          setInviteResults({
+            path: result.path,
+            results: result.inviteResults,
+          });
         return;
       }
       if (result?.status === "signed_out") {
@@ -272,18 +326,25 @@ export function NewMoment({
     });
   }
 
-  /** Away from the composer after a share: slide the sheet down, or go back to the Album. */
+  /** Away from the composer after a share/save: slide the sheet down, or go to the target. */
   function goAfterShare(target: string) {
     if (!target.startsWith("/")) return;
     // In the sheet: slide it away, then swap /new in history for the Album, so Back skips the composer.
     if (sheet) sheet.close(() => router.replace(target));
+    else if (editing) router.replace(target);
     else router.push(target, { transitionTypes: ["sheet-down"] });
+  }
+
+  function exitTarget() {
+    if (sheet) sheet.close();
+    else if (editing)
+      router.push(`/moments/${momentId}`, { transitionTypes: ["nav-back"] });
+    else router.push("/", { transitionTypes: ["sheet-down"] });
   }
 
   function leave() {
     if (dirty) setConfirmCancel(true);
-    else if (sheet) sheet.close();
-    else router.push("/", { transitionTypes: ["sheet-down"] });
+    else exitTarget();
   }
 
   const partial = precisionNote(eventDate);
@@ -302,7 +363,12 @@ export function NewMoment({
     : "Only you will see this until you add people";
 
   if (inviteResults) {
-    return <InviteResults results={inviteResults.results} onDone={() => goAfterShare(inviteResults.path)} />;
+    return (
+      <InviteResults
+        results={inviteResults.results}
+        onDone={() => goAfterShare(inviteResults.path)}
+      />
+    );
   }
 
   return (
@@ -358,7 +424,7 @@ export function NewMoment({
           Cancel
         </button>
         <h1 className="justify-self-center text-sm font-semibold">
-          New Moment
+          {editing ? "Edit Moment" : "New Moment"}
         </h1>
         <span />
       </header>
@@ -383,8 +449,9 @@ export function NewMoment({
                 </a>
               }
             >
-              You were signed out. Sign in in a new tab, then press Share again.
-              Nothing you typed is lost.
+              You were signed out. Sign in in a new tab, then press{" "}
+              {editing ? "Save changes" : "Share"} again. Nothing you typed is
+              lost.
             </Banner>
           ) : (
             <Banner tone="danger">{message}</Banner>
@@ -622,7 +689,13 @@ export function NewMoment({
           disabled={waiting !== null}
           className="min-h-12 w-full rounded-full text-sm font-semibold"
         >
-          {sharing ? "Sharing…" : "Share Moment"}
+          {sharing
+            ? editing
+              ? "Saving…"
+              : "Sharing…"
+            : editing
+              ? "Save changes"
+              : "Share Moment"}
         </Button>
       </div>
 
@@ -642,6 +715,7 @@ export function NewMoment({
           badIds={badIds}
           invitees={invitees}
           onInviteesChange={setInvitees}
+          reservedSlots={initial?.pendingInviteCount ?? 0}
         />
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <LockIcon className="size-3.5 shrink-0" />
@@ -679,9 +753,13 @@ export function NewMoment({
       <Dialog
         open={confirmCancel}
         onClose={() => setConfirmCancel(false)}
-        title="Leave without sharing?"
+        title={editing ? "Discard changes?" : "Leave without sharing?"}
       >
-        <p className="text-muted">What you added will be lost.</p>
+        <p className="text-muted">
+          {editing
+            ? "Changes you made will not be saved."
+            : "What you added will be lost."}
+        </p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
             Keep editing
@@ -690,11 +768,10 @@ export function NewMoment({
             variant="danger"
             onClick={() => {
               setConfirmCancel(false);
-              if (sheet) sheet.close();
-              else router.push("/", { transitionTypes: ["sheet-down"] });
+              exitTarget();
             }}
           >
-            Leave
+            {editing ? "Discard" : "Leave"}
           </Button>
         </div>
       </Dialog>

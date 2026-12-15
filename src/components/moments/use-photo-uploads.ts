@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { LIMITS } from "@/lib/data/rules";
-import { PrepareError, preparePhoto, PREPARE_MESSAGES } from "@/lib/photo-prepare";
+import {
+  PrepareError,
+  preparePhoto,
+  PREPARE_MESSAGES,
+} from "@/lib/photo-prepare";
 
 // The photo list of New Moment (spec 0006 AC-2, AC-3, AC-13 to AC-15). Each photo moves
 // preparing -> uploading -> ready, or to failed (and back to uploading on Retry).
@@ -36,12 +40,21 @@ export const UPLOAD_MESSAGES = {
   rejected: "This photo can't be uploaded. Remove it and try another.",
   tooMany: "Too many uploads just now. Wait a few minutes, then press Retry.",
   network: "Upload failed. Check your connection and press Retry.",
-  refused: "Upload was refused. Press Retry. If it keeps happening, tell the person who runs Moments.",
+  refused:
+    "Upload was refused. Press Retry. If it keeps happening, tell the person who runs Moments.",
 } as const;
 
 type Action =
   | { type: "add"; tiles: PhotoTile[] }
-  | { type: "prepared"; uid: string; previewUrl: string; stripUrl: string; width: number; height: number; bytes: number }
+  | {
+      type: "prepared";
+      uid: string;
+      previewUrl: string;
+      stripUrl: string;
+      width: number;
+      height: number;
+      bytes: number;
+    }
   | { type: "progress"; uid: string; percent: number }
   | { type: "uploaded"; uid: string; key: string; thumbKey: string }
   | { type: "failed"; uid: string; error: string }
@@ -50,7 +63,11 @@ type Action =
   | { type: "reorder"; uid: string; to: number };
 
 /** Moves one photo to position `to` (from 0). Out of range or unchanged returns the same list. AC-25. */
-export function reorderTiles(tiles: PhotoTile[], uid: string, to: number): PhotoTile[] {
+export function reorderTiles(
+  tiles: PhotoTile[],
+  uid: string,
+  to: number,
+): PhotoTile[] {
   const from = tiles.findIndex((t) => t.uid === uid);
   if (from < 0 || to < 0 || to >= tiles.length || to === from) return tiles;
   const next = [...tiles];
@@ -60,7 +77,8 @@ export function reorderTiles(tiles: PhotoTile[], uid: string, to: number): Photo
 }
 
 function reducer(tiles: PhotoTile[], action: Action): PhotoTile[] {
-  const patch = (uid: string, change: Partial<PhotoTile>) => tiles.map((t) => (t.uid === uid ? { ...t, ...change } : t));
+  const patch = (uid: string, change: Partial<PhotoTile>) =>
+    tiles.map((t) => (t.uid === uid ? { ...t, ...change } : t));
   switch (action.type) {
     case "add":
       return [...tiles, ...action.tiles];
@@ -77,11 +95,21 @@ function reducer(tiles: PhotoTile[], action: Action): PhotoTile[] {
     case "progress":
       return patch(action.uid, { percent: action.percent });
     case "uploaded":
-      return patch(action.uid, { status: "ready", percent: 100, key: action.key, thumbKey: action.thumbKey, error: undefined });
+      return patch(action.uid, {
+        status: "ready",
+        percent: 100,
+        key: action.key,
+        thumbKey: action.thumbKey,
+        error: undefined,
+      });
     case "failed":
       return patch(action.uid, { status: "failed", error: action.error });
     case "retry":
-      return patch(action.uid, { status: action.status, percent: 0, error: undefined });
+      return patch(action.uid, {
+        status: action.status,
+        percent: 0,
+        error: undefined,
+      });
     case "remove":
       return tiles.filter((t) => t.uid !== action.uid);
     case "reorder":
@@ -90,8 +118,9 @@ function reducer(tiles: PhotoTile[], action: Action): PhotoTile[] {
 }
 
 function revokeUrls(tile: PhotoTile) {
-  if (tile.previewUrl) URL.revokeObjectURL(tile.previewUrl);
-  if (tile.stripUrl) URL.revokeObjectURL(tile.stripUrl);
+  if (tile.previewUrl?.startsWith("blob:"))
+    URL.revokeObjectURL(tile.previewUrl);
+  if (tile.stripUrl?.startsWith("blob:")) URL.revokeObjectURL(tile.stripUrl);
 }
 
 class UploadError extends Error {
@@ -118,22 +147,32 @@ type Internal = {
 const MAX_IN_FLIGHT = 3;
 const PUT_TIMEOUT_MS = 5 * 60 * 1000;
 
-function put(it: Internal, url: string, body: Blob, onProgress?: (percent: number) => void): Promise<void> {
+function put(
+  it: Internal,
+  url: string,
+  body: Blob,
+  onProgress?: (percent: number) => void,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     it.xhrs.add(xhr);
     xhr.open("PUT", url);
     // These two are part of the signed link, so they must be sent exactly as signed.
     xhr.setRequestHeader("Content-Type", "image/jpeg");
-    xhr.setRequestHeader("Cache-Control", "private, max-age=31536000, immutable");
+    xhr.setRequestHeader(
+      "Cache-Control",
+      "private, max-age=31536000, immutable",
+    );
     xhr.timeout = PUT_TIMEOUT_MS;
     xhr.upload.onprogress = (event) => {
-      if (onProgress && event.lengthComputable) onProgress((event.loaded / event.total) * 100);
+      if (onProgress && event.lengthComputable)
+        onProgress((event.loaded / event.total) * 100);
     };
     xhr.onload = () => {
       it.xhrs.delete(xhr);
       if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else if (xhr.status === 403) reject(new UploadError(UPLOAD_MESSAGES.refused, true));
+      else if (xhr.status === 403)
+        reject(new UploadError(UPLOAD_MESSAGES.refused, true));
       else reject(new UploadError(UPLOAD_MESSAGES.network, true));
     };
     xhr.onerror = xhr.ontimeout = () => {
@@ -148,8 +187,16 @@ function put(it: Internal, url: string, body: Blob, onProgress?: (percent: numbe
   });
 }
 
-export function usePhotoUploads({ momentId, token }: { momentId: string; token: string }) {
-  const [tiles, dispatch] = useReducer(reducer, [] as PhotoTile[]);
+export function usePhotoUploads({
+  momentId,
+  token,
+  initialTiles = [],
+}: {
+  momentId: string;
+  token: string;
+  initialTiles?: PhotoTile[];
+}) {
+  const [tiles, dispatch] = useReducer(reducer, initialTiles);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const internals = useRef(new Map<string, Internal>());
@@ -167,20 +214,42 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
         response = await fetch("/api/uploads/sign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ momentId, token, size: it.main!.size, thumbSize: it.thumb!.size }),
+          body: JSON.stringify({
+            momentId,
+            token,
+            size: it.main!.size,
+            thumbSize: it.thumb!.size,
+          }),
         });
       } catch {
         throw new UploadError(UPLOAD_MESSAGES.network, true);
       }
-      if (response.status === 401) throw new UploadError(UPLOAD_MESSAGES.signedOut, false);
-      if (response.status === 403) throw new UploadError(UPLOAD_MESSAGES.expired, false);
-      if (response.status === 422) throw new UploadError(UPLOAD_MESSAGES.rejected, false);
-      if (response.status === 429) throw new UploadError(UPLOAD_MESSAGES.tooMany, false);
+      if (response.status === 401)
+        throw new UploadError(UPLOAD_MESSAGES.signedOut, false);
+      if (response.status === 403)
+        throw new UploadError(UPLOAD_MESSAGES.expired, false);
+      if (response.status === 422)
+        throw new UploadError(UPLOAD_MESSAGES.rejected, false);
+      if (response.status === 429)
+        throw new UploadError(UPLOAD_MESSAGES.tooMany, false);
       // A redirect or an HTML page means the session is gone.
-      if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) {
-        throw new UploadError(response.redirected ? UPLOAD_MESSAGES.signedOut : UPLOAD_MESSAGES.network, !response.redirected);
+      if (
+        !response.ok ||
+        !(response.headers.get("content-type") ?? "").includes("json")
+      ) {
+        throw new UploadError(
+          response.redirected
+            ? UPLOAD_MESSAGES.signedOut
+            : UPLOAD_MESSAGES.network,
+          !response.redirected,
+        );
       }
-      return (await response.json()) as { key: string; thumbKey: string; putUrl: string; thumbPutUrl: string };
+      return (await response.json()) as {
+        key: string;
+        thumbKey: string;
+        putUrl: string;
+        thumbPutUrl: string;
+      };
     },
     [momentId, token],
   );
@@ -196,14 +265,24 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
             // New links on every try (new keys), so a half written file is simply left behind.
             const links = await sign(it);
             if (it.removed) return;
-            await put(it, links.putUrl, it.main, (percent) => dispatch({ type: "progress", uid, percent }));
+            await put(it, links.putUrl, it.main, (percent) =>
+              dispatch({ type: "progress", uid, percent }),
+            );
             await put(it, links.thumbPutUrl, it.thumb);
             if (it.removed) return;
-            dispatch({ type: "uploaded", uid, key: links.key, thumbKey: links.thumbKey });
+            dispatch({
+              type: "uploaded",
+              uid,
+              key: links.key,
+              thumbKey: links.thumbKey,
+            });
             return;
           } catch (error) {
             if (it.removed) return;
-            const known = error instanceof UploadError ? error : new UploadError(UPLOAD_MESSAGES.network, true);
+            const known =
+              error instanceof UploadError
+                ? error
+                : new UploadError(UPLOAD_MESSAGES.network, true);
             if (known.retryable && attempt === 0) continue;
             dispatch({ type: "failed", uid, error: known.message });
             return;
@@ -237,7 +316,14 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
       });
     } catch (error) {
       if (!it.removed) {
-        dispatch({ type: "failed", uid, error: error instanceof PrepareError ? error.message : PREPARE_MESSAGES.unreadable });
+        dispatch({
+          type: "failed",
+          uid,
+          error:
+            error instanceof PrepareError
+              ? error.message
+              : PREPARE_MESSAGES.unreadable,
+        });
       }
     } finally {
       preparing.current = false;
@@ -248,7 +334,11 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
   // The queue: runs after every change.
   useEffect(() => {
     if (!preparing.current) {
-      const next = tiles.find((t) => t.status === "preparing" && !internals.current.get(t.uid)?.prepStarted);
+      const next = tiles.find(
+        (t) =>
+          t.status === "preparing" &&
+          !internals.current.get(t.uid)?.prepStarted,
+      );
       const it = next && internals.current.get(next.uid);
       if (next && it) {
         it.prepStarted = true;
@@ -295,8 +385,19 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
     if (take.length === 0) return;
     const added = take.map((file): PhotoTile => {
       const uid = crypto.randomUUID();
-      internals.current.set(uid, { file, xhrs: new Set(), prepStarted: false, uploadStarted: false, removed: false });
-      return { uid, name: file.name || "Photo", status: "preparing", percent: 0 };
+      internals.current.set(uid, {
+        file,
+        xhrs: new Set(),
+        prepStarted: false,
+        uploadStarted: false,
+        removed: false,
+      });
+      return {
+        uid,
+        name: file.name || "Photo",
+        status: "preparing",
+        percent: 0,
+      };
     });
     dispatch({ type: "add", tiles: added });
   }, []);
@@ -306,7 +407,11 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
     if (!it) return;
     it.uploadStarted = false;
     if (!it.main) it.prepStarted = false;
-    dispatch({ type: "retry", uid, status: it.main ? "uploading" : "preparing" });
+    dispatch({
+      type: "retry",
+      uid,
+      status: it.main ? "uploading" : "preparing",
+    });
   }, []);
 
   const remove = useCallback((uid: string) => {
@@ -323,7 +428,10 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
     setTick((n) => n + 1);
   }, []);
 
-  const reorder = useCallback((uid: string, to: number) => dispatch({ type: "reorder", uid, to }), []);
+  const reorder = useCallback(
+    (uid: string, to: number) => dispatch({ type: "reorder", uid, to }),
+    [],
+  );
 
   /** The save found photo number `index` (from 0) missing in storage: let the person retry it. */
   const markMissing = useCallback((index: number, message: string) => {
@@ -334,8 +442,20 @@ export function usePhotoUploads({ momentId, token }: { momentId: string; token: 
     dispatch({ type: "failed", uid: tile.uid, error: message });
   }, []);
 
-  const pending = tiles.filter((t) => t.status === "preparing" || t.status === "uploading").length;
+  const pending = tiles.filter(
+    (t) => t.status === "preparing" || t.status === "uploading",
+  ).length;
   const failed = tiles.filter((t) => t.status === "failed").length;
 
-  return { tiles, notice, add, retry, remove, reorder, markMissing, pending, failed };
+  return {
+    tiles,
+    notice,
+    add,
+    retry,
+    remove,
+    reorder,
+    markMissing,
+    pending,
+    failed,
+  };
 }

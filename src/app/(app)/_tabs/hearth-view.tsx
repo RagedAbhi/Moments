@@ -14,7 +14,7 @@ import { describePosts } from "@/lib/data/feed";
 import { listHearth } from "@/lib/data/moments";
 import { LIMITS } from "@/lib/data/rules";
 import { getOwnFullName } from "@/lib/data/users";
-import { toFeedPosts } from "@/lib/hearth";
+import { attachPhotoAccents, toFeedPosts } from "@/lib/hearth";
 import { MESSAGES } from "@/lib/messages";
 import { verifySession } from "@/lib/session";
 
@@ -51,9 +51,8 @@ async function Hearth({
     listHearth(viewer.id, null, LIMITS.feedPageSize),
     getOwnFullName(viewer.id),
   ]);
-  const posts = await toFeedPosts(
-    viewer.id,
-    await describePosts(viewer.id, page.moments),
+  const posts = await attachPhotoAccents(
+    await toFeedPosts(viewer.id, await describePosts(viewer.id, page.moments)),
   );
   const me = {
     id: viewer.id,

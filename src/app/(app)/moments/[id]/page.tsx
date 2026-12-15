@@ -1,5 +1,6 @@
 import { PageLoader } from "@/components/ui/page-loader";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Reveal } from "@/components/shell/page-motion";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -12,6 +13,8 @@ import { MomentPost } from "@/components/post/moment-post";
 import { UrlToast } from "@/components/moments/url-toast";
 import { PageContainer } from "@/components/shell/page-container";
 import { Avatar } from "@/components/ui/avatar";
+import { buttonClass } from "@/components/ui/button";
+import { EditIcon } from "@/components/ui/icons";
 import type { EchoAccess } from "@/lib/data/echoes";
 import { isDataError } from "@/lib/data/errors";
 import { describePosts } from "@/lib/data/feed";
@@ -26,9 +29,7 @@ export const metadata: Metadata = { title: "Moment" };
 
 export default function MomentPage(props: PageProps<"/moments/[id]">) {
   return (
-    <Suspense
-      fallback={<PageLoader />}
-    >
+    <Suspense fallback={<PageLoader />}>
       <Reveal>
         <Moment {...props} />
       </Reveal>
@@ -39,7 +40,7 @@ export default function MomentPage(props: PageProps<"/moments/[id]">) {
 async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
   const viewer = await verifySession();
   const { id } = await params;
-  const { shared } = await searchParams;
+  const { shared, edited } = await searchParams;
 
   // The author opening a Moment also settles any pending tag a failed update left behind (spec 0006).
   await repairPendingTags(viewer.id);
@@ -81,13 +82,24 @@ async function Moment({ params, searchParams }: PageProps<"/moments/[id]">) {
       <div className="flex items-center justify-between">
         <BackButton />
         {moment.authorId === viewer.id ? (
-          <DeleteMoment
-            id={moment.id}
-            title={momentLabel(moment.title, moment.eventDate)}
-          />
+          <div className="flex items-center gap-1">
+            <Link
+              href={`/moments/${moment.id}/edit`}
+              transitionTypes={["nav-forward"]}
+              aria-label="Edit this Moment"
+              className={buttonClass("ghost", true)}
+            >
+              <EditIcon className="size-5" />
+            </Link>
+            <DeleteMoment
+              id={moment.id}
+              title={momentLabel(moment.title, moment.eventDate)}
+            />
+          </div>
         ) : null}
       </div>
       {shared === "1" ? <UrlToast message={MESSAGES.momentShared} /> : null}
+      {edited === "1" ? <UrlToast message={MESSAGES.momentUpdated} /> : null}
 
       <MomentPost post={post} viewer={me}>
         <MomentTabs

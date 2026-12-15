@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bouncesSignedIn, isWelcomePath, sendsToWelcome } from "./proxy-rules";
 
-const bounces = (path: string, query = "") => bouncesSignedIn(path, new URLSearchParams(query));
+const bounces = (path: string, query = "") =>
+  bouncesSignedIn(path, new URLSearchParams(query));
 
 describe("bouncesSignedIn (spec 0005 AC-8)", () => {
   it("still sends a signed in person away from sign in and sign up", () => {
@@ -38,11 +39,16 @@ describe("handlesOwnSession (spec 0006 AC-12)", () => {
     expect(handlesOwnSession("/api/uploads/sign", "POST", false)).toBe(true);
   });
 
-  it("lets only Server Action POSTs to /new through", () => {
+  it("lets only Server Action POSTs to /new and /moments/[id]/edit through", () => {
     expect(handlesOwnSession("/api/cron/purge", "GET", false)).toBe(true); // spec 0026: a bearer secret, no cookie
     expect(handlesOwnSession("/new", "POST", true)).toBe(true);
     expect(handlesOwnSession("/new", "GET", false)).toBe(false);
     expect(handlesOwnSession("/new", "POST", false)).toBe(false);
+    expect(handlesOwnSession("/moments/abc123/edit", "POST", true)).toBe(true);
+    expect(handlesOwnSession("/moments/abc123/edit", "GET", false)).toBe(false);
+    expect(handlesOwnSession("/moments/abc123/edit", "POST", false)).toBe(
+      false,
+    );
     expect(handlesOwnSession("/circle", "POST", true)).toBe(false);
     expect(handlesOwnSession("/api/other", "POST", false)).toBe(false);
   });

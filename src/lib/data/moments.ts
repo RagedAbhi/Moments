@@ -1,7 +1,9 @@
 import "server-only";
 import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
+import { deleteObjects } from "@/lib/storage";
 import { Echo, type EchoDoc } from "@/models/echo";
+import { Invite } from "@/models/invite";
 import { Keepsake } from "@/models/keepsake";
 import { Moment, type MomentDoc } from "@/models/moment";
 import { User } from "@/models/user";
@@ -40,6 +42,7 @@ export type MomentView = {
   /** People who liked it, newest like first (spec 0010). */
   likedBy: PersonView[];
   createdAt: Date;
+  updatedAt?: Date;
   /** The Moment's own photos in the order they were saved. An Echo's photos come with the Echo. */
   keepsakes: KeepsakeView[];
 };
@@ -60,6 +63,11 @@ export type MomentDetail = MomentView & {
   pendingPeople: PersonView[];
 };
 
+export type EditableMoment = MomentView & {
+  pendingPeople: PersonView[];
+  pendingInviteCount: number;
+};
+
 export type PinMomentInput = {
   /** From `reserveMomentId`, so the photo keys could already contain it. */
   id: string;
@@ -74,6 +82,8 @@ export type PinMomentInput = {
   companionIds?: string[];
   keepsakes?: KeepsakeInput[];
 };
+
+export type UpdateMomentInput = PinMomentInput;
 
 /** The server creates the id before photos upload so storage keys can contain it. Nothing is stored yet. */
 export function reserveMomentId(): string {
@@ -96,42 +106,10 @@ export async function pinMoment(
   if (!momentId)
     throw new DataError("INVALID_MOMENT", "Moment id is not valid.");
 
-  const title = typeof input.title === "string" ? input.title.trim() : "";
-  if (title.length > LIMITS.titleMax)
-    throw new DataError("INVALID_MOMENT", "Title is too long.");
-
-  const story = optionalText(
-    input.story,
-    LIMITS.storyMax,
-    "story",
-    "INVALID_MOMENT",
+  const { title, story, place, date, keepsakes } = parseMomentFields(
+    momentId,
+    input,
   );
-  const place = optionalText(
-    input.place,
-    LIMITS.placeMax,
-    "place",
-    "INVALID_MOMENT",
-  );
-
-  const date =
-    typeof input.eventDate === "string"
-      ? parseEventDate(input.eventDate)
-      : null;
-  if (!date)
-    throw new DataError("INVALID_MOMENT", "Event date is not a real date.");
-
-  const keepsakes = validateKeepsakes(
-    input.keepsakes ?? [],
-    LIMITS.momentKeepsakesMax,
-    (key) => isMomentKeepsakeKey(key, momentId.toString()),
-  );
-
-  // Spec 0014 AC-2: a Moment needs a photo, a title or a caption. A date or tagged people alone do not count.
-  if (title === "" && !story && keepsakes.length === 0)
-    throw new DataError(
-      "MOMENT_EMPTY",
-      "A Moment needs a photo, a title or a caption.",
-    );
 
   await connectDb();
   const { companionIds, pendingCompanionIds } = await resolveTags(
@@ -185,6 +163,181 @@ export async function pinMoment(
       })),
     now,
   );
+
+  const [view] = await hydrate([(await Moment.findById(momentId).lean())!]);
+  return view;
+}
+
+/**
+ * Author-only read for the Edit Moment page. Refuses anyone else with NOT_FOUND and skips Echoes.
+ */
+export async function getEditableMoment(
+  viewerId: string,
+  momentId: string,
+): Promise<EditableMoment> {
+  const viewer = parseObjectId(viewerId);
+  const id = parseObjectId(momentId);
+  if (!viewer || !id) throw new DataError("NOT_FOUND");
+
+  await connectDb();
+  const moment = await Moment.findOne({ _id: id, authorId: viewer }).lean();
+  if (!moment) throw new DataError("NOT_FOUND");
+
+  const [view] = await hydrate([moment]);
+  const [pendingPeople, pendingInviteCount] = await Promise.all([
+    namePeople(moment.pendingCompanionIds ?? []),
+    (moment.pendingInviteIds?.length ?? 0) > 0
+      ? Invite.countDocuments({
+          _id: { $in: moment.pendingInviteIds },
+          usedAt: null,
+          cancelledAt: null,
+          expiresAt: { $gt: new Date() },
+        })
+      : 0,
+  ]);
+  return { ...view, pendingPeople, pendingInviteCount };
+}
+
+/**
+ * Author-only update of a posted Moment's title, caption, date, place, Companions and Keepsakes.
+ * Anyone else or a missing Moment gets NOT_FOUND. Existing Companions who are no longer friends
+ * stay allowed unless removed; newly tagged friends receive a `tagged_companion` notification.
+ */
+export async function updateMoment(
+  viewerId: string,
+  input: UpdateMomentInput,
+): Promise<MomentView> {
+  const authorId = parseObjectId(viewerId);
+  const momentId = parseObjectId(input.id);
+  if (!authorId || !momentId) throw new DataError("NOT_FOUND");
+
+  const { title, story, place, date, keepsakes } = parseMomentFields(
+    momentId,
+    input,
+  );
+
+  await connectDb();
+  const existing = await Moment.findOne({ _id: momentId, authorId }).lean();
+  if (!existing) throw new DataError("NOT_FOUND");
+
+  const existingCompanionSet = new Set(existing.companionIds.map(String));
+  const { companionIds, pendingCompanionIds } = await resolveUpdateTags(
+    authorId,
+    existingCompanionSet,
+    existing.pendingInviteIds ?? [],
+    input.companionIds,
+  );
+
+  const existingKeepsakes = await Keepsake.find({ momentId, echoId: null })
+    .sort({ _id: 1 })
+    .lean();
+  const existingByKey = new Map(existingKeepsakes.map((k) => [k.key, k]));
+  const newKeepsakes: KeepsakeInput[] = [];
+  for (const k of keepsakes) {
+    const prev = existingByKey.get(k.key);
+    if (prev) {
+      if (
+        prev.thumbKey !== k.thumbKey ||
+        prev.width !== k.width ||
+        prev.height !== k.height ||
+        prev.bytes !== k.bytes
+      ) {
+        throw new DataError(
+          "INVALID_KEEPSAKE",
+          "A photo's key or size is not valid here.",
+        );
+      }
+    } else {
+      newKeepsakes.push(k);
+    }
+  }
+
+  // Verify any newly added uploads before touching MongoDB.
+  await assertObjectsMatch(newKeepsakes);
+
+  const now = new Date();
+  const prefixSame =
+    keepsakes.length >= existingKeepsakes.length &&
+    existingKeepsakes.every((ek, idx) => keepsakes[idx]?.key === ek.key);
+
+  if (prefixSame) {
+    await insertKeepsakes({
+      momentId,
+      echoId: null,
+      uploaderId: authorId,
+      keepsakes: newKeepsakes,
+      createdAt: now,
+    });
+  } else {
+    await Keepsake.deleteMany({
+      _id: { $in: existingKeepsakes.map((k) => k._id) },
+    });
+    try {
+      await insertKeepsakes({
+        momentId,
+        echoId: null,
+        uploaderId: authorId,
+        keepsakes,
+        createdAt: now,
+      });
+    } catch (error) {
+      if (existingKeepsakes.length > 0) {
+        await Keepsake.collection
+          .insertMany(existingKeepsakes as never)
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  const nextCompanionSet = new Set(companionIds.map(String));
+  const nextLikedByIds = (existing.likedByIds ?? []).filter((id) =>
+    nextCompanionSet.has(id.toString()),
+  );
+  const setFields: Record<string, unknown> = {
+    title,
+    eventDate: date.eventDate,
+    eventSortKey: date.eventSortKey,
+    companionIds,
+    pendingCompanionIds,
+    likedByIds: nextLikedByIds,
+    updatedAt: now,
+  };
+  const unsetFields: Record<string, 1> = {};
+  if (story !== undefined) setFields.story = story;
+  else unsetFields.story = 1;
+  if (place !== undefined) setFields.place = place;
+  else unsetFields.place = 1;
+
+  await Moment.updateOne(
+    { _id: momentId, authorId },
+    Object.keys(unsetFields).length > 0
+      ? { $set: setFields, $unset: unsetFields }
+      : { $set: setFields },
+  );
+
+  // Best-effort cleanup of storage objects for photos removed during edit.
+  const keptKeys = new Set(keepsakes.map((k) => k.key));
+  const removedKeys = existingKeepsakes
+    .filter((ek) => !keptKeys.has(ek.key))
+    .flatMap((ek) => [ek.key, ek.thumbKey]);
+  if (removedKeys.length > 0) await deleteObjects(removedKeys);
+
+  // Notify only newly added Companions (not existing ones or the author).
+  const addedCompanions = companionIds.filter(
+    (id) => !id.equals(authorId) && !existingCompanionSet.has(id.toString()),
+  );
+  if (addedCompanions.length > 0) {
+    await notify(
+      addedCompanions.map((recipientId) => ({
+        recipientId,
+        type: "tagged_companion" as const,
+        actorId: authorId,
+        momentId,
+      })),
+      now,
+    );
+  }
 
   const [view] = await hydrate([(await Moment.findById(momentId).lean())!]);
   return view;
@@ -398,6 +551,122 @@ export async function deleteMoment(
 
 // ---------------------------------------------------------------------------------------------
 
+function parseMomentFields(
+  momentId: Types.ObjectId,
+  input: {
+    title: string;
+    eventDate: string;
+    story?: string;
+    place?: string;
+    keepsakes?: KeepsakeInput[];
+  },
+) {
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  if (title.length > LIMITS.titleMax)
+    throw new DataError("INVALID_MOMENT", "Title is too long.");
+
+  const story = optionalText(
+    input.story,
+    LIMITS.storyMax,
+    "story",
+    "INVALID_MOMENT",
+  );
+  const place = optionalText(
+    input.place,
+    LIMITS.placeMax,
+    "place",
+    "INVALID_MOMENT",
+  );
+
+  const date =
+    typeof input.eventDate === "string"
+      ? parseEventDate(input.eventDate)
+      : null;
+  if (!date)
+    throw new DataError("INVALID_MOMENT", "Event date is not a real date.");
+
+  const keepsakes = validateKeepsakes(
+    input.keepsakes ?? [],
+    LIMITS.momentKeepsakesMax,
+    (key) => isMomentKeepsakeKey(key, momentId.toString()),
+  );
+
+  // Spec 0014 AC-2: a Moment needs a photo, a title or a caption. A date or tagged people alone do not count.
+  if (title === "" && !story && keepsakes.length === 0)
+    throw new DataError(
+      "MOMENT_EMPTY",
+      "A Moment needs a photo, a title or a caption.",
+    );
+
+  return { title, story, place, date, keepsakes };
+}
+
+async function resolveUpdateTags(
+  author: Types.ObjectId,
+  existingCompanionSet: Set<string>,
+  pendingInviteIds: Types.ObjectId[],
+  requested: unknown,
+): Promise<{
+  companionIds: Types.ObjectId[];
+  pendingCompanionIds: Types.ObjectId[];
+}> {
+  if (requested === undefined || requested === null)
+    return { companionIds: [author], pendingCompanionIds: [] };
+  if (!Array.isArray(requested))
+    throw new DataError("INVALID_MOMENT", "Shared with must be a list.");
+
+  const keptCompanions: Types.ObjectId[] = [];
+  const seenKept = new Set<string>();
+  const toClassify: unknown[] = [];
+
+  for (const raw of requested) {
+    const id = parseObjectId(raw);
+    if (id && id.equals(author)) continue;
+    if (id && existingCompanionSet.has(id.toString())) {
+      if (!seenKept.has(id.toString())) {
+        seenKept.add(id.toString());
+        keptCompanions.push(id);
+      }
+    } else {
+      toClassify.push(raw);
+    }
+  }
+
+  const { companionIds: classified, pendingCompanionIds } = await resolveTags(
+    author,
+    toClassify,
+  );
+  const companionIds = [
+    author,
+    ...keptCompanions,
+    ...classified.filter(
+      (id) => !id.equals(author) && !seenKept.has(id.toString()),
+    ),
+  ];
+
+  const liveInvites =
+    pendingInviteIds.length > 0
+      ? await Invite.countDocuments({
+          _id: { $in: pendingInviteIds },
+          usedAt: null,
+          cancelledAt: null,
+          expiresAt: { $gt: new Date() },
+        })
+      : 0;
+
+  if (
+    companionIds.length + pendingCompanionIds.length + liveInvites >
+    LIMITS.companionsMax
+  ) {
+    throw new DataError(
+      "INVALID_MOMENT",
+      `A Moment has at most ${LIMITS.companionsMax} people in Shared with.`,
+    );
+  }
+
+  return { companionIds, pendingCompanionIds };
+}
+
 /**
  * AC-4, AC-10. The author is always a Companion. Anyone else must be an accepted friend (becomes a
  * Companion) or someone the author has a pending request to (becomes a pending tag). Duplicates
@@ -544,6 +813,7 @@ export async function hydrate(moments: MomentLean[]): Promise<MomentView[]> {
       companions,
       likedBy,
       createdAt: m.createdAt,
+      ...(m.updatedAt ? { updatedAt: m.updatedAt } : {}),
       keepsakes: byMoment.get(m._id.toString()) ?? [],
     };
   });

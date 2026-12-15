@@ -39,8 +39,12 @@ export function handlesOwnSession(
   method: string,
   isServerAction: boolean,
 ): boolean {
-  if (isUnder(pathname, ["/api/uploads", "/api/people", "/api/cron"])) return true;
-  return method === "POST" && isServerAction && pathname === "/new";
+  if (isUnder(pathname, ["/api/uploads", "/api/people", "/api/cron"]))
+    return true;
+  if (method === "POST" && isServerAction) {
+    return pathname === "/new" || /^\/moments\/[^/]+\/edit$/.test(pathname);
+  }
+  return false;
 }
 
 /**

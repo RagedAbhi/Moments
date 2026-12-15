@@ -5,7 +5,8 @@ export const MESSAGES = {
   throttled: "Too many tries. Please try again in about 15 minutes.",
   tooManySignups: "Too many sign ups from here. Please try again later.",
   usernameTaken: "That username is taken. Try another.",
-  usernameUnavailable: "We could not make a username from that name. Try a slightly different full name.",
+  usernameUnavailable:
+    "We could not make a username from that name. Try a slightly different full name.",
   fullNameInvalid: "Enter your full name (1 to 60 characters).",
   usernameInvalid: "Use 3 to 24 letters, numbers or underscores.",
   slowDown: "Slow down a little and try again soon.",
@@ -24,7 +25,8 @@ export const MESSAGES = {
   adminNeedReason: "Choose why, and write a note of 1 to 500 characters.",
   adminNeedNote: "Write a note of 1 to 500 characters.",
   adminGone: "That item is not there any more.",
-  adminDeleted: "Deleted. It is held for the retention period and can be restored.",
+  adminDeleted:
+    "Deleted. It is held for the retention period and can be restored.",
   adminRestored: "Restored.",
   // Legal holds and authority requests (spec 0025)
   holdBadInput: "Check the fields. Each one needs text within its limit.",
@@ -105,6 +107,7 @@ export const MESSAGES = {
   cannotTag:
     "One of the people you tagged can't be added any more. Remove them and share again.",
   momentShared: "Moment shared",
+  momentUpdated: "Moment updated",
   momentDeleted: "Moment deleted",
   // Hearth cards (spec 0013)
   linkCopied: "Link copied",

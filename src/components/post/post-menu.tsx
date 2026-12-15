@@ -2,7 +2,11 @@
 
 import { useRef, useState } from "react";
 import { DeleteMomentDialog } from "@/components/moments/delete-moment";
-import { DropdownButton, DropdownMenu } from "@/components/ui/dropdown-menu";
+import {
+  DropdownButton,
+  DropdownLink,
+  DropdownMenu,
+} from "@/components/ui/dropdown-menu";
 import { MoreIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { MESSAGES } from "@/lib/messages";
@@ -26,7 +30,7 @@ function legacyCopy(text: string): boolean {
 }
 
 /**
- * Spec 0013 AC-6. The three dots on a feed post: Copy link, and Delete Moment for the author.
+ * Spec 0013 AC-6. The three dots on a feed post: Copy link, and Edit/Delete Moment for the author.
  * Delete opens the same confirm dialog as the Moment page; focus goes back to the three dots when it closes.
  */
 export function PostMenu({
@@ -34,11 +38,13 @@ export function PostMenu({
   title,
   href,
   isAuthor,
+  onEdit,
 }: {
   id: string;
   title: string;
   href: string;
   isAuthor: boolean;
+  onEdit?: () => void;
 }) {
   const { show } = useToast();
   const wrap = useRef<HTMLSpanElement>(null);
@@ -70,9 +76,18 @@ export function PostMenu({
       >
         <DropdownButton onClick={() => void copy()}>Copy link</DropdownButton>
         {isAuthor ? (
-          <DropdownButton tone="danger" onClick={() => setDeleting(true)}>
-            Delete Moment
-          </DropdownButton>
+          <>
+            <DropdownLink
+              href={`${href}/edit`}
+              transitionTypes={["nav-forward"]}
+              onClick={onEdit}
+            >
+              Edit Moment
+            </DropdownLink>
+            <DropdownButton tone="danger" onClick={() => setDeleting(true)}>
+              Delete Moment
+            </DropdownButton>
+          </>
         ) : null}
       </DropdownMenu>
       {isAuthor ? (

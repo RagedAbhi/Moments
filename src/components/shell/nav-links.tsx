@@ -224,7 +224,7 @@ function TabItem({
       {primary ? (
         // The raised plus: a 56px circle that rises past the bar's top line, with a ring in the page color so it
         // reads as cut out of the bar. Negative margins keep the bar the same height as without it.
-        <span className="-mb-2 -mt-6 inline-flex size-14 items-center justify-center rounded-full plus-glow bg-foreground text-background">
+        <span className="home-plus -mb-2 -mt-6 inline-flex size-14 items-center justify-center rounded-full plus-glow bg-foreground text-background">
           <Icon className="size-7" />
         </span>
       ) : (
